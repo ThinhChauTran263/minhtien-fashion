@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -12,6 +12,7 @@ import {
   Mail,
   Package,
   RotateCcw,
+  Factory,
   Ruler,
   Settings,
   ShoppingCart,
@@ -57,6 +58,7 @@ const navGroups: Array<{ groupKey: string; items: NavItem[] }> = [
     items: [
       { key: "products", href: "/admin/products", icon: Package },
       { key: "inventory", href: "/admin/inventory", icon: Boxes, badge: true },
+      { key: "manufacturing", href: "/admin/manufacturing", icon: Factory },
       { key: "sizeGuide", href: "/admin/size-guide", icon: Ruler },
     ],
   },
