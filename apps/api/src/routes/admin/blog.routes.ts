@@ -24,11 +24,20 @@ const postSchema = z.object({
 // GET /api/admin/blog/posts
 router.get("/posts", async (req, res, next) => {
   try {
+    // F26: coerce + cap page/limit; validate enum status — sai → 400.
+    const rawPage = Number(req.query.page ?? 1);
+    if (!Number.isFinite(rawPage) || !Number.isInteger(rawPage) || rawPage < 1) {
+      throw new AppError("Tham số page không hợp lệ", 400);
+    }
+    const status = req.query.status as string | undefined;
+    if (status && !["published", "draft"].includes(status)) {
+      throw new AppError("Trạng thái bài viết không hợp lệ", 400);
+    }
     const data = await blogService.adminList({
       categoryId: req.query.categoryId as string,
-      status: req.query.status as string,
+      status,
       q: req.query.q as string,
-      page: req.query.page ? Number(req.query.page) : 1,
+      page: rawPage,
     });
     res.json({ success: true, data });
   } catch (err) {
@@ -43,7 +52,9 @@ router.post("/categories", async (req, res, next) => {
     if (!name || !slug) throw new AppError("Thiáº¿u tÃªn hoáº·c slug", 400);
     const cat = await prisma.blogCategory.create({ data: { name, slug } });
     res.status(201).json({ success: true, data: cat });
-  } catch (err) {
+  } catch (err: any) {
+    // F25: slug category trùng → 400 đúng nghĩa thay vì 500.
+    if (err?.code === "P2002") return next(new AppError("Slug danh mục đã tồn tại", 400));
     next(err);
   }
 });
@@ -63,9 +74,13 @@ router.post("/posts", async (req: AuthRequest, res, next) => {
 // PATCH /api/admin/blog/posts/:id
 router.patch("/posts/:id", async (req, res, next) => {
   try {
-    const post = await blogService.update(req.params.id, req.body);
+    // Review-then-fix: trước đây req.body pass-through thô + id sai → P2025 500.
+    const data = postSchema.partial().parse(req.body);
+    const post = await blogService.update(req.params.id, data);
     res.json({ success: true, data: post });
-  } catch (err) {
+  } catch (err: any) {
+    if (err?.code === "P2025") return next(new AppError("Bài viết không tồn tại", 404));
+    if (err instanceof z.ZodError) return next(new AppError(err.errors[0].message, 400));
     next(err);
   }
 });
@@ -75,7 +90,8 @@ router.delete("/posts/:id", async (req, res, next) => {
   try {
     await blogService.remove(req.params.id);
     res.json({ success: true, message: "ÄÃ£ xoÃ¡ bÃ i viáº¿t" });
-  } catch (err) {
+  } catch (err: any) {
+    if (err?.code === "P2025") return next(new AppError("Bài viết không tồn tại", 404));
     next(err);
   }
 });

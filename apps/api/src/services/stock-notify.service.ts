@@ -1,6 +1,7 @@
 import { prisma } from "../config/database";
 import { AppError } from "../middlewares/error.middleware";
 import { emailService } from "./email.service";
+import { logger } from "../config/logger";
 
 export const stockNotifyService = {
   async subscribe(variantId: string, email: string, userId?: string) {
@@ -32,7 +33,7 @@ export const stockNotifyService = {
           thumbnail: sub.variant.product.thumbnail,
           price: Number(sub.variant.product.salePrice ?? sub.variant.product.basePrice),
         })
-        .catch((err) => console.error("[Restock email]", err));
+        .catch((err) => logger.error("[Restock email]", err));
 
       await prisma.stockNotification.update({
         where: { id: sub.id },

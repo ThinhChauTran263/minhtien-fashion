@@ -1,6 +1,7 @@
 import cron from "node-cron";
 import { prisma } from "../config/database";
-import { emailService } from "../services/email.service";
+import { emailQueueService } from "../services/email-queue.service";
+import { logger } from "../config/logger";
 
 const ABANDON_THRESHOLD_MS = 60 * 60 * 1000; // 1 giờ
 const MAX_REMINDERS = 2; // Tối đa 2 email (1h + 24h)
@@ -10,16 +11,23 @@ const SECOND_REMINDER_MS = 24 * 60 * 60 * 1000; // 24 giờ
  * Mỗi 15 phút quét Cart có items + user có email + updatedAt > 1h
  * mà chưa gửi reminder (hoặc đã gửi lần 1 nhưng > 24h).
  * Idempotent: check lastReminderSentAt + reminderCount.
+ *
+ * F38: chỉ nhắc giỏ updatedAt trong [1h, 7 ngày] — giỏ cũ hàng tháng không
+ * còn ý nghĩa, gửi chỉ làm phiền + tốn tiền mail.
+ * Gửi qua emailQueue với jobId idempotent (cart.id + reminderCount) thay vì
+ * gửi trực tiếp — crash process không mất mail, không gửi trùng.
  */
 cron.schedule("*/15 * * * *", async () => {
   try {
     const now = new Date();
     const oneHourAgo = new Date(now.getTime() - ABANDON_THRESHOLD_MS);
     const oneDayAgo = new Date(now.getTime() - SECOND_REMINDER_MS);
+    // F38: giỏ quá 7 ngày thì bỏ — nhắc nữa chỉ là spam.
+    const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
 
     const abandonedCarts = await prisma.cart.findMany({
       where: {
-        updatedAt: { lt: oneHourAgo },
+        updatedAt: { lt: oneHourAgo, gte: sevenDaysAgo },
         items: { some: {} },
         reminderCount: { lt: MAX_REMINDERS },
         OR: [
@@ -71,12 +79,14 @@ cron.schedule("*/15 * * * *", async () => {
           </div>
         `;
 
-        await emailService.sendGeneric(
+        await emailQueueService.sendAbandonedCart(
           cart.user.email,
           cart.reminderCount === 0
             ? "Giỏ hàng của bạn đang chờ! 🛒"
             : "Ưu đãi sắp hết - Hoàn tất đơn hàng ngay!",
-          html
+          html,
+          // F38: jobId idempotent theo cart + lần nhắc — retry cron không gửi trùng.
+          `abandoned-cart-${cart.id}-${cart.reminderCount}`
         );
 
         await prisma.cart.update({
@@ -87,18 +97,18 @@ cron.schedule("*/15 * * * *", async () => {
           },
         });
 
-        console.log(`[Cron] Abandoned cart reminder sent to ${cart.user.email} (#${cart.reminderCount + 1})`);
+        logger.info(`[Cron] Abandoned cart reminder sent to ${cart.user.email} (#${cart.reminderCount + 1})`);
       } catch (err) {
-        console.error(`[Cron] Failed to send cart reminder for ${cart.id}:`, err);
+        logger.error(`[Cron] Failed to send cart reminder for ${cart.id}:`, err);
       }
     }
 
     if (abandonedCarts.length > 0) {
-      console.log(`[Cron] Processed ${abandonedCarts.length} abandoned carts`);
+      logger.info(`[Cron] Processed ${abandonedCarts.length} abandoned carts`);
     }
   } catch (err) {
-    console.error("[Cron abandoned-cart]", err);
+    logger.error("[Cron abandoned-cart]", err);
   }
 });
 
-console.log("[Cron] Abandoned cart recovery scheduled (every 15 minutes)");
+logger.info("[Cron] Abandoned cart recovery scheduled (every 15 minutes)");

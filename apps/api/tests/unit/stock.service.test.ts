@@ -3,6 +3,7 @@ import { AppError } from "../../src/middlewares/error.middleware";
 
 function createMockTx() {
   return {
+    $queryRaw: jest.fn(),
     productVariant: {
       findUnique: jest.fn(),
       update: jest.fn(),
@@ -35,18 +36,16 @@ describe("stockService", () => {
   describe("manualAdjust", () => {
     it("updates variant stock and writes an audit movement with positive delta", async () => {
       const tx = createMockTx();
-      tx.productVariant.findUnique
-        .mockResolvedValueOnce({ stock: 10, reserved: 2, safetyStock: 3 })
-        .mockResolvedValueOnce({ stock: 15, reserved: 2 });
+      // F12: manualAdjust FOR UPDATE qua $queryRaw (1 lần lock), findUnique còn
+      // lại là snapshot sau update trong logMovement.
+      tx.$queryRaw.mockResolvedValueOnce([{ stock: 10, reserved: 2, safetyStock: 3 }]);
+      tx.productVariant.findUnique.mockResolvedValueOnce({ stock: 15, reserved: 2 });
       tx.productVariant.update.mockResolvedValue({ id: "variant-1", stock: 15 });
       tx.stockMovement.create.mockResolvedValue({ id: "movement-1" });
 
       await stockService.manualAdjust(tx, "variant-1", 15, "admin-1", "restock count");
 
-      expect(tx.productVariant.findUnique).toHaveBeenNthCalledWith(1, {
-        where: { id: "variant-1" },
-        select: { stock: true, reserved: true, safetyStock: true },
-      });
+      expect(tx.$queryRaw).toHaveBeenCalledTimes(1);
       expect(tx.productVariant.update).toHaveBeenCalledWith({
         where: { id: "variant-1" },
         data: { stock: 15 },
@@ -67,9 +66,8 @@ describe("stockService", () => {
 
     it("writes a negative delta when admin reduces stock", async () => {
       const tx = createMockTx();
-      tx.productVariant.findUnique
-        .mockResolvedValueOnce({ stock: 20, reserved: 4, safetyStock: 1 })
-        .mockResolvedValueOnce({ stock: 12, reserved: 4 });
+      tx.$queryRaw.mockResolvedValueOnce([{ stock: 20, reserved: 4, safetyStock: 1 }]);
+      tx.productVariant.findUnique.mockResolvedValueOnce({ stock: 12, reserved: 4 });
       tx.productVariant.update.mockResolvedValue({ id: "variant-1", stock: 12 });
       tx.stockMovement.create.mockResolvedValue({ id: "movement-1" });
 
@@ -91,9 +89,8 @@ describe("stockService", () => {
 
     it("allows setting stock equal to reserved plus safety stock", async () => {
       const tx = createMockTx();
-      tx.productVariant.findUnique
-        .mockResolvedValueOnce({ stock: 20, reserved: 4, safetyStock: 6 })
-        .mockResolvedValueOnce({ stock: 10, reserved: 4 });
+      tx.$queryRaw.mockResolvedValueOnce([{ stock: 20, reserved: 4, safetyStock: 6 }]);
+      tx.productVariant.findUnique.mockResolvedValueOnce({ stock: 10, reserved: 4 });
       tx.productVariant.update.mockResolvedValue({ id: "variant-1", stock: 10 });
       tx.stockMovement.create.mockResolvedValue({ id: "movement-1" });
 
@@ -107,7 +104,7 @@ describe("stockService", () => {
 
     it("rejects adjustment when variant does not exist", async () => {
       const tx = createMockTx();
-      tx.productVariant.findUnique.mockResolvedValue(null);
+      tx.$queryRaw.mockResolvedValueOnce([]);
 
       await expect(stockService.manualAdjust(tx, "missing", 10, "admin-1")).rejects.toMatchObject({ statusCode: 404 });
       expect(tx.productVariant.update).not.toHaveBeenCalled();
@@ -116,7 +113,7 @@ describe("stockService", () => {
 
     it("rejects stock lower than reserved plus safety stock", async () => {
       const tx = createMockTx();
-      tx.productVariant.findUnique.mockResolvedValue({ stock: 20, reserved: 5, safetyStock: 3 });
+      tx.$queryRaw.mockResolvedValueOnce([{ stock: 20, reserved: 5, safetyStock: 3 }]);
 
       await expect(stockService.manualAdjust(tx, "variant-1", 7, "admin-1")).rejects.toMatchObject({
         statusCode: 400,

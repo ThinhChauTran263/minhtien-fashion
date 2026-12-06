@@ -6,6 +6,8 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
+import { resolveProductImage } from "@/lib/catalog-media";
+import { Button } from "@/components/ui";
 
 interface BlogFormProps {
   postId?: string;
@@ -29,14 +31,18 @@ export function BlogForm({ postId }: BlogFormProps) {
   });
 
   useEffect(() => {
-    api.get("/blog/categories").then(({ data }) => {
-      setCategories(data.data || []);
-    }).catch(() => {});
+    api
+      .get("/blog/categories")
+      .then(({ data }) => {
+        setCategories(data.data || []);
+      })
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
     if (!postId) return;
-    api.get("/admin/blog/posts", { params: { limit: 100 } })
+    api
+      .get("/admin/blog/posts", { params: { limit: 100 } })
       .then(({ data }) => {
         const post = data.data.items.find((p: any) => p.id === postId);
         if (post) {
@@ -63,14 +69,17 @@ export function BlogForm({ postId }: BlogFormProps) {
     try {
       const payload = {
         ...form,
-        tags: form.tags.split(",").map((t) => t.trim()).filter(Boolean),
+        tags: form.tags
+          .split(",")
+          .map((t) => t.trim())
+          .filter(Boolean),
       };
       if (postId) {
         await api.patch(`/admin/blog/posts/${postId}`, payload);
       } else {
         await api.post("/admin/blog/posts", payload);
       }
-      toast.success(postId ? "Đã cập nhật" : "Đã tạo bài viết");
+      toast.success(postId ? "Đã cập nhật bài viết" : "Đã tạo bài viết");
       router.push("/admin/blog");
     } catch (err: any) {
       toast.error(err.response?.data?.error || "Có lỗi xảy ra");
@@ -80,70 +89,170 @@ export function BlogForm({ postId }: BlogFormProps) {
   };
 
   if (loading) {
-    return <div className="text-gray-400">Đang tải...</div>;
+    return <div className="py-12 text-sm text-fg-muted">Đang tải...</div>;
   }
+
+  const previewThumb = form.thumbnail
+    ? resolveProductImage(form.thumbnail, "lookbook-1")
+    : "";
 
   return (
     <div className="max-w-3xl space-y-6">
-      <div className="flex items-center gap-4">
-        <Link href="/admin/blog" className="p-2 rounded-md hover:bg-gray-200 cursor-pointer">
-          <ArrowLeft className="w-5 h-5" />
+      <div className="flex items-center gap-3 border-b border-line pb-4">
+        <Link
+          href="/admin/blog"
+          className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-[2px] border border-line bg-surface text-fg-secondary transition-colors hover:border-line-strong hover:text-fg"
+          aria-label="Quay lại"
+        >
+          <ArrowLeft className="h-5 w-5" aria-hidden="true" />
         </Link>
-        <h1 className="text-2xl font-bold text-gray-900">{postId ? "Sửa bài viết" : "Viết bài mới"}</h1>
+        <div>
+          <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-bronze">
+            Editorial CMS
+          </p>
+          <h1 className="font-display text-2xl font-medium text-fg">
+            {postId ? "Sửa bài viết" : "Viết bài mới"}
+          </h1>
+        </div>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-4 bg-white rounded-lg shadow-sm p-6">
+      <form
+        onSubmit={handleSubmit}
+        className="space-y-5 rounded-[2px] border border-line bg-surface p-6"
+      >
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Tiêu đề *</label>
-          <input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} className="input" required />
+          <label className="mb-1.5 block text-sm font-medium text-fg-secondary">
+            Tiêu đề *
+          </label>
+          <input
+            value={form.title}
+            onChange={(e) => setForm({ ...form, title: e.target.value })}
+            className="input"
+            required
+          />
         </div>
+
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Mô tả ngắn *</label>
-          <input value={form.excerpt} onChange={(e) => setForm({ ...form, excerpt: e.target.value })} className="input" required />
+          <label className="mb-1.5 block text-sm font-medium text-fg-secondary">
+            Mô tả ngắn *
+          </label>
+          <input
+            value={form.excerpt}
+            onChange={(e) => setForm({ ...form, excerpt: e.target.value })}
+            className="input"
+            required
+          />
         </div>
-        <div className="grid grid-cols-2 gap-4">
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Danh mục *</label>
-            <select value={form.categoryId} onChange={(e) => setForm({ ...form, categoryId: e.target.value })} className="input" required>
+            <label className="mb-1.5 block text-sm font-medium text-fg-secondary">
+              Danh mục *
+            </label>
+            <select
+              value={form.categoryId}
+              onChange={(e) => setForm({ ...form, categoryId: e.target.value })}
+              className="input"
+              required
+            >
               <option value="">-- Chọn --</option>
-              {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              {categories.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
             </select>
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Tags (phẩy)</label>
-            <input value={form.tags} onChange={(e) => setForm({ ...form, tags: e.target.value })} className="input" placeholder="polo, phoi do" />
+            <label className="mb-1.5 block text-sm font-medium text-fg-secondary">
+              Tags (phân cách bởi dấu phẩy)
+            </label>
+            <input
+              value={form.tags}
+              onChange={(e) => setForm({ ...form, tags: e.target.value })}
+              className="input"
+              placeholder="polo, phoi do"
+            />
           </div>
         </div>
+
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Thumbnail URL *</label>
-          <input type="url" value={form.thumbnail} onChange={(e) => setForm({ ...form, thumbnail: e.target.value })} className="input" required />
+          <label className="mb-1.5 block text-sm font-medium text-fg-secondary">
+            Thumbnail URL *
+          </label>
+          <div className="flex items-center gap-3">
+            <input
+              value={form.thumbnail}
+              onChange={(e) => setForm({ ...form, thumbnail: e.target.value })}
+              className="input flex-1"
+              placeholder="/media/lookbook-1.png"
+              required
+            />
+            {previewThumb && (
+              <img
+                src={previewThumb}
+                alt="Preview"
+                className="h-11 w-16 shrink-0 rounded-[2px] border border-line object-cover"
+              />
+            )}
+          </div>
         </div>
+
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Nội dung (Markdown) *</label>
-          <textarea value={form.content} onChange={(e) => setForm({ ...form, content: e.target.value })} rows={14} className="input resize-y font-mono text-sm" required />
+          <label className="mb-1.5 block text-sm font-medium text-fg-secondary">
+            Nội dung (Markdown) *
+          </label>
+          <textarea
+            value={form.content}
+            onChange={(e) => setForm({ ...form, content: e.target.value })}
+            rows={14}
+            className="input resize-y font-mono text-sm"
+            required
+          />
         </div>
-        <div className="grid grid-cols-2 gap-4">
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Meta title</label>
-            <input value={form.metaTitle} onChange={(e) => setForm({ ...form, metaTitle: e.target.value })} className="input" />
+            <label className="mb-1.5 block text-sm font-medium text-fg-secondary">
+              Meta title
+            </label>
+            <input
+              value={form.metaTitle}
+              onChange={(e) => setForm({ ...form, metaTitle: e.target.value })}
+              className="input"
+            />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Meta description</label>
-            <input value={form.metaDescription} onChange={(e) => setForm({ ...form, metaDescription: e.target.value })} className="input" />
+            <label className="mb-1.5 block text-sm font-medium text-fg-secondary">
+              Meta description
+            </label>
+            <input
+              value={form.metaDescription}
+              onChange={(e) => setForm({ ...form, metaDescription: e.target.value })}
+              className="input"
+            />
           </div>
         </div>
-        <label className="flex items-center gap-2 cursor-pointer">
-          <input type="checkbox" checked={form.isPublished} onChange={(e) => setForm({ ...form, isPublished: e.target.checked })} className="w-4 h-4 rounded" />
-          <span className="text-sm text-gray-700">Xuất bản</span>
+
+        <label className="flex min-h-[44px] cursor-pointer items-center gap-2.5 text-sm text-fg-secondary">
+          <input
+            type="checkbox"
+            checked={form.isPublished}
+            onChange={(e) => setForm({ ...form, isPublished: e.target.checked })}
+            className="h-4 w-4 rounded-[2px] accent-bronze"
+          />
+          <span>Xuất bản bài viết</span>
         </label>
-        <div className="flex gap-3 pt-2">
-          <button type="submit" disabled={submitting} className="btn-primary cursor-pointer">
+
+        <div className="flex flex-wrap gap-3 border-t border-line pt-4">
+          <Button type="submit" loading={submitting}>
             {submitting ? "Đang lưu..." : postId ? "Cập nhật" : "Tạo bài"}
-          </button>
-          <Link href="/admin/blog" className="btn-outline cursor-pointer">Huỷ</Link>
+          </Button>
+          <Link href="/admin/blog" className="btn-secondary">
+            Huỷ
+          </Link>
         </div>
       </form>
     </div>
   );
 }
-

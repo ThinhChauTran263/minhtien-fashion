@@ -58,3 +58,12 @@ export const paymentLimiter = rateLimit({
   skip: skipUnlessRateLimitTest,
   message: jsonMessage("Tạo thanh toán quá nhiều lần, vui lòng thử lại sau"),
 });
+
+export const passwordResetLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: isDev ? 50 : 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: skipUnlessRateLimitTest,
+  message: jsonMessage("Yêu cầu đặt lại mật khẩu quá nhiều lần, vui lòng thử lại sau 1 giờ"),
+});

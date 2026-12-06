@@ -3,7 +3,10 @@
  * DÃ¹ng `fetch` chuáº©n Ä‘á»ƒ Next.js cÃ³ thá»ƒ táº­n dá»¥ng cache + ISR.
  */
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
+const API_URL =
+  process.env.INTERNAL_API_URL ||
+  process.env.NEXT_PUBLIC_API_URL ||
+  "http://localhost:4000";
 
 interface FetchOptions {
   /** ISR revalidate seconds; máº·c Ä‘á»‹nh 60s */

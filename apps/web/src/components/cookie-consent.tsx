@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { X } from "lucide-react";
+import { Cookie, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 
 const STORAGE_KEY = "cookie-consent";
@@ -25,29 +25,46 @@ export function CookieConsent({ onAccept }: { onAccept?: () => void }) {
   if (!visible) return null;
 
   return (
-    <div className="fixed bottom-20 md:bottom-4 left-4 right-4 md:left-auto md:right-4 md:max-w-md z-50 bg-white border border-gray-200 rounded-lg shadow-lg p-4 safe-bottom">
+    <div className="liquid-glass-card fixed bottom-24 left-3 right-3 z-50 p-5 shadow-elevated md:bottom-5 md:left-auto md:right-5 md:max-w-md safe-bottom animate-slideUp">
       <button
+        type="button"
         onClick={() => handle(false)}
-        className="absolute top-2 right-2 p-1 rounded hover:bg-gray-100 cursor-pointer"
+        className="absolute right-2.5 top-2.5 flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full text-fg-secondary transition-colors hover:bg-tint hover:text-fg"
         aria-label={t("close")}
       >
-        <X className="w-4 h-4" />
+        <X className="h-4 w-4" />
       </button>
-      <h3 className="font-medium text-gray-900 pr-6">{t("title")}</h3>
-      <p className="mt-1 text-sm text-gray-500">
+
+      <div className="flex items-center gap-2.5 pr-10">
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[2px] border border-line bg-elevated text-bronze">
+          <Cookie className="h-4 w-4" aria-hidden="true" />
+        </span>
+        <h3 className="font-display text-lg font-medium text-fg">{t("title")}</h3>
+      </div>
+
+      <p className="mt-2 text-sm leading-relaxed text-fg-secondary">
         {t.rich("text", {
           link: (chunks) => (
-            <Link href="/guides/faq" className="text-accent hover:underline">
+            <Link href="/guides/faq" className="text-bronze underline-offset-4 hover:underline">
               {chunks}
             </Link>
           ),
         })}
       </p>
-      <div className="mt-3 flex gap-2">
-        <button onClick={() => handle(true)} className="btn-primary !py-2 text-sm flex-1 cursor-pointer">
+
+      <div className="mt-4 flex gap-2.5">
+        <button
+          type="button"
+          onClick={() => handle(true)}
+          className="btn-primary flex-1 text-sm"
+        >
           {t("accept")}
         </button>
-        <button onClick={() => handle(false)} className="btn-outline !py-2 text-sm cursor-pointer">
+        <button
+          type="button"
+          onClick={() => handle(false)}
+          className="btn-outline text-sm"
+        >
           {t("reject")}
         </button>
       </div>
@@ -59,4 +76,3 @@ export function hasConsent(): boolean {
   if (typeof window === "undefined") return false;
   return localStorage.getItem(STORAGE_KEY) === "accepted";
 }
-

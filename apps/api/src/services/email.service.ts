@@ -7,6 +7,7 @@ import {
   passwordResetTemplate,
   type OrderEmailData,
 } from "./email-templates";
+import { logger } from "../config/logger";
 
 const FROM_EMAIL = process.env.SES_FROM_EMAIL || "no-reply@minhtien.vn";
 const FROM_NAME = "Minh Tien Fashion";
@@ -65,7 +66,7 @@ async function sendEmail({ to, subject, html }: SendEmailInput): Promise<boolean
           },
         })
       );
-      console.log(`[Email] Sent via SES to ${to} | ${subject}`);
+      logger.info(`[Email] Sent via SES to ${to} | ${subject}`);
       return true;
     }
 
@@ -77,18 +78,19 @@ async function sendEmail({ to, subject, html }: SendEmailInput): Promise<boolean
         subject,
         html,
       });
-      console.log(`[Email] Sent via SMTP to ${to} | ${subject}`);
+      logger.info(`[Email] Sent via SMTP to ${to} | ${subject}`);
       return true;
     }
 
     // Dev mode - log to console
-    console.log("[Email] No email provider configured. Would send:");
-    console.log(`  To: ${to}`);
-    console.log(`  Subject: ${subject}`);
-    console.log(`  HTML preview: ${html.slice(0, 200)}...`);
+    logger.info("[Email] No email provider configured. Would send:", {
+      to,
+      subject,
+      htmlPreview: `${html.slice(0, 200)}...`,
+    });
     return false;
   } catch (err) {
-    console.error("[Email] Failed to send:", err instanceof Error ? err.message : err);
+    logger.error("[Email] Failed to send:", err instanceof Error ? err.message : err);
     return false;
   }
 }

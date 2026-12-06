@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { ImagePlus, Loader2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { uploadApi } from "@/lib/api";
+import { resolveProductImage } from "@/lib/catalog-media";
 
 interface ProductImageUploaderProps {
   images: string[];
@@ -11,7 +12,11 @@ interface ProductImageUploaderProps {
   error?: string;
 }
 
-export function ProductImageUploader({ images, onChange, error }: ProductImageUploaderProps) {
+export function ProductImageUploader({
+  images,
+  onChange,
+  error,
+}: ProductImageUploaderProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
 
@@ -24,9 +29,9 @@ export function ProductImageUploader({ images, onChange, error }: ProductImageUp
       const res = await uploadApi.uploadImages(selected);
       const urls = res.data.data?.urls ?? [];
       onChange([...images, ...urls]);
-      toast.success("Đã tải ảnh lên Cloudinary");
+      toast.success("Đã tải ảnh lên");
     } catch (err: any) {
-      toast.error(err.response?.data?.error || "Không tải được ảnh lên Cloudinary");
+      toast.error(err.response?.data?.error || "Không tải được ảnh lên");
     } finally {
       setUploading(false);
       if (inputRef.current) inputRef.current.value = "";
@@ -40,9 +45,9 @@ export function ProductImageUploader({ images, onChange, error }: ProductImageUp
   return (
     <div className="space-y-4">
       <div>
-        <h2 className="text-lg font-semibold text-gray-900">Hình ảnh</h2>
-        <p className="mt-1 text-sm text-gray-500">
-          Chọn ảnh từ máy để tải lên Cloudinary. Ảnh đầu tiên sẽ là thumbnail.
+        <h2 className="font-display text-xl font-medium text-fg">Hình ảnh</h2>
+        <p className="mt-1 text-sm text-fg-secondary">
+          Chọn ảnh từ máy để tải lên. Ảnh đầu tiên sẽ được dùng làm ảnh đại diện.
         </p>
       </div>
 
@@ -59,38 +64,49 @@ export function ProductImageUploader({ images, onChange, error }: ProductImageUp
         type="button"
         onClick={() => inputRef.current?.click()}
         disabled={uploading}
-        className="inline-flex items-center gap-2 rounded-md border border-dashed border-primary-300 bg-primary-50 px-4 py-3 text-sm font-medium text-primary-900 transition-colors hover:bg-primary-100 disabled:opacity-60"
+        className="inline-flex min-h-[44px] items-center gap-2 rounded-[2px] border border-dashed border-bronze/50 bg-bronze/10 px-4 py-3 text-sm font-medium text-bronze transition-colors hover:bg-bronze/15 disabled:opacity-60"
       >
-        {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <ImagePlus className="h-4 w-4" />}
-        {uploading ? "Đang tải ảnh..." : "Chọn ảnh từ máy"}
+        {uploading ? (
+          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+        ) : (
+          <ImagePlus className="h-4 w-4" aria-hidden="true" />
+        )}
+        <span>{uploading ? "Đang tải ảnh..." : "Chọn ảnh từ máy"}</span>
       </button>
 
       {images.length > 0 && (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {images.map((url, index) => (
-            <div key={`${url}-${index}`} className="group relative overflow-hidden rounded-lg border border-gray-200 bg-gray-50">
-              <div className="aspect-square">
-                <img src={url} alt={`Ảnh sản phẩm ${index + 1}`} className="h-full w-full object-cover" />
+            <div
+              key={`${url}-${index}`}
+              className="group relative overflow-hidden rounded-[2px] border border-line bg-elevated"
+            >
+              <div className="aspect-[3/4]">
+                <img
+                  src={resolveProductImage(url)}
+                  alt={`Ảnh sản phẩm ${index + 1}`}
+                  className="h-full w-full object-cover"
+                />
               </div>
               {index === 0 && (
-                <span className="absolute left-2 top-2 rounded bg-primary-900 px-2 py-0.5 text-xs font-medium text-white">
+                <span className="absolute left-2 top-2 rounded-[2px] bg-cta px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-cta-fg">
                   Thumbnail
                 </span>
               )}
               <button
                 type="button"
                 onClick={() => removeImage(index)}
-                className="absolute right-2 top-2 rounded bg-white/90 p-1.5 text-red-600 opacity-0 shadow-sm transition-opacity hover:bg-red-50 group-hover:opacity-100"
+                className="absolute right-2 top-2 flex min-h-[44px] min-w-[44px] items-center justify-center rounded-[2px] border border-error/40 bg-canvas/90 text-error backdrop-blur-md transition-opacity hover:bg-error hover:text-on-accent md:opacity-0 md:group-hover:opacity-100"
                 aria-label="Xóa ảnh"
               >
-                <Trash2 className="h-4 w-4" />
+                <Trash2 className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
           ))}
         </div>
       )}
 
-      {error && <p className="text-xs text-red-500">{error}</p>}
+      {error && <p className="text-xs text-error">{error}</p>}
     </div>
   );
 }

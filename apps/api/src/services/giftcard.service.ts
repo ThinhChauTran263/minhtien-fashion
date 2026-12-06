@@ -2,8 +2,10 @@ import crypto from "crypto";
 import { prisma } from "../config/database";
 import { AppError } from "../middlewares/error.middleware";
 import { emailService } from "./email.service";
+import { logger } from "../config/logger";
 
 export const GIFT_CARD_AMOUNTS = [100000, 200000, 500000, 1000000];
+export const MAX_ADMIN_GIFT_CARD_AMOUNT = 10_000_000;
 
 type GiftCardStatus = "ACTIVE" | "USED" | "EXPIRED" | "CANCELLED";
 type GiftCardSource =
@@ -110,11 +112,18 @@ export const giftCardService = {
     expiresAt?: Date;
     source?: GiftCardSource;
     internalNote?: string;
+    note?: string;
+    reason?: string;
     createdByAdminId?: string;
     sendEmail?: boolean;
   }) {
-    if (!Number.isInteger(data.amount) || data.amount <= 0) {
-      throw new AppError("Mệnh giá thẻ không hợp lệ", 400);
+    if (!Number.isInteger(data.amount) || data.amount <= 0 || data.amount > MAX_ADMIN_GIFT_CARD_AMOUNT) {
+      throw new AppError("Mệnh giá thẻ không hợp lệ (tối đa 10.000.000đ)", 400);
+    }
+
+    const auditNote = (data.internalNote ?? data.note ?? data.reason ?? "").trim();
+    if (!auditNote) {
+      throw new AppError("Vui lòng nhập ghi chú hoặc lý do cấp thẻ quà tặng", 400);
     }
 
     const beneficiary = data.beneficiaryUserId
@@ -151,7 +160,7 @@ export const giftCardService = {
           redeemedById: beneficiary?.id,
           redeemedAt: beneficiary ? new Date() : null,
           createdByAdminId: data.createdByAdminId,
-          internalNote: data.internalNote,
+          internalNote: auditNote,
         },
         include: { beneficiary: { select: { id: true, name: true, email: true } } },
       });
@@ -165,7 +174,7 @@ export const giftCardService = {
           balanceAfter: data.amount,
           userId: beneficiary?.id,
           adminId: data.createdByAdminId,
-          note: data.internalNote,
+          note: auditNote,
         },
       });
 
@@ -187,6 +196,16 @@ export const giftCardService = {
       return created;
     });
 
+    logger.info("admin_gift_card_issued", {
+      adminId: data.createdByAdminId ?? null,
+      giftCardId: card.id,
+      code: card.code,
+      amount: Number(card.amount),
+      source: card.source,
+      beneficiaryUserId: card.beneficiaryUserId ?? null,
+      note: auditNote,
+    });
+
     if (data.sendEmail && recipientEmail) {
       emailService
         .sendGiftCardEmail({
@@ -197,15 +216,29 @@ export const giftCardService = {
           message: card.message,
           expiresAt: card.expiresAt,
         })
-        .catch((err) => console.error("[GiftCard email]", err));
+        .catch((err) => logger.error("[GiftCard email]", err));
     }
 
     return card;
   },
 
-  async check(code: string) {
+  // H5: chống oracle dò mã — thẻ đã có chủ (beneficiary/redeemer/recipientEmail)
+  // chỉ đúng chủ mới xem được status; người khác nhận 404 chung như mã không tồn tại.
+  // Thẻ bearer thật sự (chưa gán ai) vẫn check được để xem số dư trước khi dùng.
+  async check(code: string, viewer?: { id: string; email: string }) {
     const card = await prisma.giftCard.findUnique({ where: { code } });
     if (!card) throw new AppError("Mã thẻ quà tặng không tồn tại", 404);
+    const ownerId = card.beneficiaryUserId ?? card.redeemedById;
+    if (ownerId && viewer && ownerId !== viewer.id) {
+      throw new AppError("Mã thẻ quà tặng không tồn tại", 404);
+    }
+    if (
+      card.recipientEmail &&
+      viewer &&
+      card.recipientEmail.toLowerCase() !== viewer.email.toLowerCase()
+    ) {
+      throw new AppError("Mã thẻ quà tặng không tồn tại", 404);
+    }
     return {
       code: card.code,
       status: getUsableStatus(card),
@@ -214,10 +247,19 @@ export const giftCardService = {
     };
   },
 
-  async redeem(code: string, userId: string) {
+  // H5: chống first-come redeem — thẻ có recipientEmail chỉ đúng email đó mới
+  // được liên kết (kẻ mò trúng mã từ leak một phần không chiếm được thẻ).
+  async redeem(code: string, userId: string, userEmail?: string) {
     return prisma.$transaction(async (tx) => {
-      const card = await lockByCode(tx, code);
+      const card = await lockByCode(tx, code); // FOR UPDATE đã có — chống 2 redeem đồng thời
       assertUsable(card, userId);
+      if (
+        card.recipientEmail &&
+        userEmail &&
+        card.recipientEmail.toLowerCase() !== userEmail.toLowerCase()
+      ) {
+        throw new AppError("Thẻ quà tặng không thuộc tài khoản này", 403);
+      }
 
       if (card.redeemedById === userId) {
         return {
@@ -313,26 +355,87 @@ export const giftCardService = {
     return used;
   },
 
+  // F2: hoàn tiền gift card khi hủy/expire đơn. Tìm mọi lần USE theo orderId,
+  // FOR UPDATE từng thẻ rồi cộng lại số dư + ghi GiftCardTransaction REFUND.
+  // Idempotent: nếu đã có REFUND cho orderId thì bỏ qua.
+  async refundForOrder(tx: any, input: { orderId: string }): Promise<number> {
+    const uses = await tx.giftCardTransaction.findMany({
+      where: { orderId: input.orderId, type: "USE" },
+      select: { giftCardId: true, amount: true, userId: true },
+    });
+    if (uses.length === 0) return 0;
+
+    const alreadyRefunded = await tx.giftCardTransaction.findFirst({
+      where: { orderId: input.orderId, type: "REFUND" },
+      select: { id: true },
+    });
+    if (alreadyRefunded) return 0;
+
+    let total = 0;
+    for (const entry of uses) {
+      const amount = toNumber(entry.amount);
+      if (amount <= 0) continue;
+      const rows = await tx.$queryRaw<LockedGiftCard[]>`
+        SELECT id, code, amount, balance, status, source, "beneficiaryUserId",
+          "recipientEmail", "recipientName", message, "isActive", "redeemedById",
+          "startsAt", "expiresAt"
+        FROM "GiftCard"
+        WHERE id = ${entry.giftCardId}
+        FOR UPDATE
+      `;
+      const card = rows[0];
+      if (!card) continue;
+      const balanceBefore = toNumber(card.balance);
+      const cancelled = card.status === "CANCELLED";
+      await tx.giftCard.update({
+        where: { id: card.id },
+        data: {
+          balance: { increment: amount },
+          status: cancelled ? "CANCELLED" : "ACTIVE",
+          isActive: cancelled ? card.isActive : true,
+        },
+      });
+      await tx.giftCardTransaction.create({
+        data: {
+          giftCardId: card.id,
+          type: "REFUND",
+          amount,
+          balanceBefore,
+          balanceAfter: balanceBefore + amount,
+          orderId: input.orderId,
+          userId: entry.userId,
+          note: "Refund on order cancel/expire",
+        },
+      });
+      total += amount;
+    }
+    return total;
+  },
+
   async listAll(filter: { status?: string; q?: string; page?: number; limit?: number }) {
-    const page = filter.page ?? 1;
-    const limit = filter.limit ?? 20;
+    const page = Math.max(1, Math.floor(Number(filter.page) || 1));
+    const limit = Math.min(100, Math.max(1, Math.floor(Number(filter.limit) || 20)));
     const now = new Date();
-    const where: any = {};
+    // F31: status và search phải là AND (lọc đúng trạng thái TRONG kết quả tìm kiếm),
+    // trước đây push chung vào một mảng OR nên trả về (đúng status) HOẶC (khớp từ khóa).
+    const clauses: any[] = [];
     if (filter.status === "active") {
-      where.AND = [{ balance: { gt: 0 } }, { status: "ACTIVE" }, { expiresAt: { gt: now } }];
+      clauses.push({ AND: [{ balance: { gt: 0 } }, { status: "ACTIVE" }, { expiresAt: { gt: now } }] });
     }
-    if (filter.status === "used") where.OR = [{ balance: 0 }, { status: "USED" }];
-    if (filter.status === "expired") where.OR = [{ expiresAt: { lt: now } }, { status: "EXPIRED" }];
-    if (filter.status === "cancelled") where.status = "CANCELLED";
+    if (filter.status === "used") clauses.push({ OR: [{ balance: 0 }, { status: "USED" }] });
+    if (filter.status === "expired") clauses.push({ OR: [{ expiresAt: { lt: now } }, { status: "EXPIRED" }] });
+    if (filter.status === "cancelled") clauses.push({ status: "CANCELLED" });
     if (filter.q) {
-      where.OR = [
-        ...(where.OR ?? []),
-        { code: { contains: filter.q, mode: "insensitive" } },
-        { recipientEmail: { contains: filter.q, mode: "insensitive" } },
-        { beneficiary: { email: { contains: filter.q, mode: "insensitive" } } },
-        { beneficiary: { name: { contains: filter.q, mode: "insensitive" } } },
-      ];
+      clauses.push({
+        OR: [
+          { code: { contains: filter.q, mode: "insensitive" } },
+          { recipientEmail: { contains: filter.q, mode: "insensitive" } },
+          { beneficiary: { email: { contains: filter.q, mode: "insensitive" } } },
+          { beneficiary: { name: { contains: filter.q, mode: "insensitive" } } },
+        ],
+      });
     }
+    const where: any = clauses.length > 0 ? { AND: clauses } : {};
 
     const [items, total] = await Promise.all([
       prisma.giftCard.findMany({

@@ -1,21 +1,30 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { Save } from "lucide-react";
 import { toast } from "sonner";
 import { adminApi, categoryApi, sizeGuideApi } from "@/lib/api";
-import { getSizeGuideData, type SizeGuideData } from "@/components/product/size-guide-table";
+import {
+  getSizeGuideData,
+  type SizeGuideData,
+} from "@/components/product/size-guide-table";
+import { AdminPageHeader } from "@/components/admin/admin-ui";
+import { Button } from "@/components/ui";
 
 const sizes = ["S", "M", "L", "XL", "XXL"];
 const fields = [
-  ["chest", "Ngực"],
-  ["length", "Dài áo"],
-  ["shoulder", "Vai"],
+  ["chest", "Ngực (cm)"],
+  ["length", "Dài áo (cm)"],
+  ["shoulder", "Vai (cm)"],
   ["weight", "Cân nặng"],
   ["height", "Chiều cao"],
 ] as const;
 
 function flattenCategories(categories: any[]): any[] {
-  return categories.flatMap((category) => [category, ...(category.children ? flattenCategories(category.children) : [])]);
+  return categories.flatMap((category) => [
+    category,
+    ...(category.children ? flattenCategories(category.children) : []),
+  ]);
 }
 
 export default function AdminSizeGuidePage() {
@@ -23,18 +32,31 @@ export default function AdminSizeGuidePage() {
   const [categoryId, setCategoryId] = useState<string>("");
   const [data, setData] = useState<SizeGuideData>(getSizeGuideData());
   const [saving, setSaving] = useState(false);
-  const flatCategories = useMemo(() => flattenCategories(categories), [categories]);
+  const flatCategories = useMemo(
+    () => flattenCategories(categories),
+    [categories]
+  );
 
   useEffect(() => {
     categoryApi.getAll().then((res) => setCategories(res.data.data));
   }, []);
 
   useEffect(() => {
-    sizeGuideApi.get(categoryId || null).then((res) => setData(getSizeGuideData(res.data.data?.data)));
+    sizeGuideApi
+      .get(categoryId || null)
+      .then((res) => setData(getSizeGuideData(res.data.data?.data)));
   }, [categoryId]);
 
   const update = (size: string, field: string, value: string) => {
-    setData((current) => ({ ...current, [size]: { ...current[size], [field]: ["chest", "length", "shoulder"].includes(field) ? Number(value) : value } }));
+    setData((current) => ({
+      ...current,
+      [size]: {
+        ...current[size],
+        [field]: ["chest", "length", "shoulder"].includes(field)
+          ? Number(value)
+          : value,
+      },
+    }));
   };
 
   const save = async () => {
@@ -51,35 +73,52 @@ export default function AdminSizeGuidePage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-gray-900">Quản lý bảng size</h1>
-        <p className="mt-1 text-sm text-gray-500">Cập nhật bảng size mặc định hoặc theo danh mục.</p>
-      </div>
+      <AdminPageHeader
+        overline="Fit Matrix"
+        title="Quản lý bảng size"
+        subtitle="Cập nhật bảng thông số mặc định hoặc theo từng danh mục sản phẩm."
+      />
 
-      <div className="rounded-lg border border-gray-200 bg-white p-5">
-        <label className="mb-4 block text-sm font-medium">
-          Danh mục
-          <select value={categoryId} onChange={(e) => setCategoryId(e.target.value)} className="mt-1 block w-full max-w-sm rounded border border-gray-200 px-3 py-2">
-            <option value="">Mặc định</option>
-            {flatCategories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
+      <div className="rounded-[2px] border border-line bg-surface p-5 md:p-6">
+        <label className="mb-5 block max-w-sm text-sm font-medium text-fg-secondary">
+          <span className="mb-1.5 block">Danh mục áp dụng</span>
+          <select
+            value={categoryId}
+            onChange={(e) => setCategoryId(e.target.value)}
+            className="input"
+          >
+            <option value="">Mặc định (Toàn hệ thống)</option>
+            {flatCategories.map((category) => (
+              <option key={category.id} value={category.id}>
+                {category.name}
+              </option>
+            ))}
           </select>
         </label>
 
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto rounded-[2px] border border-line">
           <table className="w-full min-w-[760px] text-sm">
-            <thead className="bg-gray-50">
-              <tr>
-                <th className="p-3 text-left">Size</th>
-                {fields.map(([, label]) => <th key={label} className="p-3 text-left">{label}</th>)}
+            <thead>
+              <tr className="border-b border-line bg-elevated text-left font-mono text-[11px] uppercase tracking-[0.14em] text-bronze">
+                <th className="px-4 py-3">Size</th>
+                {fields.map(([, label]) => (
+                  <th key={label} className="px-4 py-3">
+                    {label}
+                  </th>
+                ))}
               </tr>
             </thead>
-            <tbody>
+            <tbody className="divide-y divide-line">
               {sizes.map((size) => (
-                <tr key={size} className="border-t border-gray-100">
-                  <td className="p-3 font-semibold">{size}</td>
+                <tr key={size} className="hover:bg-tint">
+                  <td className="px-4 py-3 font-mono font-semibold text-fg">{size}</td>
                   {fields.map(([field]) => (
-                    <td key={field} className="p-3">
-                      <input value={String(data[size]?.[field] ?? "")} onChange={(e) => update(size, field, e.target.value)} className="w-full rounded border border-gray-200 px-3 py-2" />
+                    <td key={field} className="px-3 py-2.5">
+                      <input
+                        value={String(data[size]?.[field] ?? "")}
+                        onChange={(e) => update(size, field, e.target.value)}
+                        className="input py-2 font-mono text-sm tabular-nums"
+                      />
                     </td>
                   ))}
                 </tr>
@@ -88,11 +127,13 @@ export default function AdminSizeGuidePage() {
           </table>
         </div>
 
-        <button type="button" onClick={save} disabled={saving} className="mt-5 rounded bg-primary-800 px-5 py-2 text-sm font-medium text-white disabled:opacity-60">
-          {saving ? "Đang lưu..." : "Lưu"}
-        </button>
+        <div className="mt-5 flex justify-end">
+          <Button type="button" onClick={save} loading={saving}>
+            <Save className="h-4 w-4" aria-hidden="true" />
+            <span>{saving ? "Đang lưu..." : "Lưu bảng size"}</span>
+          </Button>
+        </div>
       </div>
     </div>
   );
 }
-

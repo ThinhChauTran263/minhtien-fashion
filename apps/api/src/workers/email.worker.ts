@@ -3,6 +3,7 @@ import { bullConnection } from "../config/queue";
 import { prisma } from "../config/database";
 import { emailService } from "../services/email.service";
 import { inventoryService } from "../services/inventory.service";
+import { logger } from "../config/logger";
 
 export interface EmailJobData {
   type: "order_confirmation" | "order_confirmation_for_user" | "order_status" | "abandoned_cart" | "low_stock" | "low_stock_for_variants" | "generic";
@@ -21,6 +22,10 @@ const emailWorker = new Worker<EmailJobData>(
 
     switch (type) {
       case "generic":
+        await emailService.sendGeneric(to!, subject!, html!);
+        break;
+      // F38: abandoned-cart đi qua queue (jobId idempotent ở producer).
+      case "abandoned_cart":
         await emailService.sendGeneric(to!, subject!, html!);
         break;
       case "order_confirmation":
@@ -62,11 +67,11 @@ const emailWorker = new Worker<EmailJobData>(
 );
 
 emailWorker.on("failed", (job, err) => {
-  console.error(`[EmailWorker] Job ${job?.id} failed:`, err.message);
+  logger.error(`[EmailWorker] Job ${job?.id} failed:`, err.message);
 });
 
 emailWorker.on("completed", (job) => {
-  console.log(`[EmailWorker] Job ${job.id} completed`);
+  logger.info(`[EmailWorker] Job ${job.id} completed`);
 });
 
 export { emailWorker };

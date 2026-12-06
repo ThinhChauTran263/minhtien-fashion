@@ -30,53 +30,55 @@ export function ReviewCard({ review }: ReviewCardProps) {
     .toUpperCase();
 
   return (
-    <article className="border-b border-gray-100 pb-6">
+    <article className="rounded-[2px] border border-line bg-surface p-5">
       <header className="flex items-start gap-3">
-        <div className="w-10 h-10 rounded-full bg-primary-100 text-primary-700 flex items-center justify-center text-sm font-medium flex-shrink-0">
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[2px] border border-line bg-elevated font-mono text-xs font-semibold text-bronze">
           {review.user.avatar ? (
+            // eslint-disable-next-line @next/next/no-img-element -- external user avatar
             <img
               src={review.user.avatar}
               alt={review.user.name}
-              className="w-full h-full rounded-full object-cover"
+              className="h-full w-full rounded-[2px] object-cover"
             />
           ) : (
             initials
           )}
         </div>
-        <div className="flex-1 min-w-0">
+        <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="font-medium text-gray-900">{review.user.name}</span>
+            <span className="font-medium text-fg">{review.user.name}</span>
             {review.isVerified && (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-green-50 text-green-700 text-xs">
-                <ShieldCheck className="w-3 h-3" />
+              <span className="inline-flex items-center gap-1 rounded-[2px] border border-success/30 bg-success-light px-2.5 py-0.5 font-mono text-[11px] text-success">
+                <ShieldCheck className="h-3 w-3" aria-hidden="true" />
                 {t("verified")}
               </span>
             )}
           </div>
-          <div className="flex items-center gap-2 mt-1">
+          <div className="mt-1 flex items-center gap-2.5">
             <StarRating value={review.rating} size="sm" readonly />
-            <span className="text-xs text-gray-400">
+            <span className="font-mono text-xs tabular-nums text-fg-muted">
               {formatDate(review.createdAt, locale)}
             </span>
           </div>
         </div>
       </header>
 
-      <div className="mt-3 ml-13 pl-0 sm:pl-13">
+      <div className="mt-3.5 sm:pl-13">
         {review.title && (
-          <h4 className="font-medium text-gray-900 mb-1">{review.title}</h4>
+          <h4 className="mb-1.5 font-display text-lg font-medium text-fg">{review.title}</h4>
         )}
-        <p className="text-sm text-gray-600 whitespace-pre-line leading-relaxed">
+        <p className="whitespace-pre-line text-sm leading-relaxed text-fg-secondary">
           {review.content}
         </p>
         {review.images && review.images.length > 0 && (
-          <div className="mt-3 flex gap-2 flex-wrap">
+          <div className="mt-3 flex flex-wrap gap-2">
             {review.images.map((img, idx) => (
+              // eslint-disable-next-line @next/next/no-img-element -- customer review image
               <img
                 key={idx}
                 src={img}
-                alt={`áº¢nh review ${idx + 1}`}
-                className="w-20 h-20 rounded object-cover border border-gray-100"
+                alt={`Review ${idx + 1}`}
+                className="h-20 w-20 rounded-[2px] border border-line object-cover"
               />
             ))}
           </div>
@@ -85,4 +87,3 @@ export function ReviewCard({ review }: ReviewCardProps) {
     </article>
   );
 }
-

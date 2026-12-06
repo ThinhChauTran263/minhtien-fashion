@@ -31,6 +31,13 @@ describe("Products", () => {
     expect(featured.body.data).toHaveLength(1);
     expect(newest.body.data).toHaveLength(1);
     expect(search.body.data).toHaveLength(1);
+    expect(featured.body.data[0].isNew).toBe(true);
+    expect(featured.body.data[0].variants.length).toBeGreaterThan(0);
+    expect(featured.body.data[0].variants[0]).toEqual(
+      expect.objectContaining({ id: expect.any(String), size: expect.any(String), color: expect.any(String), stock: expect.any(Number) })
+    );
+    expect(newest.body.data[0].isNew).toBe(true);
+    expect(newest.body.data[0].variants.length).toBeGreaterThan(0);
   });
 
   it("returns product by slug with variants", async () => {

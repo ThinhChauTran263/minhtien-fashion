@@ -3,17 +3,25 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useTranslations } from "next-intl";
+import { MapPin, Plus } from "lucide-react";
 import { userApi } from "@/lib/api";
 import { fullAddress } from "@/lib/customer-utils";
 import { Combobox } from "@/components/ui/combobox";
+import { Reveal, StaggerGroup, RevealItem } from "@/components/motion/reveal";
+import { Button, EmptyState, PageHeader } from "@/components/ui";
 
-const emptyForm = { 
+const emptyForm = {
   format: "NEW" as "NEW" | "OLD",
-  fullName: "", phone: "", 
-  province: "", district: "", ward: "", 
-  provinceId: undefined as number | undefined, 
+  fullName: "",
+  phone: "",
+  province: "",
+  district: "",
+  ward: "",
+  provinceId: undefined as number | undefined,
   wardCode: undefined as string | undefined,
-  street: "", type: "HOME" as "HOME" | "OFFICE", isDefault: false 
+  street: "",
+  type: "HOME" as "HOME" | "OFFICE",
+  isDefault: false,
 };
 
 export default function AddressesPage() {
@@ -29,7 +37,7 @@ export default function AddressesPage() {
 
   const load = () => userApi.getAddresses().then(({ data }) => setAddresses(data.data ?? []));
 
-  useEffect(() => { 
+  useEffect(() => {
     load();
     userApi.getProvinces().then((res) => setProvinces(res.data?.data || []));
   }, []);
@@ -47,7 +55,7 @@ export default function AddressesPage() {
     try {
       const payload = { ...form };
       if (payload.format === "NEW") {
-        payload.district = ""; // Xóa dữ liệu huyện nếu là form mới
+        payload.district = "";
       } else {
         payload.provinceId = undefined;
         payload.wardCode = undefined;
@@ -66,212 +74,295 @@ export default function AddressesPage() {
     }
   };
 
-  const provinceOptions = provinces.map(p => ({ id: p.id, label: p.name }));
-  const wardOptions = wards.map(w => ({ id: w.code, label: w.name, subLabel: w.districtName }));
+  const provinceOptions = provinces.map((p) => ({ id: p.id, label: p.name }));
+  const wardOptions = wards.map((w) => ({
+    id: w.code,
+    label: w.name,
+    subLabel: w.districtName,
+  }));
 
   return (
     <div>
-      <div className="mb-6 flex items-center justify-between">
-        <h1 className="text-2xl font-bold">{t("addressesTitle")}</h1>
-        <button
-          type="button"
-          onClick={() => { 
-            setEditing(null); 
-            setForm(emptyForm); 
-            setOpen(true); 
-          }}
-          className="btn-primary px-4 py-2 text-sm"
-        >
-          {t("addressAdd")}
-        </button>
-      </div>
+      <PageHeader
+        compact
+        overline={t("addressesOverline")}
+        title={t("addressesTitle")}
+        action={
+          <Button
+            type="button"
+            onClick={() => {
+              setEditing(null);
+              setForm(emptyForm);
+              setOpen(true);
+            }}
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            {t("addressAdd")}
+          </Button>
+        }
+      />
 
-      <div className="space-y-3">
-        {addresses.length === 0 && <p className="text-sm text-primary-500">{t("addressesEmpty")}</p>}
-        {addresses.map((address) => (
-          <div key={address.id} className="rounded-lg border border-primary-100 bg-white p-5">
-            <div className="flex flex-col justify-between gap-4 md:flex-row md:items-start">
-              <div>
-                <div className="mb-1 flex items-center gap-2">
-                  <p className="font-semibold">{address.fullName}</p>
-                  {address.type === "OFFICE" && (
-                    <span className="rounded bg-blue-50 px-1.5 py-0.5 text-[10px] font-medium text-blue-700 border border-blue-200">
-                      Văn phòng
-                    </span>
-                  )}
-                  {address.type === "HOME" && (
-                    <span className="rounded bg-green-50 px-1.5 py-0.5 text-[10px] font-medium text-green-700 border border-green-200">
-                      Nhà riêng
-                    </span>
-                  )}
-                  {address.isDefault && (
-                    <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs text-emerald-700">{t("default")}</span>
-                  )}
+      <div className="mt-6 space-y-3">
+        {addresses.length === 0 && !open && (
+          <Reveal direction="up">
+            <EmptyState
+              icon={<MapPin className="h-6 w-6" aria-hidden="true" />}
+              title={t("addressesEmpty")}
+            />
+          </Reveal>
+        )}
+
+        <StaggerGroup className="space-y-3">
+          {addresses.map((address) => (
+            <RevealItem key={address.id}>
+              <div className="card card-hover p-5 md:p-6">
+                <div className="flex flex-col justify-between gap-4 md:flex-row md:items-start">
+                  <div className="min-w-0">
+                    <div className="mb-2 flex flex-wrap items-center gap-2">
+                      <p className="font-display text-xl font-medium text-fg">
+                        {address.fullName}
+                      </p>
+                      {address.type === "OFFICE" && (
+                        <span className="rounded-[2px] border border-line bg-elevated px-2.5 py-0.5 font-mono text-[11px] font-medium text-fg-secondary">
+                          {t("typeOffice")}
+                        </span>
+                      )}
+                      {address.type === "HOME" && (
+                        <span className="rounded-[2px] border border-bronze/35 bg-bronze/10 px-2.5 py-0.5 font-mono text-[11px] font-medium text-bronze">
+                          {t("typeHome")}
+                        </span>
+                      )}
+                      {address.isDefault && (
+                        <span className="rounded-[2px] bg-cta px-2.5 py-0.5 font-mono text-[11px] font-semibold text-cta-fg">
+                          {t("default")}
+                        </span>
+                      )}
+                    </div>
+                    <p className="font-mono text-sm tabular-nums text-fg-muted">
+                      {address.phone}
+                    </p>
+                    <p className="mt-2 text-sm leading-6 text-fg-secondary">
+                      {fullAddress(address)}
+                    </p>
+                  </div>
+
+                  <div className="flex shrink-0 flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => {
+                        setEditing(address);
+                        setForm({
+                          format: address.format || "OLD",
+                          fullName: address.fullName,
+                          phone: address.phone,
+                          province: address.province,
+                          district: address.district || "",
+                          ward: address.ward,
+                          provinceId: address.provinceId,
+                          wardCode: address.wardCode,
+                          street: address.street,
+                          type: address.type || "HOME",
+                          isDefault: address.isDefault,
+                        });
+                        setOpen(true);
+                      }}
+                    >
+                      {t("edit")}
+                    </Button>
+                    {!address.isDefault && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="border border-bronze/35 text-bronze hover:bg-bronze/10 hover:text-fg"
+                        onClick={async () => {
+                          await userApi.updateAddress(address.id, { isDefault: true });
+                          toast.success(t("addressDefaultSet"));
+                          load();
+                        }}
+                      >
+                        {t("setDefault")}
+                      </Button>
+                    )}
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="border border-error/30 text-error hover:bg-error-light hover:text-error"
+                      onClick={async () => {
+                        await userApi.deleteAddress(address.id);
+                        toast.success(t("addressDeleted"));
+                        load();
+                      }}
+                    >
+                      {t("delete")}
+                    </Button>
+                  </div>
                 </div>
-                <p className="text-sm text-primary-500">{address.phone}</p>
-                <p className="mt-2 text-sm text-primary-600">{fullAddress(address)}</p>
-                <p className="text-xs text-gray-400 mt-1">
-                  Định dạng: {address.format === "NEW" ? "Mới" : "Cũ"}
-                </p>
               </div>
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEditing(address);
-                    setForm({
-                      format: address.format || "OLD",
-                      fullName: address.fullName,
-                      phone: address.phone,
-                      province: address.province,
-                      district: address.district || "",
-                      ward: address.ward,
-                      provinceId: address.provinceId,
-                      wardCode: address.wardCode,
-                      street: address.street,
-                      type: address.type || "HOME",
-                      isDefault: address.isDefault,
-                    });
-                    setOpen(true);
-                  }}
-                  className="btn-outline px-3 py-1.5 text-sm"
-                >
-                  {t("edit")}
-                </button>
-                {!address.isDefault && (
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      await userApi.updateAddress(address.id, { isDefault: true });
-                      toast.success(t("addressDefaultSet"));
-                      load();
-                    }}
-                    className="btn-outline px-3 py-1.5 text-sm"
-                  >
-                    {t("setDefault")}
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={async () => {
-                    await userApi.deleteAddress(address.id);
-                    toast.success(t("addressDeleted"));
-                    load();
-                  }}
-                  className="btn-outline px-3 py-1.5 text-sm text-red-600"
-                >
-                  {t("delete")}
-                </button>
-              </div>
-            </div>
-          </div>
-        ))}
+            </RevealItem>
+          ))}
+        </StaggerGroup>
       </div>
 
       {open && (
-        <div className="mt-6 overflow-hidden rounded-xl border border-primary-100 bg-white shadow-sm animate-slideDown">
-          <form onSubmit={submit} className="p-5">
-            <h2 className="mb-4 text-base font-semibold text-primary-900">{editing ? t("addressEdit") : t("addressAdd")}</h2>
-            
-            {/* Format Toggle */}
-            <div className="mb-6 flex gap-6 border-b border-gray-100 pb-4">
-              <label className="flex items-center gap-2 text-sm cursor-pointer select-none">
-                <input
-                  type="radio"
-                  name="format"
-                  checked={form.format === "OLD"}
-                  onChange={() => setForm({ ...form, format: "OLD" })}
-                  className="accent-primary-800"
-                />
-                Địa chỉ cũ (nhập tay)
-              </label>
-              <label className="flex items-center gap-2 text-sm cursor-pointer select-none">
-                <input
-                  type="radio"
-                  name="format"
-                  checked={form.format === "NEW"}
-                  onChange={() => setForm({ ...form, format: "NEW" })}
-                  className="accent-primary-800"
-                />
-                Địa chỉ mới chuẩn (chọn danh sách)
-              </label>
-            </div>
+        <Reveal direction="up" className="mt-6">
+          <div className="card overflow-visible p-6 md:p-7">
+            <form onSubmit={submit}>
+              <h2 className="font-display text-2xl font-medium text-fg">
+                {editing ? t("addressEdit") : t("addressAdd")}
+              </h2>
 
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <input required placeholder={t("addressFullName")} value={form.fullName} onChange={e => setForm({...form, fullName: e.target.value})} className="input" />
-              <input required placeholder={t("addressPhone")} value={form.phone} onChange={e => setForm({...form, phone: e.target.value})} className="input" />
-              
-              {form.format === "OLD" ? (
-                <>
-                  <input required placeholder="Tỉnh/Thành phố" value={form.province} onChange={e => setForm({...form, province: e.target.value})} className="input" />
-                  <input required placeholder="Quận/Huyện" value={form.district} onChange={e => setForm({...form, district: e.target.value})} className="input" />
-                  <input required placeholder="Xã/Phường" value={form.ward} onChange={e => setForm({...form, ward: e.target.value})} className="input md:col-span-2" />
-                </>
-              ) : (
-                <>
-                  <div className="relative">
-                    <Combobox
-                      placeholder="Chọn Tỉnh/Thành phố..."
-                      items={provinceOptions}
-                      value={form.provinceId}
-                      onChange={(item) => setForm({ ...form, provinceId: item.id, province: item.label, wardCode: undefined, ward: "" })}
+              <div className="mb-6 mt-5 flex flex-wrap gap-6 border-b border-line pb-5">
+                <label className="flex min-h-[44px] cursor-pointer select-none items-center gap-2 text-sm text-fg-secondary">
+                  <input
+                    type="radio"
+                    name="format"
+                    checked={form.format === "OLD"}
+                    onChange={() => setForm({ ...form, format: "OLD" })}
+                    className="h-4 w-4 accent-bronze"
+                  />
+                  {t("formatOld")}
+                </label>
+                <label className="flex min-h-[44px] cursor-pointer select-none items-center gap-2 text-sm text-fg-secondary">
+                  <input
+                    type="radio"
+                    name="format"
+                    checked={form.format === "NEW"}
+                    onChange={() => setForm({ ...form, format: "NEW" })}
+                    className="h-4 w-4 accent-bronze"
+                  />
+                  {t("formatNew")}
+                </label>
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <input
+                  required
+                  placeholder={t("addressFullName")}
+                  value={form.fullName}
+                  onChange={(e) => setForm({ ...form, fullName: e.target.value })}
+                  className="input"
+                />
+                <input
+                  required
+                  placeholder={t("addressPhone")}
+                  value={form.phone}
+                  onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                  className="input"
+                />
+
+                {form.format === "OLD" ? (
+                  <>
+                    <input
+                      required
+                      placeholder={t("addressProvince")}
+                      value={form.province}
+                      onChange={(e) => setForm({ ...form, province: e.target.value })}
+                      className="input"
                     />
-                  </div>
-                  <div className="relative">
-                    <Combobox
-                      placeholder="Chọn Xã/Phường..."
-                      items={wardOptions}
-                      value={form.wardCode}
-                      disabled={!form.provinceId}
-                      onChange={(item) => setForm({ ...form, wardCode: item.id, ward: item.label })}
+                    <input
+                      required
+                      placeholder={t("addressDistrict")}
+                      value={form.district}
+                      onChange={(e) => setForm({ ...form, district: e.target.value })}
+                      className="input"
                     />
-                  </div>
-                </>
-              )}
+                    <input
+                      required
+                      placeholder={t("addressWard")}
+                      value={form.ward}
+                      onChange={(e) => setForm({ ...form, ward: e.target.value })}
+                      className="input md:col-span-2"
+                    />
+                  </>
+                ) : (
+                  <>
+                    <div className="relative">
+                      <Combobox
+                        placeholder={t("selectProvince")}
+                        items={provinceOptions}
+                        value={form.provinceId}
+                        onChange={(item) =>
+                          setForm({
+                            ...form,
+                            provinceId: item.id,
+                            province: item.label,
+                            wardCode: undefined,
+                            ward: "",
+                          })
+                        }
+                      />
+                    </div>
+                    <div className="relative">
+                      <Combobox
+                        placeholder={t("selectWard")}
+                        items={wardOptions}
+                        value={form.wardCode}
+                        disabled={!form.provinceId}
+                        onChange={(item) =>
+                          setForm({ ...form, wardCode: item.id, ward: item.label })
+                        }
+                      />
+                    </div>
+                  </>
+                )}
 
-              <input required placeholder={t("addressStreet")} value={form.street} onChange={e => setForm({...form, street: e.target.value})} className="input md:col-span-2" />
-            </div>
+                <input
+                  required
+                  placeholder={t("addressStreet")}
+                  value={form.street}
+                  onChange={(e) => setForm({ ...form, street: e.target.value })}
+                  className="input md:col-span-2"
+                />
+              </div>
 
-            <div className="mt-6 flex gap-6">
-              <label className="flex items-center gap-2 text-sm cursor-pointer select-none">
+              <div className="mt-6 flex flex-wrap gap-6">
+                <label className="flex min-h-[44px] cursor-pointer select-none items-center gap-2 text-sm text-fg-secondary">
+                  <input
+                    type="radio"
+                    name="type"
+                    checked={form.type === "HOME"}
+                    onChange={() => setForm({ ...form, type: "HOME" })}
+                    className="h-4 w-4 accent-bronze"
+                  />
+                  {t("typeHome")}
+                </label>
+                <label className="flex min-h-[44px] cursor-pointer select-none items-center gap-2 text-sm text-fg-secondary">
+                  <input
+                    type="radio"
+                    name="type"
+                    checked={form.type === "OFFICE"}
+                    onChange={() => setForm({ ...form, type: "OFFICE" })}
+                    className="h-4 w-4 accent-bronze"
+                  />
+                  {t("typeOffice")}
+                </label>
+              </div>
+
+              <label className="mt-2 flex min-h-[44px] cursor-pointer select-none items-center gap-2 text-sm text-fg-secondary">
                 <input
-                  type="radio"
-                  name="type"
-                  checked={form.type === "HOME"}
-                  onChange={() => setForm({ ...form, type: "HOME" })}
-                  className="accent-primary-800"
+                  type="checkbox"
+                  checked={form.isDefault}
+                  onChange={(event) =>
+                    setForm({ ...form, isDefault: event.target.checked })
+                  }
+                  className="h-4 w-4 accent-bronze"
                 />
-                Nhà riêng
+                {t("addressSetDefault")}
               </label>
-              <label className="flex items-center gap-2 text-sm cursor-pointer select-none">
-                <input
-                  type="radio"
-                  name="type"
-                  checked={form.type === "OFFICE"}
-                  onChange={() => setForm({ ...form, type: "OFFICE" })}
-                  className="accent-primary-800"
-                />
-                Cơ quan / Văn phòng
-              </label>
-            </div>
-            
-            <label className="mt-4 flex items-center gap-2 text-sm cursor-pointer select-none">
-              <input
-                type="checkbox"
-                checked={form.isDefault}
-                onChange={(event) => setForm({ ...form, isDefault: event.target.checked })}
-                className="accent-primary-800"
-              />
-              {t("addressSetDefault")}
-            </label>
-            <div className="mt-5 flex justify-end gap-3 border-t border-primary-50 pt-4">
-              <button type="button" onClick={() => setOpen(false)} className="btn-outline px-4 py-2 text-sm">
-                {tCommon("cancel")}
-              </button>
-              <button className="btn-primary px-4 py-2 text-sm">{t("addressSave")}</button>
-            </div>
-          </form>
-        </div>
+
+              <div className="mt-6 flex justify-end gap-3 border-t border-line pt-5">
+                <Button type="button" variant="secondary" onClick={() => setOpen(false)}>
+                  {tCommon("cancel")}
+                </Button>
+                <Button type="submit">{t("addressSave")}</Button>
+              </div>
+            </form>
+          </div>
+        </Reveal>
       )}
     </div>
   );

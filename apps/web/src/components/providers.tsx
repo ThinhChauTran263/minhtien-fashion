@@ -3,14 +3,16 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "sonner";
 import { useState } from "react";
+import { useTheme } from "@/components/theme-provider";
 
 export function Providers({ children }: { children: React.ReactNode }) {
+  const { theme } = useTheme();
   const [client] = useState(
     () =>
       new QueryClient({
         defaultOptions: {
           queries: {
-            staleTime: 60 * 1000, // 1 phÃºt
+            staleTime: 60 * 1000,
             refetchOnWindowFocus: false,
             retry: 1,
           },
@@ -23,27 +25,27 @@ export function Providers({ children }: { children: React.ReactNode }) {
       {children}
       <Toaster
         position="top-right"
+        theme={theme}
         gap={8}
         offset={16}
         toastOptions={{
-          duration: 3000,
+          duration: 3200,
           unstyled: false,
           classNames: {
             toast:
-              "group !rounded-xl !border !border-primary-100/60 !bg-white !shadow-[0_4px_20px_rgb(0,0,0,0.06)] !py-3 !px-4 !gap-2.5 !font-sans !items-center",
-            title: "!text-[13px] !font-semibold !text-primary-900 !leading-tight",
-            description: "!text-[12px] !text-primary-500 !leading-snug !mt-0.5",
+              "group !rounded-[2px] !border !border-line !bg-surface/95 !backdrop-blur-xl !shadow-elevated !py-3 !px-4 !gap-2.5 !font-sans !items-center !text-fg",
+            title: "!text-[13px] !font-semibold !text-fg !leading-tight",
+            description: "!text-[12px] !text-fg-secondary !leading-snug !mt-0.5",
             actionButton:
-              "!bg-transparent !border !border-primary-200 !text-primary-800 hover:!bg-primary-50 hover:!border-primary-300 !rounded-lg !px-3 !py-1.5 !text-[12px] !font-medium !transition-all !duration-150 !cursor-pointer !ml-auto !shrink-0",
+              "!bg-cta !text-cta-fg hover:!opacity-90 !rounded-[2px] !px-3.5 !py-1.5 !text-[12px] !font-semibold !transition-opacity !duration-150 !cursor-pointer !ml-auto !shrink-0",
             cancelButton:
-              "!bg-transparent !text-primary-400 hover:!text-primary-600 !rounded-lg !px-2 !py-1 !text-[12px] !font-medium !transition-colors !duration-150 !cursor-pointer",
-            success: "!border-emerald-100/80",
-            error: "!border-red-100/80",
-            icon: "!w-4 !h-4 !mr-0",
+              "!bg-tint !text-fg-secondary hover:!text-fg !rounded-[2px] !px-2.5 !py-1 !text-[12px] !font-medium !transition-colors !duration-150 !cursor-pointer",
+            success: "!border-success/35",
+            error: "!border-error/40",
+            icon: "!w-4 !h-4 !mr-0 !text-bronze",
           },
         }}
       />
     </QueryClientProvider>
   );
 }
-

@@ -22,6 +22,18 @@ const STATUS_LABELS: Record<string, string> = {
   RETURNED: "Đã hoàn trả",
 };
 
+// Review-then-fix: mọi giá trị user-controlled (tên, địa chỉ, tên SP...) nhúng
+// vào HTML mail phải escape — tên kiểu `"><img src=x onerror=...>` nếu không
+// sẽ thành HTML injection trong mailbox người nhận.
+export function escapeHtml(value: unknown): string {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 const baseStyle = `
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
   color: #1a1a1a;
@@ -106,8 +118,8 @@ export function orderConfirmationTemplate(order: OrderEmailData): string {
                   : ""
               }
               <td style="padding-left:12px;vertical-align:top;">
-                <p style="margin:0;font-weight:600;font-size:14px;color:#1a1a1a;">${item.productName}</p>
-                <p style="margin:4px 0 0 0;font-size:13px;color:#737373;">${item.variantName} × ${item.quantity}</p>
+                <p style="margin:0;font-weight:600;font-size:14px;color:#1a1a1a;">${escapeHtml(item.productName)}</p>
+                <p style="margin:4px 0 0 0;font-size:13px;color:#737373;">${escapeHtml(item.variantName)} × ${item.quantity}</p>
               </td>
               <td align="right" style="vertical-align:top;font-size:14px;font-weight:600;color:#1a1a1a;white-space:nowrap;">
                 ${formatVnd(Number(item.subtotal))}
@@ -124,7 +136,7 @@ export function orderConfirmationTemplate(order: OrderEmailData): string {
   const body = `
     <h2 style="margin:0 0 8px 0;font-size:24px;color:#1a1a1a;">Cảm ơn bạn đã đặt hàng!</h2>
     <p style="margin:0 0 24px 0;color:#525252;font-size:14px;">
-      Chào ${order.shippingName}, đơn hàng của bạn đã được tiếp nhận. Chúng tôi sẽ liên hệ xác nhận trong thời gian sớm nhất.
+      Chào ${escapeHtml(order.shippingName)}, đơn hàng của bạn đã được tiếp nhận. Chúng tôi sẽ liên hệ xác nhận trong thời gian sớm nhất.
     </p>
 
     <div style="background:#fafafa;border-radius:6px;padding:16px;margin-bottom:24px;">
@@ -174,9 +186,9 @@ export function orderConfirmationTemplate(order: OrderEmailData): string {
 
     <h3 style="margin:24px 0 12px 0;font-size:16px;color:#1a1a1a;">Địa chỉ giao hàng</h3>
     <div style="background:#fafafa;border-radius:6px;padding:16px;font-size:14px;line-height:1.6;">
-      <strong>${order.shippingName}</strong><br/>
-      ${order.shippingPhone}<br/>
-      ${order.shippingAddress}
+      <strong>${escapeHtml(order.shippingName)}</strong><br/>
+      ${escapeHtml(order.shippingPhone)}<br/>
+      ${escapeHtml(order.shippingAddress)}
     </div>
 
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:32px;">
@@ -200,7 +212,7 @@ export function orderStatusTemplate(order: OrderEmailData): string {
   const body = `
     <h2 style="margin:0 0 8px 0;font-size:24px;color:#1a1a1a;">Cập nhật đơn hàng</h2>
     <p style="margin:0 0 24px 0;color:#525252;font-size:14px;">
-      Chào ${order.shippingName}, đơn hàng <strong style="font-family:monospace;">${order.code}</strong> của bạn vừa được cập nhật.
+      Chào ${escapeHtml(order.shippingName)}, đơn hàng <strong style="font-family:monospace;">${escapeHtml(order.code)}</strong> của bạn vừa được cập nhật.
     </p>
 
     <div style="background:#fafafa;border-radius:6px;padding:24px;margin-bottom:24px;text-align:center;">
@@ -237,7 +249,7 @@ export function passwordResetTemplate(resetLink: string, name?: string): string 
   const body = `
     <h2 style="margin:0 0 8px 0;font-size:24px;color:#1a1a1a;">Đặt lại mật khẩu</h2>
     <p style="margin:0 0 24px 0;color:#525252;font-size:14px;">
-      ${name ? `Chào ${name}, ` : ""}Chúng tôi nhận được yêu cầu đặt lại mật khẩu cho tài khoản của bạn.
+      ${name ? `Chào ${escapeHtml(name)}, ` : ""}Chúng tôi nhận được yêu cầu đặt lại mật khẩu cho tài khoản của bạn.
       Nhấn nút bên dưới để tạo mật khẩu mới.
     </p>
 

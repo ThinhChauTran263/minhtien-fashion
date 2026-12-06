@@ -10,6 +10,7 @@ import {
   subscribeToPush,
   unsubscribeFromPush,
 } from "@/lib/push";
+import { cn } from "@/lib/utils";
 
 export function NotificationToggle() {
   const t = useTranslations("notifications");
@@ -26,11 +27,7 @@ export function NotificationToggle() {
   }, []);
 
   if (!supported) {
-    return (
-      <p className="text-sm text-gray-400">
-        {t("unsupported")}
-      </p>
-    );
+    return <p className="text-sm text-fg-muted">{t("unsupported")}</p>;
   }
 
   const handleToggle = async () => {
@@ -58,17 +55,18 @@ export function NotificationToggle() {
 
   return (
     <button
+      type="button"
       onClick={handleToggle}
       disabled={loading}
-      className={`inline-flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-colors cursor-pointer ${
+      className={cn(
+        "inline-flex min-h-[44px] items-center gap-2 rounded-full px-5 py-2.5 text-sm font-medium transition-[background-color,border-color,color,transform,opacity] duration-150 ease-out-ui active:scale-[0.97] disabled:opacity-50",
         subscribed
-          ? "bg-primary-800 text-white hover:bg-primary-900"
-          : "border border-primary-300 text-primary-700 hover:bg-primary-50"
-      }`}
+          ? "bg-cta text-cta-fg font-semibold [@media(hover:hover)_and_(pointer:fine)]:hover:opacity-90"
+          : "border border-line-strong bg-transparent text-fg [@media(hover:hover)_and_(pointer:fine)]:hover:bg-tint"
+      )}
     >
-      {subscribed ? <Bell className="w-4 h-4" /> : <BellOff className="w-4 h-4" />}
-      {loading ? t("processing") : subscribed ? t("on") : t("turnOn")}
+      {subscribed ? <Bell className="h-4 w-4" /> : <BellOff className="h-4 w-4 text-fg-muted" />}
+      <span>{loading ? t("processing") : subscribed ? t("on") : t("turnOn")}</span>
     </button>
   );
 }
-

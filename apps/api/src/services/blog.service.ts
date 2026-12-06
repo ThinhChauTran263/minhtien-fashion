@@ -103,28 +103,39 @@ export const blogService = {
   },
 
   async create(authorId: string, data: any) {
-    let slug = data.slug || slugify(data.title);
-    const existing = await prisma.blogPost.findUnique({ where: { slug } });
-    if (existing) slug = `${slug}-${Date.now()}`;
-
-    return prisma.blogPost.create({
-      data: {
-        slug,
-        title: data.title,
-        excerpt: data.excerpt,
-        content: data.content,
-        thumbnail: data.thumbnail,
-        authorId,
-        categoryId: data.categoryId,
-        tags: data.tags ?? [],
-        metaTitle: data.metaTitle,
-        metaDescription: data.metaDescription,
-        relatedProductIds: data.relatedProductIds ?? [],
-        readingTime: readingTimeOf(data.content),
-        isPublished: data.isPublished ?? false,
-        publishedAt: data.isPublished ? new Date() : null,
-      },
-    });
+    // F25 retry-inline: 2 admin cùng tạo 1 title → slug đụng unique → P2002 →
+    // thử lại với suffix khác, tối đa 3 lần, rồi mới 400 đúng nghĩa.
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const slug = attempt === 0
+        ? (data.slug || slugify(data.title))
+        : `${data.slug || slugify(data.title)}-${Date.now()}-${attempt}`;
+      try {
+        return await prisma.blogPost.create({
+          data: {
+            slug,
+            title: data.title,
+            excerpt: data.excerpt,
+            content: data.content,
+            thumbnail: data.thumbnail,
+            authorId,
+            categoryId: data.categoryId,
+            tags: data.tags ?? [],
+            metaTitle: data.metaTitle,
+            metaDescription: data.metaDescription,
+            relatedProductIds: data.relatedProductIds ?? [],
+            readingTime: readingTimeOf(data.content),
+            isPublished: data.isPublished ?? false,
+            publishedAt: data.isPublished ? new Date() : null,
+          },
+        });
+      } catch (err: any) {
+        if (err?.code !== "P2002" || attempt === 2) {
+          if (err?.code === "P2002") throw new AppError("Slug bài viết đã tồn tại", 400);
+          throw err;
+        }
+      }
+    }
+    throw new AppError("Slug bài viết đã tồn tại", 400);
   },
 
   async update(id: string, data: any) {

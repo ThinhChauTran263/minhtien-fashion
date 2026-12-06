@@ -5,7 +5,9 @@ import { useLocale, useTranslations } from "next-intl";
 import { Download, Mail } from "lucide-react";
 import { toast } from "sonner";
 import { DataTable, type Column } from "@/components/admin/data-table";
+import { AdminPageHeader, StatusPill } from "@/components/admin/admin-ui";
 import { adminApi } from "@/lib/api";
+import { Button, Skeleton } from "@/components/ui";
 
 interface NewsletterSubscriber {
   id: string;
@@ -37,20 +39,28 @@ export default function AdminNewsletterPage() {
 
   const columns = useMemo<Column<NewsletterSubscriber>[]>(
     () => [
-      { key: "email", label: "Email" },
+      {
+        key: "email",
+        label: "Email",
+        render: (item) => <span className="font-medium text-fg">{item.email}</span>,
+      },
       {
         key: "isActive",
         label: t("status"),
         render: (item) => (
-          <span className={`rounded-full px-2 py-1 text-xs font-medium ${item.isActive ? "bg-emerald-50 text-emerald-700" : "bg-gray-100 text-gray-500"}`}>
+          <StatusPill tone={item.isActive ? "emerald" : "muted"}>
             {item.isActive ? t("subscribed") : t("unsubscribed")}
-          </span>
+          </StatusPill>
         ),
       },
       {
         key: "createdAt",
         label: t("subscribedAt"),
-        render: (item) => new Date(item.createdAt).toLocaleString(locale === "vi" ? "vi-VN" : "en-US"),
+        render: (item) => (
+          <span className="font-mono text-xs tabular-nums text-fg-muted">
+            {new Date(item.createdAt).toLocaleString(locale === "vi" ? "vi-VN" : "en-US")}
+          </span>
+        ),
       },
     ],
     [locale, t]
@@ -60,7 +70,9 @@ export default function AdminNewsletterPage() {
     setExporting(true);
     try {
       const res = await adminApi.exportNewsletter();
-      const url = window.URL.createObjectURL(new Blob([res.data], { type: "text/csv;charset=utf-8" }));
+      const url = window.URL.createObjectURL(
+        new Blob([res.data], { type: "text/csv;charset=utf-8" })
+      );
       const link = document.createElement("a");
       link.href = url;
       link.download = "newsletter-subscribers.csv";
@@ -78,22 +90,34 @@ export default function AdminNewsletterPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="flex items-center gap-2 text-2xl font-bold text-gray-900">
-            <Mail className="h-6 w-6" /> {t("title")}
-          </h1>
-          <p className="mt-1 text-sm text-gray-500">{t("subtitle")}</p>
-        </div>
-        <button onClick={handleExport} disabled={exporting} className="inline-flex items-center gap-2 rounded-md bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-800 disabled:opacity-60">
-          <Download className="h-4 w-4" /> {exporting ? t("exporting") : t("exportCsv")}
-        </button>
-      </div>
+      <AdminPageHeader
+        overline="Audience"
+        title={
+          <span className="inline-flex items-center gap-2.5">
+            <Mail className="h-6 w-6 text-bronze" aria-hidden="true" />
+            <span>{t("title")}</span>
+          </span>
+        }
+        subtitle={t("subtitle")}
+        actions={
+          <Button type="button" onClick={handleExport} loading={exporting}>
+            <Download className="h-4 w-4" aria-hidden="true" />
+            <span>{exporting ? t("exporting") : t("exportCsv")}</span>
+          </Button>
+        }
+      />
 
       {loading ? (
-        <div className="rounded-lg bg-white p-8 text-center text-sm text-gray-400">{t("loading")}</div>
+        <Skeleton className="h-64 w-full rounded-[2px]" />
       ) : (
-        <DataTable columns={columns} data={items} page={page} totalPages={totalPages} onPageChange={setPage} emptyMessage={t("empty")} />
+        <DataTable
+          columns={columns}
+          data={items}
+          page={page}
+          totalPages={totalPages}
+          onPageChange={setPage}
+          emptyMessage={t("empty")}
+        />
       )}
     </div>
   );

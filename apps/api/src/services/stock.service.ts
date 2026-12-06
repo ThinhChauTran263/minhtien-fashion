@@ -177,10 +177,11 @@ export const stockService = {
     adminId: string,
     note?: string
   ): Promise<void> {
-    const variant = await tx.productVariant.findUnique({
-      where: { id: variantId },
-      select: { stock: true, reserved: true, safetyStock: true },
-    });
+    // F12: FOR UPDATE trong cùng tx trước khi đọc — 2 admin set stock / checkout
+    // trừ kho đồng thời không lost update (đọc snapshot cũ rồi ghi đè).
+    const [variant] = await tx.$queryRaw<
+      Array<{ stock: number; reserved: number; safetyStock: number }>
+    >`SELECT stock, reserved, "safetyStock" FROM "ProductVariant" WHERE id = ${variantId} FOR UPDATE`;
     if (!variant) throw new AppError("Variant không tồn tại", 404);
 
     if (newStock < variant.reserved + variant.safetyStock) {

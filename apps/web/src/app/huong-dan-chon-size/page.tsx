@@ -1,8 +1,15 @@
 import type { Metadata } from "next";
 import { Ruler } from "lucide-react";
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import { serverApi } from "@/lib/server-api";
-import { SizeGuideTable } from "@/components/product/size-guide-table";
+import { PageHeader } from "@/components/ui/page-header";
+import { Reveal } from "@/components/motion/reveal";
+import {
+  SizeGuideInteractive,
+  type SizeGuideData,
+} from "./size-guide-interactive";
+
+export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("sizeGuide");
@@ -14,38 +21,64 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function SizeGuidePage() {
   const t = await getTranslations("sizeGuide");
+  const isEn = (await getLocale()) === "en";
   const guide = await serverApi.getSizeGuide();
 
   const tips = [
-    { key: "chest", titleKey: "tipChestTitle", textKey: "tipChest", title: t.has("tipChestTitle") ? t("tipChestTitle") : "" },
+    {
+      num: "01",
+      title: isEn ? "Chest Measurement" : "Đo vòng ngực",
+      text: t("tipChest"),
+    },
+    {
+      num: "02",
+      title: isEn ? "Shoulder Width" : "Đo ngang vai",
+      text: t("tipShoulder"),
+    },
+    {
+      num: "03",
+      title: isEn ? "Garment Length" : "Đo chiều dài áo",
+      text: t("tipLength"),
+    },
   ];
 
   return (
-    <div className="container-page py-10">
-      <div className="mb-8 max-w-3xl">
-        <h1 className="mb-3 text-3xl font-bold">{t("title")}</h1>
-        <p className="text-sm leading-6 text-primary-500">{t("subtitle")}</p>
+    <div className="container-page py-10 md:py-14">
+      <PageHeader
+        overline="MAISON FIT ARCHITECTURE"
+        title={t("title")}
+        description={t("subtitle")}
+      />
+
+      <div className="mt-10">
+        <SizeGuideInteractive
+          data={(guide?.data ?? guide) as SizeGuideData | null}
+          isEn={isEn}
+        />
       </div>
 
-      <SizeGuideTable data={guide?.data} />
-
-      <section className="mt-10 grid gap-6 md:grid-cols-3">
-        <div className="rounded-lg border border-primary-100 bg-white p-5">
-          <Ruler className="mb-3 h-5 w-5 text-accent" />
-          <h2 className="mb-2 font-semibold">{t("tipsTitle")}</h2>
-          <p className="text-sm text-primary-500">{t("tipChest")}</p>
-        </div>
-        <div className="rounded-lg border border-primary-100 bg-white p-5">
-          <Ruler className="mb-3 h-5 w-5 text-accent" />
-          <h2 className="mb-2 font-semibold">{t("tipsTitle")}</h2>
-          <p className="text-sm text-primary-500">{t("tipShoulder")}</p>
-        </div>
-        <div className="rounded-lg border border-primary-100 bg-white p-5">
-          <Ruler className="mb-3 h-5 w-5 text-accent" />
-          <h2 className="mb-2 font-semibold">{t("tipsTitle")}</h2>
-          <p className="text-sm text-primary-500">{t("tipLength")}</p>
-        </div>
+      <section className="mt-10 grid gap-5 md:grid-cols-3">
+        {tips.map((tip, i) => (
+          <Reveal key={tip.num} delay={i * 0.05}>
+            <div className="h-full rounded-[2px] border border-line bg-surface p-6">
+              <div className="flex items-center justify-between">
+                <span className="editorial-num text-2xl text-bronze">
+                  {tip.num}
+                </span>
+                <Ruler className="h-5 w-5 text-bronze" aria-hidden="true" />
+              </div>
+              <h2 className="mt-4 font-display text-xl font-medium text-fg">
+                {tip.title}
+              </h2>
+              <p className="mt-2 text-sm leading-6 text-fg-secondary">{tip.text}</p>
+            </div>
+          </Reveal>
+        ))}
       </section>
+
+      <p className="mt-6 rounded-[2px] border border-line bg-surface px-5 py-4 text-center text-sm text-fg-secondary">
+        {t("betweenSizesTip")}
+      </p>
     </div>
   );
 }

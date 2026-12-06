@@ -17,20 +17,23 @@ import bcrypt from "bcryptjs";
 
 const prisma = new PrismaClient();
 
-const imageBase = "https://images.unsplash.com";
 const productImages = {
-  poloNavy: `${imageBase}/photo-1618354691373-d851c5c3a990?auto=format&fit=crop&w=1200&q=80`,
-  poloWhite: `${imageBase}/photo-1523398002811-999ca8dec234?auto=format&fit=crop&w=1200&q=80`,
-  shirtBlue: `${imageBase}/photo-1596755094514-f87e34085b2c?auto=format&fit=crop&w=1200&q=80`,
-  shirtLinen: `${imageBase}/photo-1598033129183-c4f50c736f10?auto=format&fit=crop&w=1200&q=80`,
-  tshirtBlack: `${imageBase}/photo-1521572163474-6864f9cf17ab?auto=format&fit=crop&w=1200&q=80`,
-  tshirtGraphic: `${imageBase}/photo-1562157873-818bc0726f68?auto=format&fit=crop&w=1200&q=80`,
-  sweatshirt: `${imageBase}/photo-1556821840-3a63f95609a7?auto=format&fit=crop&w=1200&q=80`,
-  hoodie: `${imageBase}/photo-1556821840-9a63f95609a7?auto=format&fit=crop&w=1200&q=80`,
-  jacket: `${imageBase}/photo-1548883354-94bcfe321cbb?auto=format&fit=crop&w=1200&q=80`,
-  pants: `${imageBase}/photo-1473966968600-fa801b869a1a?auto=format&fit=crop&w=1200&q=80`,
-  accessory: `${imageBase}/photo-1521369909029-2afed882baee?auto=format&fit=crop&w=1200&q=80`,
-  banner: `${imageBase}/photo-1445205170230-053b83016050?auto=format&fit=crop&w=1600&q=85`,
+  poloNavy: "/media/polo-navy.png",
+  poloWhite: "/media/polo-white.png",
+  shirtBlue: "/media/shirt-oxford.png",
+  shirtLinen: "/media/shirt-linen.png",
+  tshirtBlack: "/media/tshirt-heavy-black.png",
+  tshirtGraphic: "/media/tshirt-graphic.png",
+  sweatshirt: "/media/sweatshirt-terry.png",
+  hoodie: "/media/hoodie-zip.png",
+  jacket: "/media/bomber-olive.png",
+  pants: "/media/pants-wide.png",
+  bucket: "/media/bucket-canvas.png",
+  tote: "/media/tote-daily.png",
+  banner: "/media/hero-desktop.png",
+  lookbook1: "/media/lookbook-1.png",
+  lookbook2: "/media/lookbook-2.png",
+  lookbook3: "/media/lookbook-3.png",
 };
 
 const sizes: Size[] = ["XS", "S", "M", "L", "XL", "XXL"];
@@ -100,6 +103,9 @@ async function resetDatabase() {
 }
 
 async function seed() {
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("Refusing to seed production database");
+  }
   console.log("[Seed] Resetting database...");
   await resetDatabase();
 
@@ -165,8 +171,8 @@ async function seed() {
     ["hoodie-zip-oversize", "Hoodie Zip Oversize", categories.sweatshirt.id, CollarType.CO_TRON, 579000, null, productImages.hoodie, false, ["hoodie", "oversize"]],
     ["ao-khoac-bomber-olive", "Áo Khoác Bomber Olive", categories.jacket.id, CollarType.CO_TRON, 799000, 699000, productImages.jacket, true, ["bomber", "outerwear"]],
     ["quan-wide-leg-den", "Quần Wide-leg Đen", categories.pants.id, CollarType.CO_TRON, 549000, 489000, productImages.pants, false, ["pants", "wide-leg"]],
-    ["mu-bucket-canvas", "Mũ Bucket Canvas", categories.accessory.id, CollarType.CO_TRON, 199000, 169000, productImages.accessory, true, ["bucket", "accessory"]],
-    ["tui-tote-daily", "Túi Tote Daily", categories.accessory.id, CollarType.CO_TRON, 249000, null, productImages.accessory, false, ["tote", "accessory"]],
+    ["mu-bucket-canvas", "Mũ Bucket Canvas", categories.accessory.id, CollarType.CO_TRON, 199000, 169000, productImages.bucket, true, ["bucket", "accessory"]],
+    ["tui-tote-daily", "Túi Tote Daily", categories.accessory.id, CollarType.CO_TRON, 249000, null, productImages.tote, false, ["tote", "accessory"]],
   ] as const;
 
   const products = [];
@@ -182,7 +188,7 @@ async function seed() {
         material: collarType === CollarType.CO_CO ? "Cotton pique 65/35" : "Cotton compact 100%",
         basePrice,
         salePrice: salePrice ?? undefined,
-        images: [image, `${image}&crop=faces`, `${image}&sat=-20`],
+        images: [image],
         thumbnail: image,
         isActive: true,
         isFeatured,
@@ -437,9 +443,9 @@ async function seed() {
   const guideCat = await prisma.blogCategory.create({ data: { slug: "huong-dan-size", name: "Hướng dẫn size" } });
   await prisma.blogPost.createMany({
     data: [
-      { slug: "cach-chon-size-ao-polo", title: "Cách chọn size áo polo chuẩn", excerpt: "Đo vai, ngực và chiều dài áo trong 3 phút.", content: "Bài viết hướng dẫn khách hàng chọn size áo polo Minh Tiến Fashion theo chiều cao, cân nặng và form mặc mong muốn.", thumbnail: productImages.poloNavy, categoryId: guideCat.id, authorId: admin.id, tags: ["size", "polo"], relatedProductIds: [products[0].id, products[1].id], readingTime: 4, isPublished: true, publishedAt: addDays(now, -14), metaTitle: "Chọn size áo polo", metaDescription: "Hướng dẫn chọn size polo Minh Tiến." },
-      { slug: "5-outfit-di-lam-mua-he", title: "5 outfit đi làm mùa hè", excerpt: "Polo, sơ mi linen và quần wide-leg cho tuần làm việc.", content: "Gợi ý phối đồ mùa hè với chất liệu thoáng, màu trung tính và phụ kiện tối giản.", thumbnail: productImages.shirtLinen, categoryId: blogCat.id, authorId: admin.id, tags: ["office", "summer"], relatedProductIds: [products[2].id, products[3].id, products[9].id], readingTime: 6, isPublished: true, publishedAt: addDays(now, -5), metaTitle: "Outfit đi làm mùa hè", metaDescription: "Gợi ý phối đồ công sở mùa hè." },
-      { slug: "bao-quan-ao-thun-heavyweight", title: "Bảo quản áo thun heavyweight", excerpt: "Giặt và phơi đúng cách để áo giữ form.", content: "Checklist bảo quản áo thun dày: giặt mặt trái, nước lạnh, không sấy nhiệt cao, phơi ngang khi cần.", thumbnail: productImages.tshirtBlack, categoryId: guideCat.id, authorId: staff.id, tags: ["care", "t-shirt"], relatedProductIds: [products[4].id], readingTime: 3, isPublished: false },
+      { slug: "cach-chon-size-ao-polo", title: "Cách chọn size áo polo chuẩn", excerpt: "Đo vai, ngực và chiều dài áo trong 3 phút.", content: "Bài viết hướng dẫn khách hàng chọn size áo polo Minh Tiến Fashion theo chiều cao, cân nặng và form mặc mong muốn.", thumbnail: productImages.lookbook1, categoryId: guideCat.id, authorId: admin.id, tags: ["size", "polo"], relatedProductIds: [products[0].id, products[1].id], readingTime: 4, isPublished: true, publishedAt: addDays(now, -14), metaTitle: "Chọn size áo polo", metaDescription: "Hướng dẫn chọn size polo Minh Tiến." },
+      { slug: "5-outfit-di-lam-mua-he", title: "5 outfit đi làm mùa hè", excerpt: "Polo, sơ mi linen và quần wide-leg cho tuần làm việc.", content: "Gợi ý phối đồ mùa hè với chất liệu thoáng, màu trung tính và phụ kiện tối giản.", thumbnail: productImages.lookbook2, categoryId: blogCat.id, authorId: admin.id, tags: ["office", "summer"], relatedProductIds: [products[2].id, products[3].id, products[9].id], readingTime: 6, isPublished: true, publishedAt: addDays(now, -5), metaTitle: "Outfit đi làm mùa hè", metaDescription: "Gợi ý phối đồ công sở mùa hè." },
+      { slug: "bao-quan-ao-thun-heavyweight", title: "Bảo quản áo thun heavyweight", excerpt: "Giặt và phơi đúng cách để áo giữ form.", content: "Checklist bảo quản áo thun dày: giặt mặt trái, nước lạnh, không sấy nhiệt cao, phơi ngang khi cần.", thumbnail: productImages.lookbook3, categoryId: guideCat.id, authorId: staff.id, tags: ["care", "t-shirt"], relatedProductIds: [products[4].id], readingTime: 3, isPublished: false },
     ],
   });
 
@@ -447,11 +453,7 @@ async function seed() {
   await prisma.pushSubscription.create({ data: { userId: customerA.id, endpoint: "https://push.example.com/demo-endpoint", p256dh: "demo-p256dh-key", auth: "demo-auth-secret" } });
 
   console.log("[Seed] Commerce data created");
-  console.log("[Seed] Login accounts:");
-  console.log("  admin@minhtien.vn / admin123");
-  console.log("  customer@example.com / 123456");
-  console.log("  linh.tran@example.com / 123456");
-  console.log("  quocbao@example.com / 123456");
+  console.log("[Seed] Seeded accounts: admin@minhtien.vn, staff@minhtien.vn, customer@example.com (passwords omitted)");
 }
 
 seed()

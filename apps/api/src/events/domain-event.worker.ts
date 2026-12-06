@@ -2,8 +2,8 @@ import { Worker } from "bullmq";
 import { bullConnection, emailQueue } from "../config/queue";
 import { prisma } from "../config/database";
 import { inventoryService } from "../services/inventory.service";
-import { referralService } from "../services/referral.service";
 import type { DomainEvent, OrderCreatedPayload, PaymentSucceededPayload } from "./domain-events";
+import { logger } from "../config/logger";
 
 async function enqueueOrderConfirmation(payload: OrderCreatedPayload) {
   if (!payload.order.userId) return;
@@ -59,9 +59,10 @@ async function handleOrderCreated(payload: OrderCreatedPayload) {
   await Promise.all([enqueueOrderConfirmation(payload), enqueueLowStockCheck(payload)]);
 }
 
-async function handlePaymentSucceeded(payload: PaymentSucceededPayload) {
-  if (!payload.userId) return;
-  await referralService.processReward(payload.orderId, payload.userId, payload.total);
+async function handlePaymentSucceeded(_payload: PaymentSucceededPayload) {
+  // F10: referral KHÔNG thưởng ở payment.succeeded nữa — caller duy nhất là
+  // PATCH /api/admin/orders/:id/status khi DELIVERED (processReward tự check
+  // order.status == DELIVERED trong tx). Giữ handler rỗng để không gãy event cũ.
 }
 
 export async function handleDomainEvent(event: DomainEvent) {
@@ -85,11 +86,11 @@ const domainEventWorker = new Worker<DomainEvent>("domain-events", async (job) =
 });
 
 domainEventWorker.on("failed", (job, err) => {
-  console.error(`[DomainEventWorker] Job ${job?.id} failed:`, err.message);
+  logger.error(`[DomainEventWorker] Job ${job?.id} failed:`, err.message);
 });
 
 domainEventWorker.on("completed", (job) => {
-  console.log(`[DomainEventWorker] Job ${job.id} completed`);
+  logger.info(`[DomainEventWorker] Job ${job.id} completed`);
 });
 
 export { domainEventWorker };

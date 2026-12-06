@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../../config/database";
+import { requireRole } from "../../middlewares/auth.middleware";
 
 const router = Router();
 
@@ -31,8 +32,8 @@ router.get("/", async (_req, res, next) => {
   }
 });
 
-// PUT /api/admin/settings
-router.put("/", async (req, res, next) => {
+// PUT /api/admin/settings - chỉ ADMIN; GET vẫn cho STAFF đọc.
+router.put("/", requireRole("ADMIN"), async (req, res, next) => {
   try {
     const payload = settingsSchema.parse(req.body);
     const entries = Object.entries(payload);

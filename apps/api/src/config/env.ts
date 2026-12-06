@@ -1,13 +1,51 @@
-﻿import dotenv from "dotenv";
+﻿import crypto from "crypto";
+import dotenv from "dotenv";
 
 dotenv.config();
 
 function required(key: string, fallback?: string): string {
-  const value = process.env[key] ?? fallback;
-  if (value === undefined) {
+  const raw = process.env[key];
+  const value = raw === undefined || raw === "" ? fallback : raw;
+  if (value === undefined || value === "") {
     throw new Error(`Missing required environment variable: ${key}`);
   }
   return value;
+}
+
+// C6: JWT secret không bao giờ dùng giá trị mặc định yếu/cố định.
+const WEAK_JWT_SECRETS = new Set([
+  "dev-secret",
+  "dev-refresh-secret",
+  "changeme",
+  "secret",
+  "test-secret",
+  "test-refresh-secret",
+  "your-jwt-secret-change-in-production",
+  "your-refresh-secret-change-in-production",
+]);
+
+function requiredSecret(key: string): string {
+  const value = process.env[key];
+  if (process.env.NODE_ENV === "production") {
+    if (!value) {
+      throw new Error(`Missing required environment variable: ${key}`);
+    }
+    if (value.length < 32) {
+      throw new Error(`${key} must be at least 32 characters in production`);
+    }
+    if (WEAK_JWT_SECRETS.has(value)) {
+      throw new Error(`${key} uses a weak/default value - refusing to start`);
+    }
+    return value;
+  }
+  // Non-prod: fallback random theo mỗi lần boot, không dùng secret cố định.
+  return value && value !== "" ? value : crypto.randomBytes(32).toString("hex");
+}
+
+const jwtSecret = requiredSecret("JWT_SECRET");
+const jwtRefreshSecret = requiredSecret("JWT_REFRESH_SECRET");
+if (process.env.NODE_ENV === "production" && jwtSecret === jwtRefreshSecret) {
+  throw new Error("JWT_SECRET and JWT_REFRESH_SECRET must be different in production");
 }
 
 export const env = {
@@ -20,8 +58,8 @@ export const env = {
     apiKey: process.env.MEILISEARCH_API_KEY ?? "",
   },
   jwt: {
-    secret: required("JWT_SECRET", "dev-secret"),
-    refreshSecret: required("JWT_REFRESH_SECRET", "dev-refresh-secret"),
+    secret: jwtSecret,
+    refreshSecret: jwtRefreshSecret,
     expiresIn: process.env.JWT_EXPIRES_IN ?? "15m",
     refreshExpiresIn: process.env.JWT_REFRESH_EXPIRES_IN ?? "7d",
   },

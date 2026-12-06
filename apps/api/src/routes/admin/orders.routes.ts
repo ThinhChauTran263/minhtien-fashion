@@ -1,22 +1,42 @@
 import { Router } from "express";
 import { prisma } from "../../config/database";
 import { AppError } from "../../middlewares/error.middleware";
-import { emailService } from "../../services/email.service";
+import { emailQueueService } from "../../services/email-queue.service";
 import { loyaltyService } from "../../services/loyalty.service";
-import { notificationService } from "../../services/notification.service";
 import { shippingService } from "../../services/shipping.service";
-import { einvoiceService } from "../../services/einvoice.service";
 import { referralService } from "../../services/referral.service";
 import { stockService } from "../../services/stock.service";
+import { invoiceQueue, notificationQueue } from "../../config/queue";
+import { logger } from "../../config/logger";
 
 const router = Router();
+
+// H11: state machine chuyển trạng thái đơn — chặn nhảy cóc (PENDING → DELIVERED),
+// lùi trạng thái (DELIVERED → PENDING), hồi sinh đơn đã huỷ (CANCELLED → SHIPPING).
+const allowedTransitions: Record<string, string[]> = {
+  PENDING: ["CONFIRMED", "CANCELLED"],
+  CONFIRMED: ["PROCESSING", "CANCELLED"],
+  PROCESSING: ["SHIPPING", "CANCELLED"],
+  SHIPPING: ["DELIVERED", "RETURNED"],
+  DELIVERED: ["RETURNED"],
+  CANCELLED: [],
+  RETURNED: [],
+};
 
 // GET /api/admin/orders
 router.get("/", async (req, res, next) => {
   try {
-    const page = Number(req.query.page ?? 1);
-    const limit = Math.min(Number(req.query.limit ?? 20), 100);
-    const status = req.query.status as string;
+    // F26: clamp page/limit + validate enum (NaN/âm/limit khủng/enum lạ → 400, không 500).
+    const validStatuses = ["PENDING", "CONFIRMED", "PROCESSING", "SHIPPING", "DELIVERED", "CANCELLED", "RETURNED"];
+    const rawPage = Number(req.query.page ?? 1);
+    const rawLimit = Number(req.query.limit ?? 20);
+    const page = Number.isFinite(rawPage) ? Math.max(1, Math.floor(rawPage)) : 1;
+    const limit = Number.isFinite(rawLimit) ? Math.min(100, Math.max(1, Math.floor(rawLimit))) : 20;
+    const status = req.query.status as string | undefined;
+
+    if (status && !validStatuses.includes(status)) {
+      throw new AppError("Trạng thái không hợp lệ", 400);
+    }
 
     const where = status ? { status: status as any } : {};
 
@@ -44,6 +64,7 @@ router.get("/", async (req, res, next) => {
 router.patch("/:id/status", async (req, res, next) => {
   try {
     const { status } = req.body;
+    // F18: RETURNED chỉ qua return flow (return.routes) — không set tay ở đây.
     const validStatuses = ["PENDING", "CONFIRMED", "PROCESSING", "SHIPPING", "DELIVERED", "CANCELLED"];
     if (!validStatuses.includes(status)) {
       throw new AppError("Tráº¡ng thÃ¡i khÃ´ng há»£p lá»‡", 400);
@@ -52,17 +73,39 @@ router.patch("/:id/status", async (req, res, next) => {
     const order = await prisma.$transaction(async (tx) => {
       // Lock order row Ä‘á»ƒ idempotent
       const [locked] = await tx.$queryRaw<
-        Array<{ id: string; stockDeducted: boolean; stockRestored: boolean; status: string }>
-      >`SELECT id, "stockDeducted", "stockRestored", status FROM "Order" WHERE id = ${req.params.id} FOR UPDATE`;
+        Array<{ id: string; stockDeducted: boolean; stockRestored: boolean; status: string; paymentStatus: string }>
+      >`SELECT id, "stockDeducted", "stockRestored", status, "paymentStatus" FROM "Order" WHERE id = ${req.params.id} FOR UPDATE`;
 
       if (!locked) throw new AppError("ÄÆ¡n hÃ ng khÃ´ng tá»“n táº¡i", 404);
+
+      // H11: chỉ cho transition hợp lệ (set lại cùng status thì OK — idempotent)
+      if (locked.status !== status && !allowedTransitions[locked.status]?.includes(status)) {
+        throw new AppError(`Không thể chuyển trạng thái từ ${locked.status} sang ${status}`, 400);
+      }
+
+      // H11: huỷ đơn đã PAID phải đi qua return/refund flow — cấm huỷ im lặng (khách mất tiền, không record)
+      if (status === "CANCELLED" && locked.paymentStatus === "PAID") {
+        throw new AppError("Đơn đã thanh toán — hãy tạo yêu cầu trả hàng/hoàn tiền thay vì huỷ trực tiếp", 400);
+      }
+
+      // F18: DELIVERED yêu cầu paymentStatus PAID. Không còn ép PAID ở dưới:
+      // đơn online PENDING bấm DELIVERED → 400 (tránh kho treo reserved + doanh thu ảo).
+      // COD/BANK_TRANSFER (stockDeducted ở create, tiền thu khi giao) cho qua.
+      if (status === "DELIVERED" && locked.paymentStatus !== "PAID") {
+        const [methodRow] = await tx.$queryRaw<
+          Array<{ paymentMethod: string; stockDeducted: boolean }>
+        >`SELECT "paymentMethod", "stockDeducted" FROM "Order" WHERE id = ${req.params.id}`;
+        const isOfflinePaid =
+          methodRow?.paymentMethod === "COD" || methodRow?.paymentMethod === "BANK_TRANSFER";
+        if (!isOfflinePaid) {
+          throw new AppError("Đơn chưa thanh toán — không thể giao hàng", 400);
+        }
+      }
 
       const updateData: any = { status };
       if (status === "SHIPPING") updateData.shippedAt = new Date();
       if (status === "DELIVERED") {
         updateData.deliveredAt = new Date();
-        updateData.paymentStatus = "PAID";
-        updateData.paidAt = new Date();
       }
       if (status === "CANCELLED") updateData.cancelledAt = new Date();
 
@@ -97,7 +140,7 @@ router.patch("/:id/status", async (req, res, next) => {
     // Huá»· Ä‘Æ¡n GHN náº¿u cÃ³
     if (status === "CANCELLED" && order.ghnOrderCode) {
       shippingService.cancelOrder(order.ghnOrderCode).catch((err) =>
-        console.error("[GHN cancel]", err)
+        logger.error("[GHN cancel]", err)
       );
     }
 
@@ -131,68 +174,80 @@ router.patch("/:id/status", async (req, res, next) => {
           });
         }
       } catch (err) {
-        console.error("[GHN create on ship]", err);
+        logger.error("[GHN create on ship]", err);
       }
     }
 
-    // Cá»™ng Ä‘iá»ƒm loyalty khi Ä‘Æ¡n DELIVERED (idempotent)
+    // F11: KHÔNG .catch nuốt lỗi earn — earnFromOrder đã idempotent
+    // (unique [orderId, type] + catch P2002 + FOR UPDATE order row), fail phải
+    // 500 + log để oncall thấy thay vì mất điểm lặng lẽ. pointsEarned guard
+    // bằng updateMany điều kiện (không đọc object stale).
     if (status === "DELIVERED" && order.userId) {
-      const earned = await loyaltyService
-        .earnFromOrder(order.userId, order.id, Number(order.total))
-        .catch((err) => {
-          console.error("[Loyalty earn]", err);
-          return null;
-        });
-      if (earned && earned.points > 0 && order.pointsEarned === 0) {
-        await prisma.order.update({
-          where: { id: order.id },
+      const earned = await loyaltyService.earnFromOrder(order.userId, order.id, Number(order.total));
+      if (earned && earned.points > 0) {
+        await prisma.order.updateMany({
+          where: { id: order.id, pointsEarned: 0 },
           data: { pointsEarned: earned.points },
         });
       }
 
-      // Xá»­ lÃ½ thÆ°á»Ÿng giá»›i thiá»‡u (referral)
+      // F10: caller duy nhất của referral.processReward (đã xóa ở payment.succeeded).
+      // processReward tự idempotent trong tx (FOR UPDATE + check DELIVERED).
       referralService
         .processReward(order.id, order.userId, Number(order.total))
-        .catch((err) => console.error("[Referral reward]", err));
+        .catch((err) => logger.error("[Referral reward]", err));
 
-      // Xuáº¥t hoÃ¡ Ä‘Æ¡n Ä‘iá»‡n tá»­ (async)
-      setImmediate(() => {
-        einvoiceService
-          .issueForOrder({
-            id: order.id,
-            shippingName: order.shippingName,
-            shippingAddress: order.shippingAddress,
-            total: Number(order.total),
-            paymentMethod: order.paymentMethod,
-            items: order.items.map((it) => ({
-              productName: it.productName,
-              price: Number(it.price),
-              quantity: it.quantity,
-            })),
-          })
-          .catch((err) => console.error("[E-Invoice]", err));
-      });
+      // F28: einvoice qua invoice queue (jobId idempotent) thay vì setImmediate
+      // (crash process → mất hóa đơn không dấu vết). Worker đã tồn tại.
+      await invoiceQueue
+        .add(
+          "issue_invoice",
+          {
+            order: {
+              id: order.id,
+              shippingName: order.shippingName,
+              shippingAddress: order.shippingAddress,
+              total: Number(order.total),
+              paymentMethod: order.paymentMethod,
+              discount: Number(order.discount),
+              items: order.items.map((it) => ({
+                productName: it.productName,
+                price: Number(it.price),
+                quantity: it.quantity,
+              })),
+            },
+          },
+          {
+            jobId: `invoice-issue-${order.id}`,
+            attempts: 5,
+            backoff: { type: "exponential", delay: 5000 },
+          }
+        )
+        .catch((err) => logger.error("[Invoice enqueue]", err));
     }
 
-    // Push notification cho khÃ¡ch (async)
+    // F28: push notification qua notification queue (jobId idempotent).
     if (order.userId) {
       const statusText: Record<string, string> = {
-        CONFIRMED: "ÄÆ¡n hÃ ng Ä‘Ã£ Ä‘Æ°á»£c xÃ¡c nháº­n",
-        PROCESSING: "ÄÆ¡n hÃ ng Ä‘ang Ä‘Æ°á»£c xá»­ lÃ½",
-        SHIPPING: "ÄÆ¡n hÃ ng Ä‘ang Ä‘Æ°á»£c giao",
-        DELIVERED: "ÄÆ¡n hÃ ng Ä‘Ã£ giao thÃ nh cÃ´ng",
-        CANCELLED: "ÄÆ¡n hÃ ng Ä‘Ã£ bá»‹ huá»·",
+        CONFIRMED: "Đơn hàng đã được xác nhận",
+        PROCESSING: "Đơn hàng đang được xử lý",
+        SHIPPING: "Đơn hàng đang được giao",
+        DELIVERED: "Đơn hàng giao thành công",
+        CANCELLED: "Đơn hàng đã bị huỷ",
       };
       if (statusText[status]) {
-        setImmediate(() => {
-          notificationService
-            .sendToUser(order.userId!, {
+        await notificationQueue
+          .add(
+            "order_status",
+            {
+              userId: order.userId,
               title: statusText[status],
-              body: `ÄÆ¡n hÃ ng #${order.code}`,
+              body: `Đơn hàng #${order.code}`,
               url: `/don-hang/${order.code}`,
-            })
-            .catch((err) => console.error("[Push order]", err));
-        });
+            },
+            { jobId: `notify-order-${order.id}-${status}` }
+          )
+          .catch((err) => logger.error("[Push order]", err));
       }
     }
 
@@ -203,34 +258,34 @@ router.patch("/:id/status", async (req, res, next) => {
         select: { email: true },
       });
       if (user?.email) {
-        setImmediate(() => {
-          emailService
-            .sendOrderStatusUpdate(
-              {
-                code: order.code,
-                shippingName: order.shippingName,
-                shippingPhone: order.shippingPhone,
-                shippingAddress: order.shippingAddress,
-                subtotal: Number(order.subtotal),
-                shippingFee: Number(order.shippingFee),
-                discount: Number(order.discount),
-                total: Number(order.total),
-                status: order.status,
-                paymentMethod: order.paymentMethod,
-                createdAt: order.createdAt,
-                items: order.items.map((it) => ({
-                  productName: it.productName,
-                  variantName: it.variantName,
-                  image: it.image,
-                  price: Number(it.price),
-                  quantity: it.quantity,
-                  subtotal: Number(it.subtotal),
-                })),
-              },
-              user.email
-            )
-            .catch((err) => console.error("[Status Email]", err));
-        });
+        // F28: email qua email queue (jobId idempotent) thay vì setImmediate.
+        await emailQueueService
+          .sendOrderStatus(
+            {
+              code: order.code,
+              shippingName: order.shippingName,
+              shippingPhone: order.shippingPhone,
+              shippingAddress: order.shippingAddress,
+              subtotal: Number(order.subtotal),
+              shippingFee: Number(order.shippingFee),
+              discount: Number(order.discount),
+              total: Number(order.total),
+              status: order.status,
+              paymentMethod: order.paymentMethod,
+              createdAt: order.createdAt,
+              items: order.items.map((it) => ({
+                productName: it.productName,
+                variantName: it.variantName,
+                image: it.image,
+                price: Number(it.price),
+                quantity: it.quantity,
+                subtotal: Number(it.subtotal),
+              })),
+            },
+            user.email,
+            `email-order-status-${order.id}-${order.status}`
+          )
+          .catch((err) => logger.error("[Status Email]", err));
       }
     }
 

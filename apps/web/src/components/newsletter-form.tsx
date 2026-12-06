@@ -29,29 +29,40 @@ export function NewsletterForm() {
 
   if (done) {
     return (
-      <div className="inline-flex items-center gap-2 rounded-badge bg-success-light px-4 py-2 text-sm font-medium text-success">
-        <CheckCircle2 className="h-4 w-4" /> {t("success")}
+      <div className="inline-flex min-h-[44px] items-center gap-2 rounded-[2px] border border-success/35 bg-success-light px-5 py-2.5 text-sm font-medium text-success md:ml-auto">
+        <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+        <span>{t("success")}</span>
       </div>
     );
   }
 
   return (
-    <form onSubmit={handle} className="flex w-full max-w-md flex-col gap-2 sm:flex-row md:ml-auto">
+    <form
+      onSubmit={handle}
+      className="flex w-full max-w-md flex-col gap-2.5 sm:flex-row md:ml-auto"
+    >
       <div className="relative flex-1">
-        <Mail className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-primary-400" />
+        <Mail
+          className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-fg-muted"
+          aria-hidden="true"
+        />
         <input
           type="email"
           required
           value={email}
           onChange={(event) => setEmail(event.target.value)}
           placeholder={t("placeholder")}
+          aria-label={t("placeholder")}
           className="input pl-10"
         />
       </div>
-      <button type="submit" disabled={submitting} className="btn-primary whitespace-nowrap !py-3">
+      <button
+        type="submit"
+        disabled={submitting}
+        className="btn-primary whitespace-nowrap px-6"
+      >
         {submitting ? t("submitting") : t("submit")}
       </button>
     </form>
   );
 }
-

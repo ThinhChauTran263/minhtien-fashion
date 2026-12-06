@@ -4,22 +4,29 @@ import { cn } from "@/lib/utils";
 import { Spinner } from "./spinner";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center font-medium transition-all duration-200 ease-luxury active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-900 focus-visible:ring-offset-2",
+  "inline-flex items-center justify-center font-medium uppercase tracking-[0.14em] select-none touch-manipulation active:scale-[0.97] disabled:pointer-events-none disabled:opacity-45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bronze focus-visible:ring-offset-2 focus-visible:ring-offset-canvas transition-[transform,background-color,border-color,color,opacity] duration-150 ease-out-ui",
   {
     variants: {
       variant: {
-        primary: "bg-primary-900 text-white shadow-card hover:-translate-y-0.5 hover:bg-primary-800 hover:shadow-card-hover",
-        secondary: "border border-primary-900 text-primary-900 hover:bg-primary-900 hover:text-white",
-        ghost: "text-primary-700 hover:bg-primary-100",
-        accent: "bg-accent-400 text-primary-950 hover:bg-accent-300",
-        destructive: "bg-error text-white hover:bg-red-700",
-        link: "p-0 text-primary-900 underline-offset-4 hover:underline",
+        primary:
+          "border border-cta bg-cta text-cta-fg [@media(hover:hover)_and_(pointer:fine)]:hover:opacity-86",
+        secondary:
+          "border border-line-strong bg-transparent text-fg [@media(hover:hover)_and_(pointer:fine)]:hover:bg-cta [@media(hover:hover)_and_(pointer:fine)]:hover:border-cta [@media(hover:hover)_and_(pointer:fine)]:hover:text-cta-fg",
+        glass:
+          "liquid-glass rounded-[2px] text-fg [@media(hover:hover)_and_(pointer:fine)]:hover:border-line-strong",
+        ghost:
+          "text-fg-secondary [@media(hover:hover)_and_(pointer:fine)]:hover:bg-tint [@media(hover:hover)_and_(pointer:fine)]:hover:text-fg",
+        accent:
+          "border border-bronze bg-bronze text-on-accent [@media(hover:hover)_and_(pointer:fine)]:hover:bg-bronze-bright",
+        destructive:
+          "border border-error bg-error text-on-accent [@media(hover:hover)_and_(pointer:fine)]:hover:opacity-90",
+        link: "min-h-[44px] p-0 text-fg underline-offset-4 [@media(hover:hover)_and_(pointer:fine)]:hover:text-bronze [@media(hover:hover)_and_(pointer:fine)]:hover:underline",
       },
       size: {
-        sm: "gap-1.5 rounded-button px-3 py-2 text-sm",
-        md: "gap-2 rounded-button px-6 py-3 text-base",
-        lg: "gap-2.5 rounded-button px-8 py-4 text-lg",
-        icon: "rounded-full p-2",
+        sm: "min-h-[44px] md:min-h-[38px] gap-1.5 rounded-[2px] px-4 py-2 text-[11px]",
+        md: "min-h-[44px] gap-2 rounded-[2px] px-6 py-2.5 text-xs",
+        lg: "min-h-[48px] gap-2.5 rounded-[2px] px-8 py-3.5 text-xs",
+        icon: "min-h-[44px] min-w-[44px] rounded-[2px] p-2.5",
       },
       fullWidth: { true: "w-full" },
     },
@@ -27,18 +34,29 @@ const buttonVariants = cva(
   }
 );
 
-export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement>, VariantProps<typeof buttonVariants> {
+export interface ButtonProps
+  extends React.ButtonHTMLAttributes<HTMLButtonElement>,
+    VariantProps<typeof buttonVariants> {
   loading?: boolean;
 }
 
-export function Button({ className, variant, size, fullWidth, loading, children, disabled, ...props }: ButtonProps) {
+export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(function Button(
+  { className, variant, size, fullWidth, loading, children, disabled, type = "button", ...props },
+  ref
+) {
   return (
-    <button className={cn(buttonVariants({ variant, size, fullWidth, className }))} disabled={disabled || loading} {...props}>
+    <button
+      ref={ref}
+      type={type}
+      className={cn(buttonVariants({ variant, size, fullWidth, className }))}
+      disabled={disabled || loading}
+      aria-busy={loading || undefined}
+      {...props}
+    >
       {loading && <Spinner size={size === "sm" ? 14 : 16} />}
       {children}
     </button>
   );
-}
+});
 
 export { buttonVariants };
-

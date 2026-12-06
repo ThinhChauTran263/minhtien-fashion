@@ -2,6 +2,7 @@
  * GHN Shipping integration.
  * Khi GHN_TOKEN/GHN_SHOP_ID chưa config: fallback giá ship cố định.
  */
+import { logger } from "../config/logger";
 
 const GHN_API_URL = process.env.GHN_API_URL || "https://dev-online-gateway.ghn.vn/shiip/public-api";
 const GHN_TOKEN = process.env.GHN_TOKEN || "";
@@ -102,7 +103,7 @@ export const shippingService = {
       const finalFee = orderValue >= FREE_SHIP_THRESHOLD ? 0 : fee.total;
       return { fee: finalFee, estimatedDays: estDays, source: "ghn" };
     } catch (err) {
-      console.error("[GHN calculate]", err);
+      logger.error("[GHN calculate]", err);
       const fee = orderValue >= FREE_SHIP_THRESHOLD ? 0 : FALLBACK_SHIPPING_FEE;
       return { fee, estimatedDays: 3, source: "fallback" };
     }
@@ -144,7 +145,7 @@ export const shippingService = {
         expectedDeliveryTime: data.expected_delivery_time,
       };
     } catch (err) {
-      console.error("[GHN create order]", err);
+      logger.error("[GHN create order]", err);
       return null;
     }
   },

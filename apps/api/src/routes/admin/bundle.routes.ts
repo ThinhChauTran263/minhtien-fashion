@@ -45,9 +45,13 @@ router.post("/", async (req, res, next) => {
 // PATCH /api/admin/bundles/:id
 router.patch("/:id", async (req, res, next) => {
   try {
-    const bundle = await bundleService.update(req.params.id, req.body);
+    // Sweep: trước đây req.body pass-through (mass assignment class F22/H8 —
+    // items[].productId không validate → FK P2003 thành 500).
+    const data = bundleSchema.partial().parse(req.body);
+    const bundle = await bundleService.update(req.params.id, data);
     res.json({ success: true, data: bundle });
   } catch (err) {
+    if (err instanceof z.ZodError) return next(new AppError(err.errors[0].message, 400));
     next(err);
   }
 });

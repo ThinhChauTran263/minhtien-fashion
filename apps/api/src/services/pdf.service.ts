@@ -35,8 +35,9 @@ async function renderLabel(doc: PDFKit.PDFDocument, order: OrderForPdf) {
   try {
     const qr = await QRCode.toBuffer(order.code, { width: 70, margin: 0 });
     doc.image(qr, doc.page.width - 80, 15, { width: 60 });
-  } catch {
-    /* ignore qr failure */
+  } catch (err) {
+    // F40: nhãn vẫn in được không QR — nhưng phải có dấu vết để biết.
+    console.warn(`[PDF] QR encode failed for order ${order.code}:`, err instanceof Error ? err.message : err);
   }
   doc.moveDown(0.3);
 

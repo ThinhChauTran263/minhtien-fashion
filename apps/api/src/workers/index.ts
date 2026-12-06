@@ -5,6 +5,7 @@ import { invoiceWorker } from "./invoice.worker";
 import { cacheWorker } from "./cache.worker";
 import { searchWorker } from "./search.worker";
 import { domainEventWorker } from "../events/domain-event.worker";
+import { logger } from "../config/logger";
 
 export const appWorkers = [
   emailWorker,
@@ -20,6 +21,6 @@ export async function closeWorkers() {
   await Promise.allSettled(appWorkers.map((worker) => worker.close()));
 }
 
-console.log("[Workers] All BullMQ workers started");
+logger.info("[Workers] All BullMQ workers started");
 
 

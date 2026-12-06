@@ -1,6 +1,7 @@
 import { Worker } from "bullmq";
 import { bullConnection } from "../config/queue";
 import { shippingService } from "../services/shipping.service";
+import { logger } from "../config/logger";
 
 export interface ShippingJobData {
   type: "create_order" | "cancel_order";
@@ -27,7 +28,7 @@ const shippingWorker = new Worker<ShippingJobData>(
 );
 
 shippingWorker.on("failed", (job, err) => {
-  console.error(`[ShippingWorker] Job ${job?.id} failed:`, err.message);
+  logger.error(`[ShippingWorker] Job ${job?.id} failed:`, err.message);
 });
 
 export { shippingWorker };

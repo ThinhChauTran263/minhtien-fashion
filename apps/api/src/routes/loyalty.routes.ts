@@ -26,8 +26,11 @@ router.get("/balance", async (req: AuthRequest, res, next) => {
 // GET /api/loyalty/history
 router.get("/history", async (req: AuthRequest, res, next) => {
   try {
-    const page = req.query.page ? Number(req.query.page) : 1;
-    const limit = req.query.limit ? Math.min(Number(req.query.limit), 100) : 20;
+    // F26: clamp page/limit (NaN/âm/limit khủng → giới hạn, không Prisma 500/full scan).
+    const rawPage = req.query.page ? Number(req.query.page) : 1;
+    const rawLimit = req.query.limit ? Number(req.query.limit) : 20;
+    const page = Number.isFinite(rawPage) ? Math.max(1, Math.floor(rawPage)) : 1;
+    const limit = Number.isFinite(rawLimit) ? Math.min(100, Math.max(1, Math.floor(rawLimit))) : 20;
     const data = await loyaltyService.getHistory(req.user!.id, page, limit);
     res.json({ success: true, data });
   } catch (err) {

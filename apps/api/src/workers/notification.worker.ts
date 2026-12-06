@@ -1,6 +1,7 @@
 import { Worker } from "bullmq";
 import { bullConnection } from "../config/queue";
 import { notificationService } from "../services/notification.service";
+import { logger } from "../config/logger";
 
 export interface NotificationJobData {
   userId: string;
@@ -25,7 +26,7 @@ const notificationWorker = new Worker<NotificationJobData>(
 );
 
 notificationWorker.on("failed", (job, err) => {
-  console.error(`[NotificationWorker] Job ${job?.id} failed:`, err.message);
+  logger.error(`[NotificationWorker] Job ${job?.id} failed:`, err.message);
 });
 
 export { notificationWorker };

@@ -2,9 +2,11 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
+import { getLocale, getTranslations } from "next-intl/server";
 import { serverApi } from "@/lib/server-api";
+import { localizeProductName } from "@/lib/catalog-i18n";
+import { resolveProductImage } from "@/lib/catalog-media";
 import { toNumber } from "@/lib/customer-utils";
-import { getTranslations } from "next-intl/server";
 import { ProductDetailClient } from "@/components/product/product-detail-client";
 import { ReviewSection } from "@/components/product/review-section";
 import { RecentlyViewed } from "@/components/product/recently-viewed";
@@ -12,19 +14,16 @@ import { TrackRecentlyViewed } from "@/components/product/track-recently-viewed"
 import { RelatedProducts } from "@/components/product/related-products";
 
 interface PageProps {
-  params: { slug: string };
+  params: Promise<{ slug: string }>;
 }
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
 
-export async function generateStaticParams() {
-  // Pre-generate top sản phẩm cho ISR
-  const items = await serverApi.getAllProductSlugs();
-  return items.slice(0, 50).map((p) => ({ slug: p.slug }));
-}
+export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
-  const product = await serverApi.getProductBySlug(params.slug);
+  const { slug } = await params;
+  const product = await serverApi.getProductBySlug(slug);
   if (!product) {
     return { title: "Sản phẩm không tồn tại" };
   }
@@ -32,7 +31,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const description =
     product.shortDesc ||
     product.description?.slice(0, 160) ||
-    `${product.name} - Minh Tien Fashion`;
+    `${product.name} - Minh Tiến Fashion`;
+  const resolvedThumb = resolveProductImage(product.thumbnail, product.slug);
 
   return {
     title: product.name,
@@ -41,12 +41,12 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
       title: product.name,
       description,
       type: "website",
-      url: `${SITE_URL}/san-pham/${product.slug}`,
+      url: `${SITE_URL}/products/${product.slug}`,
       images: [
         {
-          url: product.thumbnail,
-          width: 800,
-          height: 1000,
+          url: resolvedThumb,
+          width: 896,
+          height: 1200,
           alt: product.name,
         },
       ],
@@ -55,33 +55,39 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
       card: "summary_large_image",
       title: product.name,
       description,
-      images: [product.thumbnail],
+      images: [resolvedThumb],
     },
     alternates: {
-      canonical: `${SITE_URL}/san-pham/${product.slug}`,
+      canonical: `${SITE_URL}/products/${product.slug}`,
     },
   };
 }
 
 export default async function ProductDetailPage({ params }: PageProps) {
-  const product = await serverApi.getProductBySlug(params.slug);
+  const { slug } = await params;
+  const product = await serverApi.getProductBySlug(slug);
   if (!product) {
     notFound();
   }
   const t = await getTranslations("productDetail");
+  const locale = await getLocale();
+  const displayName = localizeProductName(product.slug, product.name, locale);
 
   const price = toNumber(product.salePrice ?? product.basePrice);
-  const inStock = product.variants?.some((v: any) => v.stock > 0);
+  const inStock = product.variants?.some((v: { stock: number }) => v.stock > 0);
+  const resolvedThumb = resolveProductImage(product.thumbnail, product.slug);
+  const resolvedImages = (product.images?.length ? product.images : [product.thumbnail]).map(
+    (img: string) => resolveProductImage(img, product.slug)
+  );
 
-  // JSON-LD Product
   const productLd = {
     "@context": "https://schema.org",
     "@type": "Product",
     name: product.name,
     description: product.description,
-    image: product.images?.length ? product.images : [product.thumbnail],
+    image: resolvedImages,
     sku: product.id,
-    brand: { "@type": "Brand", name: "Minh Tien Fashion" },
+    brand: { "@type": "Brand", name: "Minh Tiến Fashion" },
     offers: {
       "@type": "Offer",
       price,
@@ -89,7 +95,7 @@ export default async function ProductDetailPage({ params }: PageProps) {
       availability: inStock
         ? "https://schema.org/InStock"
         : "https://schema.org/OutOfStock",
-      url: `${SITE_URL}/san-pham/${product.slug}`,
+      url: `${SITE_URL}/products/${product.slug}`,
     },
     ...(product.reviewCount > 0 && {
       aggregateRating: {
@@ -100,7 +106,6 @@ export default async function ProductDetailPage({ params }: PageProps) {
     }),
   };
 
-  // Breadcrumb LD
   const breadcrumbLd = {
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",
@@ -115,68 +120,76 @@ export default async function ProductDetailPage({ params }: PageProps) {
         "@type": "ListItem",
         position: 2,
         name: "Sản phẩm",
-        item: `${SITE_URL}/san-pham`,
+        item: `${SITE_URL}/products`,
       },
       {
         "@type": "ListItem",
         position: 3,
         name: product.name,
-        item: `${SITE_URL}/san-pham/${product.slug}`,
+        item: `${SITE_URL}/products/${product.slug}`,
       },
     ],
   };
 
   return (
-    <div className="container-page py-8">
-      {/* Breadcrumb */}
-      <nav
-        aria-label="Breadcrumb"
-        className="mb-6 flex items-center gap-1 text-sm text-primary-500"
-      >
-        <Link href="/" className="hover:text-primary-800">
-          {t("home")}
-        </Link>
-        <ChevronRight className="w-3.5 h-3.5" />
-        <Link href="/san-pham" className="hover:text-primary-800">
-          {t("products")}
-        </Link>
-        <ChevronRight className="w-3.5 h-3.5" />
-        <span className="text-primary-800 line-clamp-1">{product.name}</span>
-      </nav>
+    <div className="bg-canvas pb-20 text-fg">
+      <div className="container-page py-6 md:py-10">
+        {/* Breadcrumb */}
+        <nav
+          aria-label="Breadcrumb"
+          className="mb-8 flex items-center gap-2 font-mono text-xs text-fg-muted"
+        >
+          <Link href="/" className="transition-colors hover:text-fg">
+            {t("home")}
+          </Link>
+          <ChevronRight className="h-3.5 w-3.5 text-fg-muted" aria-hidden="true" />
+          <Link href="/products" className="transition-colors hover:text-fg">
+            {t("products")}
+          </Link>
+          <ChevronRight className="h-3.5 w-3.5 text-fg-muted" aria-hidden="true" />
+          <span aria-current="page" className="line-clamp-1 text-fg">
+            {displayName}
+          </span>
+        </nav>
 
-      <ProductDetailClient product={product} />
+        <ProductDetailClient product={product} />
 
-      <TrackRecentlyViewed
-        product={{
-          id: product.id,
-          slug: product.slug,
-          name: product.name,
-          thumbnail: product.thumbnail,
-          basePrice: toNumber(product.basePrice),
-          salePrice: product.salePrice ? toNumber(product.salePrice) : null,
-        }}
-      />
+        <TrackRecentlyViewed
+          product={{
+            id: product.id,
+            slug: product.slug,
+            name: product.name,
+            thumbnail: resolvedThumb,
+            basePrice: toNumber(product.basePrice),
+            salePrice: product.salePrice ? toNumber(product.salePrice) : null,
+          }}
+        />
 
-      <ReviewSection
-        productId={product.id}
-        productSlug={product.slug}
-        rating={Number(product.rating ?? 0)}
-        reviewCount={product.reviewCount ?? 0}
-      />
+        <ReviewSection
+          productId={product.id}
+          productSlug={product.slug}
+          rating={Number(product.rating ?? 0)}
+          reviewCount={product.reviewCount ?? 0}
+        />
 
-      <RelatedProducts productId={product.id} />
+        <RelatedProducts productId={product.id} />
 
-      <RecentlyViewed excludeId={product.id} />
+        <RecentlyViewed excludeId={product.id} />
 
-      {/* JSON-LD */}
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(productLd) }}
-      />
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbLd) }}
-      />
+        {/* JSON-LD */}
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify(productLd).replace(/</g, "\\u003c"),
+          }}
+        />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify(breadcrumbLd).replace(/</g, "\\u003c"),
+          }}
+        />
+      </div>
     </div>
   );
 }

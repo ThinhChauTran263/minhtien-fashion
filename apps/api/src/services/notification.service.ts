@@ -1,5 +1,6 @@
 import webpush from "web-push";
 import { prisma } from "../config/database";
+import { logger } from "../config/logger";
 
 const VAPID_PUBLIC = process.env.VAPID_PUBLIC_KEY ?? "";
 const VAPID_PRIVATE = process.env.VAPID_PRIVATE_KEY ?? "";
@@ -10,7 +11,7 @@ const enabled = Boolean(VAPID_PUBLIC && VAPID_PRIVATE);
 if (enabled) {
   webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC, VAPID_PRIVATE);
 } else {
-  console.warn("[Push] VAPID keys chưa cấu hình - push notifications bị tắt.");
+  logger.warn("[Push] VAPID keys chưa cấu hình - push notifications bị tắt.");
 }
 
 interface PushPayload {
@@ -75,7 +76,7 @@ export const notificationService = {
           where: { endpoint: sub.endpoint },
         });
       } else {
-        console.error("[Push] Send failed:", err?.message ?? err);
+        logger.error("[Push] Send failed:", err?.message ?? err);
       }
       return false;
     }

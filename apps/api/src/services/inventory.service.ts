@@ -1,5 +1,6 @@
 import { prisma } from "../config/database";
 import { stockService } from "./stock.service";
+import { logger } from "../config/logger";
 
 const DEFAULT_THRESHOLD = Number(process.env.LOW_STOCK_THRESHOLD || 5);
 
@@ -109,7 +110,7 @@ export const inventoryService = {
       const { stockNotifyService } = await import("./stock-notify.service");
       stockNotifyService
         .notifyRestocked(variantId)
-        .catch((err) => console.error("[Restock notify]", err));
+        .catch((err) => logger.error("[Restock notify]", err));
     }
 
     return result;

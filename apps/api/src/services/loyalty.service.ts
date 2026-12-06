@@ -37,16 +37,19 @@ export const loyaltyService = {
   },
 
   async getHistory(userId: string, page = 1, limit = 20) {
+    // F26: sanitize page/limit — limit=0 → totalPages=Infinity, NaN → Prisma 500.
+    const safePage = Number.isFinite(page) && page >= 1 ? Math.floor(page) : 1;
+    const safeLimit = Number.isFinite(limit) ? Math.min(100, Math.max(1, Math.floor(limit))) : 20;
     const [items, total] = await Promise.all([
       prisma.pointHistory.findMany({
         where: { userId },
-        skip: (page - 1) * limit,
-        take: limit,
+        skip: (safePage - 1) * safeLimit,
+        take: safeLimit,
         orderBy: { createdAt: "desc" },
       }),
       prisma.pointHistory.count({ where: { userId } }),
     ]);
-    return { items, total, page, limit, totalPages: Math.ceil(total / limit) };
+    return { items, total, page: safePage, limit: safeLimit, totalPages: Math.ceil(total / safeLimit) };
   },
 
   /**
@@ -57,6 +60,10 @@ export const loyaltyService = {
     if (points <= 0) return null;
 
     return prisma.$transaction(async (tx) => {
+      // F11: FOR UPDATE order row — check-then-insert an toàn ngay cả khi
+      // migration unique [orderId, type] chưa được apply ở DB.
+      // (Khi migration đã apply: lớp catch P2002 bên dưới là idempotency chuẩn.)
+      await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${orderId} FOR UPDATE`;
       // Idempotency: nếu đã cộng cho order này thì bỏ qua
       const existing = await tx.pointHistory.findFirst({
         where: { orderId, type: "EARN_ORDER" },
@@ -66,16 +73,28 @@ export const loyaltyService = {
       const expiresAt = new Date();
       expiresAt.setMonth(expiresAt.getMonth() + POINT_EXPIRY_MONTHS);
 
-      const history = await tx.pointHistory.create({
-        data: {
-          userId,
-          points,
-          type: "EARN_ORDER",
-          description: `Tích điểm từ đơn hàng`,
-          orderId,
-          expiresAt,
-        },
-      });
+      // H9: bắt P2002 (unique [orderId, type]) để 2 request đồng thời
+      // chỉ 1 cộng điểm — request thua trả về record đã có (idempotent).
+      let history;
+      try {
+        history = await tx.pointHistory.create({
+          data: {
+            userId,
+            points,
+            type: "EARN_ORDER",
+            description: `Tích điểm từ đơn hàng`,
+            orderId,
+            expiresAt,
+          },
+        });
+      } catch (err) {
+        // H9/F11: P2002 (unique [orderId, type]) → request thua trả về record
+        // đã có (idempotent). Check code thay vì instanceof PrismaClientKnownRequestError.
+        if ((err as { code?: string })?.code === "P2002") {
+          return tx.pointHistory.findFirst({ where: { orderId, type: "EARN_ORDER" } });
+        }
+        throw err;
+      }
 
       await tx.user.update({
         where: { id: userId },

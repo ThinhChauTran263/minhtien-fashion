@@ -9,6 +9,10 @@ import { AppError } from "../../middlewares/error.middleware";
 
 const router = Router();
 
+// F32: cap khoảng tối đa 366 ngày — trước đây findMany không giới hạn
+// (1 năm × chục nghìn đơn → OOM/timeout).
+const MAX_RANGE_DAYS = 366;
+
 function parseRange(req: any) {
   const fromStr = req.query.from as string | undefined;
   const toStr = req.query.to as string | undefined;
@@ -19,15 +23,31 @@ function parseRange(req: any) {
   if (isNaN(from.getTime()) || isNaN(to.getTime())) {
     throw new AppError("Äá»‹nh dáº¡ng ngÃ y khÃ´ng há»£p lá»‡", 400);
   }
+  if (from > to) {
+    throw new AppError("Ngày bắt đầu phải trước ngày kết thúc", 400);
+  }
+  if (to.getTime() - from.getTime() > MAX_RANGE_DAYS * 24 * 60 * 60 * 1000) {
+    throw new AppError(`Khoảng báo cáo tối đa ${MAX_RANGE_DAYS} ngày`, 400);
+  }
   to.setHours(23, 59, 59, 999);
   return { from, to };
+}
+
+// F26: groupBy/status là enum — sai → 400 thay vì Prisma/enum 500.
+const VALID_GROUP_BY = ["day", "month", "quarter", "year"];
+const VALID_ORDER_STATUS = ["PENDING", "CONFIRMED", "PROCESSING", "SHIPPING", "DELIVERED", "CANCELLED", "RETURNED"];
+
+function parseGroupBy(req: any) {
+  const groupBy = (req.query.groupBy as string | undefined) || "day";
+  if (!VALID_GROUP_BY.includes(groupBy)) throw new AppError("Kiểu nhóm không hợp lệ", 400);
+  return groupBy as "day" | "month" | "quarter" | "year";
 }
 
 // GET /api/admin/reports/summary?from=&to=
 router.get("/summary", async (req, res, next) => {
   try {
     const range = parseRange(req);
-    const groupBy = (req.query.groupBy as any) || "day";
+    const groupBy = parseGroupBy(req);
     const [summary, revenue, products] = await Promise.all([
       reportService.getSummary(range),
       reportService.getRevenueReport(range, groupBy),
@@ -45,7 +65,7 @@ router.get("/summary", async (req, res, next) => {
 // GET /api/admin/reports/revenue?from=&to=
 router.get("/revenue", async (req, res, next) => {
   try {
-    const groupBy = (req.query.groupBy as any) || "day";
+    const groupBy = parseGroupBy(req);
     const data = await reportService.getRevenueReport(parseRange(req), groupBy);
     res.json({ success: true, data });
   } catch (err) {
@@ -56,7 +76,7 @@ router.get("/revenue", async (req, res, next) => {
 // GET /api/admin/reports/revenue/export
 router.get("/revenue/export", async (req, res, next) => {
   try {
-    const groupBy = (req.query.groupBy as any) || "day";
+    const groupBy = parseGroupBy(req);
     const range = parseRange(req);
     const rows = await reportService.getRevenueReport(range, groupBy);
     const buffer = await buildRevenueExcel(rows);
@@ -79,6 +99,9 @@ router.get("/orders/export", async (req, res, next) => {
   try {
     const range = parseRange(req);
     const status = req.query.status as string | undefined;
+    if (status && !VALID_ORDER_STATUS.includes(status)) {
+      throw new AppError("Trạng thái đơn không hợp lệ", 400);
+    }
     const orders = await reportService.getOrdersReport({ ...range, status });
     const buffer = await buildOrdersExcel(orders);
     res.setHeader(

@@ -8,9 +8,16 @@ const router = Router();
 // GET /api/admin/invoices
 router.get("/", async (req, res, next) => {
   try {
-    const page = Number(req.query.page ?? 1);
-    const limit = Math.min(Number(req.query.limit ?? 20), 100);
-    const status = req.query.status as string;
+    // F26: clamp page/limit + validate enum status (trước đây NaN/enum lạ → 500).
+    const validStatuses = ["DRAFT", "ISSUED", "CANCELLED", "ERROR"];
+    const rawPage = Number(req.query.page ?? 1);
+    const rawLimit = Number(req.query.limit ?? 20);
+    const page = Number.isFinite(rawPage) ? Math.max(1, Math.floor(rawPage)) : 1;
+    const limit = Number.isFinite(rawLimit) ? Math.min(100, Math.max(1, Math.floor(rawLimit))) : 20;
+    const status = req.query.status as string | undefined;
+    if (status && !validStatuses.includes(status)) {
+      throw new AppError("Trạng thái hoá đơn không hợp lệ", 400);
+    }
     const where = status ? { status: status as any } : {};
 
     const [items, total] = await Promise.all([

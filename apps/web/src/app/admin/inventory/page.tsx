@@ -1,9 +1,13 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
-import { AlertTriangle, Package, Save, Loader2 } from "lucide-react";
+import { AlertTriangle, Package, Save } from "lucide-react";
+import { toast } from "sonner";
 import { adminApi } from "@/lib/api";
+import { resolveProductImage } from "@/lib/catalog-media";
 import { cn } from "@/lib/utils";
+import { AdminPageHeader, StatusPill } from "@/components/admin/admin-ui";
+import { Button, Skeleton } from "@/components/ui";
 
 interface VariantRow {
   id: string;
@@ -24,7 +28,7 @@ interface HistoryRow {
     sku: string;
     size: string;
     color: string;
-    product: { name: string; thumbnail: string };
+    product: { name: string; slug?: string; thumbnail: string };
   };
 }
 
@@ -56,7 +60,7 @@ export default function AdminInventoryPage() {
         setHistory(res.data.data || []);
       }
     } catch {
-      // silent
+      toast.error("Không tải được dữ liệu tồn kho");
     } finally {
       setLoading(false);
     }
@@ -72,6 +76,7 @@ export default function AdminInventoryPage() {
     setSaving(variantId);
     try {
       await adminApi.updateVariantStock(variantId, value);
+      toast.success("Đã cập nhật tồn kho");
       setEditing((e) => {
         const cp = { ...e };
         delete cp[variantId];
@@ -79,7 +84,7 @@ export default function AdminInventoryPage() {
       });
       fetchData();
     } catch {
-      // silent
+      toast.error("Không cập nhật được tồn kho");
     } finally {
       setSaving(null);
     }
@@ -92,6 +97,7 @@ export default function AdminInventoryPage() {
     setSaving(variantId);
     try {
       await adminApi.disposeDefectiveStock(variantId, qty, note);
+      toast.success("Đã ghi nhận tiêu hủy hàng lỗi");
       setEditing((e) => {
         const cp = { ...e };
         delete cp[variantId];
@@ -104,115 +110,101 @@ export default function AdminInventoryPage() {
       });
       fetchData();
     } catch {
-      // silent
+      toast.error("Không xử lý được tiêu hủy");
     } finally {
       setSaving(null);
     }
   };
 
+  const tabs: Array<{ id: Tab; label: string; icon?: typeof Package }> = [
+    { id: "low", label: "Sắp hết", icon: AlertTriangle },
+    { id: "out", label: "Đã hết", icon: Package },
+    { id: "defective", label: "Hàng lỗi (Grade C)" },
+    { id: "history", label: "Lịch sử tiêu hủy" },
+  ];
+
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-gray-900">Tồn kho</h1>
-      </div>
+      <AdminPageHeader
+        overline="Stock Telemetry"
+        title="Quản lý tồn kho"
+        subtitle="Theo dõi SKU sắp hết, hết hàng, phân loại Grade C và lịch sử tiêu hủy."
+      />
 
-      {/* Tabs */}
       <div className="flex flex-wrap gap-2">
-        <button
-          onClick={() => setTab("low")}
-          className={cn(
-            "px-4 py-2 rounded-lg text-sm font-medium cursor-pointer transition-colors flex items-center gap-2",
-            tab === "low"
-              ? "bg-primary-800 text-white"
-              : "bg-white border border-gray-200 text-gray-600 hover:bg-gray-50"
-          )}
-        >
-          <AlertTriangle className="w-4 h-4" />
-          Sắp hết
-        </button>
-        <button
-          onClick={() => setTab("out")}
-          className={cn(
-            "px-4 py-2 rounded-lg text-sm font-medium cursor-pointer transition-colors flex items-center gap-2",
-            tab === "out"
-              ? "bg-primary-800 text-white"
-              : "bg-white border border-gray-200 text-gray-600 hover:bg-gray-50"
-          )}
-        >
-          <Package className="w-4 h-4" />
-          Đã hết
-        </button>
-        <button
-          onClick={() => setTab("defective")}
-          className={cn(
-            "px-4 py-2 rounded-lg text-sm font-medium cursor-pointer transition-colors flex items-center gap-2",
-            tab === "defective"
-              ? "bg-primary-800 text-white"
-              : "bg-white border border-gray-200 text-gray-600 hover:bg-gray-50"
-          )}
-        >
-          Hàng lỗi (Grade C)
-        </button>
-        <button
-          onClick={() => setTab("history")}
-          className={cn(
-            "px-4 py-2 rounded-lg text-sm font-medium cursor-pointer transition-colors flex items-center gap-2",
-            tab === "history"
-              ? "bg-primary-800 text-white"
-              : "bg-white border border-gray-200 text-gray-600 hover:bg-gray-50"
-          )}
-        >
-          Lịch sử tiêu hủy
-        </button>
+        {tabs.map((item) => {
+          const Icon = item.icon;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setTab(item.id)}
+              className={cn(
+                "inline-flex min-h-[44px] items-center gap-2 rounded-[2px] border px-4 py-2 text-xs font-medium uppercase tracking-[0.12em] transition-colors md:min-h-[38px]",
+                tab === item.id
+                  ? "border-cta bg-cta font-semibold text-cta-fg"
+                  : "border-line bg-surface text-fg-secondary hover:border-line-strong hover:text-fg"
+              )}
+            >
+              {Icon && <Icon className="h-3.5 w-3.5" aria-hidden="true" />}
+              <span>{item.label}</span>
+            </button>
+          );
+        })}
       </div>
 
       {loading ? (
-        <div className="flex items-center justify-center h-40">
-          <Loader2 className="w-6 h-6 animate-spin text-gray-400" />
-        </div>
+        <Skeleton className="h-72 w-full rounded-[2px]" />
       ) : tab === "history" ? (
-        // LỊCH SỬ TIÊU HỤY
         history.length === 0 ? (
-          <div className="bg-white rounded-lg shadow-sm p-12 text-center text-gray-400">
+          <div className="rounded-[2px] border border-line bg-surface p-12 text-center text-sm text-fg-muted">
             Chưa có lịch sử tiêu hủy
           </div>
         ) : (
-          <div className="bg-white rounded-lg shadow-sm overflow-hidden">
+          <div className="overflow-hidden rounded-[2px] border border-line bg-surface">
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
-                <thead className="bg-gray-50 border-b border-gray-200">
-                  <tr>
-                    <th className="px-4 py-3 text-left font-medium text-gray-600">Ngày</th>
-                    <th className="px-4 py-3 text-left font-medium text-gray-600">Sản phẩm</th>
-                    <th className="px-4 py-3 text-left font-medium text-gray-600">Phân loại</th>
-                    <th className="px-4 py-3 text-right font-medium text-gray-600">Số lượng vứt</th>
-                    <th className="px-4 py-3 text-left font-medium text-gray-600">Ghi chú</th>
+                <thead>
+                  <tr className="border-b border-line bg-elevated text-left font-mono text-[11px] uppercase tracking-[0.14em] text-fg-muted">
+                    <th className="px-4 py-3">Ngày</th>
+                    <th className="px-4 py-3">Sản phẩm</th>
+                    <th className="px-4 py-3">Phân loại</th>
+                    <th className="px-4 py-3 text-right">Số lượng hủy</th>
+                    <th className="px-4 py-3">Ghi chú</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody className="divide-y divide-line">
                   {history.map((h) => (
-                    <tr key={h.id} className="border-b border-gray-100 hover:bg-gray-50">
-                      <td className="px-4 py-3 text-gray-500">
+                    <tr key={h.id} className="hover:bg-tint">
+                      <td className="px-4 py-3 font-mono text-xs tabular-nums text-fg-muted">
                         {new Date(h.createdAt).toLocaleString("vi-VN")}
                       </td>
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-3">
                           <img
-                            src={h.variant.product.thumbnail}
+                            src={resolveProductImage(
+                              h.variant.product.thumbnail,
+                              h.variant.product.slug || h.variant.product.name
+                            )}
                             alt={h.variant.product.name}
-                            className="w-8 h-8 rounded object-cover"
+                            className="h-9 w-9 rounded-[2px] border border-line object-cover"
                           />
-                          <span className="font-medium">{h.variant.product.name}</span>
+                          <span className="font-medium text-fg">
+                            {h.variant.product.name}
+                          </span>
                         </div>
                       </td>
-                      <td className="px-4 py-3 text-gray-600">
-                        {h.variant.size} / {h.variant.color} (SKU: {h.variant.sku})
+                      <td className="px-4 py-3 font-mono text-xs text-fg-secondary">
+                        {h.variant.size} / {h.variant.color} ({h.variant.sku})
                       </td>
-                      <td className="px-4 py-3 text-right font-medium text-red-600">
+                      <td className="px-4 py-3 text-right font-mono font-semibold tabular-nums text-error">
                         {h.quantity}
                       </td>
-                      <td className="px-4 py-3 text-gray-500 max-w-[200px] truncate" title={h.note || ""}>
-                        {h.note || "-"}
+                      <td
+                        className="max-w-[200px] truncate px-4 py-3 text-fg-secondary"
+                        title={h.note || ""}
+                      >
+                        {h.note || "—"}
                       </td>
                     </tr>
                   ))}
@@ -222,57 +214,59 @@ export default function AdminInventoryPage() {
           </div>
         )
       ) : items.length === 0 ? (
-        <div className="bg-white rounded-lg shadow-sm p-12 text-center text-gray-400">
+        <div className="rounded-[2px] border border-line bg-surface p-12 text-center text-sm text-fg-muted">
           Không có sản phẩm nào trong danh mục này
         </div>
       ) : (
-        <div className="bg-white rounded-lg shadow-sm overflow-hidden">
+        <div className="overflow-hidden rounded-[2px] border border-line bg-surface">
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead className="bg-gray-50 border-b border-gray-200">
-                <tr>
-                  <th className="px-4 py-3 text-left font-medium text-gray-600">Ảnh</th>
-                  <th className="px-4 py-3 text-left font-medium text-gray-600">Sản phẩm</th>
-                  <th className="px-4 py-3 text-left font-medium text-gray-600">Size / Màu</th>
-                  <th className="px-4 py-3 text-left font-medium text-gray-600">SKU</th>
+              <thead>
+                <tr className="border-b border-line bg-elevated text-left font-mono text-[11px] uppercase tracking-[0.14em] text-fg-muted">
+                  <th className="px-4 py-3">Ảnh</th>
+                  <th className="px-4 py-3">Sản phẩm</th>
+                  <th className="px-4 py-3">Size / Màu</th>
+                  <th className="px-4 py-3">SKU</th>
                   {tab === "defective" ? (
                     <>
-                      <th className="px-4 py-3 text-left font-medium text-gray-600 w-32">Tồn lỗi</th>
-                      <th className="px-4 py-3 text-left font-medium text-gray-600 w-[200px]">Lý do / Ghi chú</th>
-                      <th className="px-4 py-3 text-left font-medium text-gray-600 w-32">Hành động</th>
+                      <th className="w-36 px-4 py-3">Tồn lỗi</th>
+                      <th className="w-[220px] px-4 py-3">Lý do / Ghi chú</th>
+                      <th className="w-32 px-4 py-3">Hành động</th>
                     </>
                   ) : (
                     <>
-                      <th className="px-4 py-3 text-left font-medium text-gray-600">Tồn kho bán</th>
-                      <th className="px-4 py-3 text-left font-medium text-gray-600">Hành động</th>
+                      <th className="px-4 py-3">Tồn kho bán</th>
+                      <th className="px-4 py-3">Hành động</th>
                     </>
                   )}
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="divide-y divide-line">
                 {items.map((v) => (
                   <tr
                     key={v.id}
                     className={cn(
-                      "border-b border-gray-100 hover:bg-gray-50",
-                      v.stock === 0 && tab !== "defective" && "bg-red-50",
-                      v.stock > 0 && v.stock <= 3 && tab !== "defective" && "bg-yellow-50",
-                      tab === "defective" && "bg-orange-50/30"
+                      "transition-colors hover:bg-tint",
+                      v.stock === 0 && tab !== "defective" && "bg-error-light/50",
+                      v.stock > 0 &&
+                        v.stock <= 3 &&
+                        tab !== "defective" &&
+                        "bg-warning-light/50"
                     )}
                   >
-                    <td className="px-4 py-3 w-16">
+                    <td className="w-16 px-4 py-3">
                       <img
-                        src={v.product.thumbnail}
+                        src={resolveProductImage(v.product.thumbnail, v.product.slug)}
                         alt={v.product.name}
-                        className="w-10 h-10 rounded object-cover"
+                        className="h-11 w-9 rounded-[2px] border border-line object-cover"
                       />
                     </td>
-                    <td className="px-4 py-3 font-medium">{v.product.name}</td>
-                    <td className="px-4 py-3">
+                    <td className="px-4 py-3 font-medium text-fg">{v.product.name}</td>
+                    <td className="px-4 py-3 text-fg-secondary">
                       {v.size} / {v.color}
                     </td>
-                    <td className="px-4 py-3 font-mono text-xs">{v.sku}</td>
-                    
+                    <td className="px-4 py-3 font-mono text-xs text-fg-muted">{v.sku}</td>
+
                     {tab === "defective" ? (
                       <>
                         <td className="px-4 py-3">
@@ -281,7 +275,7 @@ export default function AdminInventoryPage() {
                               type="number"
                               min={1}
                               max={v.defectiveStock}
-                              placeholder={`Còn ${v.defectiveStock}`}
+                              placeholder={`${v.defectiveStock}`}
                               value={editing[v.id] !== undefined ? editing[v.id] : ""}
                               onChange={(e) =>
                                 setEditing((cur) => ({
@@ -289,9 +283,9 @@ export default function AdminInventoryPage() {
                                   [v.id]: Number(e.target.value),
                                 }))
                               }
-                              className="w-20 input !py-1 !px-2 text-sm border-red-200 focus:ring-red-500"
+                              className="input w-20 py-1.5 font-mono text-sm tabular-nums"
                             />
-                            <span className="text-xs text-gray-500">/ {v.defectiveStock}</span>
+                            <StatusPill tone="rose">/ {v.defectiveStock}</StatusPill>
                           </div>
                         </td>
                         <td className="px-4 py-3">
@@ -305,18 +299,25 @@ export default function AdminInventoryPage() {
                                 [v.id]: e.target.value,
                               }))
                             }
-                            className="w-full input !py-1 !px-2 text-sm border-red-200"
+                            className="input py-1.5 text-sm"
                           />
                         </td>
                         <td className="px-4 py-3">
-                          <button
+                          <Button
+                            type="button"
+                            variant="destructive"
+                            size="sm"
                             onClick={() => onDispose(v.id, v.defectiveStock)}
-                            disabled={!editing[v.id] || editing[v.id] <= 0 || editing[v.id] > v.defectiveStock || saving === v.id}
-                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded text-xs bg-red-600 text-white hover:bg-red-700 disabled:opacity-40 cursor-pointer"
+                            disabled={
+                              !editing[v.id] ||
+                              editing[v.id] <= 0 ||
+                              editing[v.id] > v.defectiveStock
+                            }
+                            loading={saving === v.id}
                           >
-                            <Save className="w-3 h-3" />
-                            {saving === v.id ? "Đang xử lý..." : "Tiêu hủy"}
-                          </button>
+                            <Save className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>Tiêu hủy</span>
+                          </Button>
                         </td>
                       </>
                     ) : (
@@ -332,18 +333,20 @@ export default function AdminInventoryPage() {
                                 [v.id]: Number(e.target.value),
                               }))
                             }
-                            className="w-20 input !py-1 !px-2 text-sm"
+                            className="input w-24 py-1.5 font-mono text-sm tabular-nums"
                           />
                         </td>
                         <td className="px-4 py-3">
-                          <button
+                          <Button
+                            type="button"
+                            size="sm"
                             onClick={() => onUpdate(v.id)}
-                            disabled={editing[v.id] === undefined || saving === v.id}
-                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded text-xs bg-primary-800 text-white hover:bg-primary-900 disabled:opacity-40 cursor-pointer"
+                            disabled={editing[v.id] === undefined}
+                            loading={saving === v.id}
                           >
-                            <Save className="w-3 h-3" />
-                            {saving === v.id ? "Đang lưu..." : "Lưu"}
-                          </button>
+                            <Save className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>Lưu</span>
+                          </Button>
                         </td>
                       </>
                     )}

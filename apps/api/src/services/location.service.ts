@@ -2,11 +2,12 @@ import { prisma } from "../config/database";
 
 export const locationService = {
   async search(query: string) {
-    if (!query || query.length < 2) return [];
+    const q = String(query ?? "").trim();
+    if (q.length < 2) return [];
 
     const wards = await prisma.ward.findMany({
       where: {
-        name: { contains: query, mode: "insensitive" },
+        name: { contains: q, mode: "insensitive" },
       },
       include: {
         district: {

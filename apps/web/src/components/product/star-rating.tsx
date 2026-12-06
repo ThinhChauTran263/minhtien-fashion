@@ -12,9 +12,9 @@ interface StarRatingProps {
 }
 
 const sizeMap = {
-  sm: "w-3.5 h-3.5",
-  md: "w-5 h-5",
-  lg: "w-7 h-7",
+  sm: "h-3.5 w-3.5",
+  md: "h-5 w-5",
+  lg: "h-7 w-7",
 };
 
 export function StarRating({
@@ -39,15 +39,18 @@ export function StarRating({
             onClick={() => interactive && onChange?.(star)}
             aria-label={`${star} sao`}
             className={cn(
-              sizeMap[size],
-              interactive && "cursor-pointer hover:scale-110 transition-transform",
-              !interactive && "cursor-default"
+              interactive
+                ? "flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-[2px] transition-transform duration-150 hover:scale-110"
+                : "cursor-default"
             )}
           >
             <Star
               className={cn(
-                "w-full h-full transition-colors",
-                filled ? "fill-yellow-400 text-yellow-400" : "fill-none text-gray-300"
+                sizeMap[size],
+                "transition-colors",
+                filled
+                  ? "fill-bronze text-bronze"
+                  : "fill-none text-fg-muted/40"
               )}
             />
           </button>
@@ -56,4 +59,3 @@ export function StarRating({
     </div>
   );
 }
-

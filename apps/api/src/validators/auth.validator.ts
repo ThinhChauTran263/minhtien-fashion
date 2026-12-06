@@ -1,9 +1,16 @@
 import { z } from "zod";
 import { phoneSchema } from "./common";
 
+// H6: cấm domain nội bộ dùng cho phone-login để tránh chiếm định danh phone.
+const registerEmailSchema = z
+  .string()
+  .email("Email không hợp lệ")
+  .toLowerCase()
+  .refine((e) => !e.endsWith("@phone.local"), "Email không hợp lệ");
+
 export const registerValidator = z.object({
   body: z.object({
-    email: z.string().email("Email không hợp lệ").toLowerCase(),
+    email: registerEmailSchema,
     password: z.string().min(6, "Mật khẩu tối thiểu 6 ký tự").max(100),
     name: z.string().min(2, "Tên tối thiểu 2 ký tự").max(100),
     phone: phoneSchema.optional(),

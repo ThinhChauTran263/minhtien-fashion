@@ -25,6 +25,11 @@ router.post("/apply", async (req: AuthRequest, res, next) => {
     const result = await referralService.applyCode(req.user!.id, code);
     res.json({ success: true, data: result });
   } catch (err) {
+    // F25: race apply đồng thời → unique refereeId → 400 rõ ràng thay vì 500
+    // (service đã map P2002, đây là lưới thứ 2 cho mọi đường còn sót).
+    if ((err as any)?.code === "P2002") {
+      return next(new AppError("Bạn đã sử dụng mã giới thiệu rồi", 400));
+    }
     next(err);
   }
 });

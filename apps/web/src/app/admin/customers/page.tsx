@@ -1,11 +1,20 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Edit, Lock, Plus, Search, Trash2, Unlock, X } from "lucide-react";
+import { Edit, Lock, Plus, Search, Trash2, Unlock } from "lucide-react";
 import { toast } from "sonner";
 import { adminApi } from "@/lib/api";
+import { useAuthStore } from "@/stores/auth-store";
 import { formatDate, formatPrice } from "@/lib/utils";
 import { DataTable, type Column } from "@/components/admin/data-table";
+import { ConfirmDialog } from "@/components/admin/confirm-dialog";
+import {
+  AdminModal,
+  AdminPageHeader,
+  StatusPill,
+  orderStatusTone,
+} from "@/components/admin/admin-ui";
+import { Button, Skeleton } from "@/components/ui";
 
 interface Customer {
   id: string;
@@ -22,10 +31,22 @@ interface Customer {
 }
 
 interface CustomerDetail extends Customer {
-  orders: Array<{ id: string; code: string; total: number; status: string; createdAt: string }>;
+  orders: Array<{
+    id: string;
+    code: string;
+    total: number;
+    status: string;
+    createdAt: string;
+  }>;
 }
 
-type FormState = { id?: string; name: string; email: string; phone: string; password: string };
+type FormState = {
+  id?: string;
+  name: string;
+  email: string;
+  phone: string;
+  password: string;
+};
 
 const emptyForm: FormState = { name: "", email: "", phone: "", password: "" };
 
@@ -38,16 +59,10 @@ const statusLabels: Record<string, string> = {
   CANCELLED: "Đã hủy",
 };
 
-const statusColors: Record<string, string> = {
-  PENDING: "bg-yellow-100 text-yellow-700",
-  CONFIRMED: "bg-blue-100 text-blue-700",
-  PROCESSING: "bg-indigo-100 text-indigo-700",
-  SHIPPING: "bg-purple-100 text-purple-700",
-  DELIVERED: "bg-green-100 text-green-700",
-  CANCELLED: "bg-red-100 text-red-700",
-};
-
 export default function AdminCustomersPage() {
+  const currentUser = useAuthStore((s) => s.user);
+  const isAdmin = currentUser?.role === "ADMIN";
+
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
@@ -56,10 +71,19 @@ export default function AdminCustomersPage() {
   const [lockFilter, setLockFilter] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+
   const [selectedCustomer, setSelectedCustomer] = useState<CustomerDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
   const [form, setForm] = useState<FormState>(emptyForm);
+
+  const [lockModalOpen, setLockModalOpen] = useState(false);
+  const [lockTarget, setLockTarget] = useState<Customer | null>(null);
+  const [lockReason, setLockReason] = useState("");
+  const [locking, setLocking] = useState(false);
+
+  const [deleteTarget, setDeleteTarget] = useState<Customer | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const fetchCustomers = useCallback(async () => {
     setLoading(true);
@@ -105,7 +129,13 @@ export default function AdminCustomersPage() {
   };
 
   const openEdit = (customer: Customer) => {
-    setForm({ id: customer.id, name: customer.name, email: customer.email, phone: customer.phone ?? "", password: "" });
+    setForm({
+      id: customer.id,
+      name: customer.name,
+      email: customer.email,
+      phone: customer.phone ?? "",
+      password: "",
+    });
     setFormOpen(true);
   };
 
@@ -130,12 +160,6 @@ export default function AdminCustomersPage() {
       setSaving(false);
     }
   };
-
-  // Lock modal state
-  const [lockModalOpen, setLockModalOpen] = useState(false);
-  const [lockTarget, setLockTarget] = useState<Customer | null>(null);
-  const [lockReason, setLockReason] = useState("");
-  const [locking, setLocking] = useState(false);
 
   const openLockModal = (customer: Customer) => {
     setLockTarget(customer);
@@ -169,14 +193,18 @@ export default function AdminCustomersPage() {
     }
   };
 
-  const deleteCustomer = async (customer: Customer) => {
-    if (!window.confirm(`Xóa mềm khách hàng ${customer.email}? Tài khoản sẽ không đăng nhập được.`)) return;
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
     try {
-      await adminApi.deleteUser(customer.id);
+      await adminApi.deleteUser(deleteTarget.id);
       toast.success("Đã xóa mềm khách hàng");
+      setDeleteTarget(null);
       fetchCustomers();
     } catch {
       toast.error("Không xóa được khách hàng");
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -185,45 +213,93 @@ export default function AdminCustomersPage() {
       key: "name",
       label: "Tên",
       render: (item) => (
-        <button onClick={() => viewDetail(item.id)} className="font-medium text-primary-800 hover:underline">
+        <button
+          type="button"
+          onClick={() => viewDetail(item.id)}
+          className="font-medium text-bronze hover:underline"
+        >
           {item.name}
         </button>
       ),
     },
     { key: "email", label: "Email" },
-    { key: "phone", label: "SĐT", render: (item) => item.phone || "-" },
-    { key: "orders", label: "Số đơn", render: (item) => <span className="font-medium">{item._count.orders}</span> },
+    {
+      key: "phone",
+      label: "SĐT",
+      render: (item) => (
+        <span className="font-mono text-xs tabular-nums">{item.phone || "—"}</span>
+      ),
+    },
+    {
+      key: "orders",
+      label: "Số đơn",
+      render: (item) => (
+        <span className="font-mono font-semibold tabular-nums text-fg">
+          {item._count.orders}
+        </span>
+      ),
+    },
     {
       key: "status",
       label: "Trạng thái",
       render: (item) => (
-        <span className={`rounded-full px-2 py-1 text-xs font-medium ${item.isLocked ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-700"}`}>
+        <StatusPill tone={item.isLocked ? "rose" : "emerald"}>
           {item.isLocked ? "Đã khóa" : "Hoạt động"}
+        </StatusPill>
+      ),
+    },
+    {
+      key: "createdAt",
+      label: "Ngày tham gia",
+      render: (item) => (
+        <span className="font-mono text-xs tabular-nums text-fg-muted">
+          {formatDate(item.createdAt)}
         </span>
       ),
     },
-    { key: "createdAt", label: "Ngày tham gia", render: (item) => formatDate(item.createdAt) },
     {
       key: "actions",
       label: "",
       className: "text-right",
       render: (item) => (
         <div className="flex justify-end gap-1">
-          <button onClick={() => openEdit(item)} className="rounded p-1.5 text-gray-500 hover:bg-gray-100 hover:text-gray-900" title="Sửa">
-            <Edit className="h-4 w-4" />
+          <button
+            type="button"
+            onClick={() => openEdit(item)}
+            className="flex min-h-[40px] min-w-[40px] items-center justify-center rounded-[2px] text-fg-secondary hover:bg-tint hover:text-fg"
+            title="Sửa"
+          >
+            <Edit className="h-4 w-4" aria-hidden="true" />
           </button>
           {item.isLocked ? (
-            <button onClick={() => unlockCustomer(item)} className="rounded p-1.5 text-gray-500 hover:bg-emerald-50 hover:text-emerald-700" title="Mở khóa">
-              <Unlock className="h-4 w-4" />
+            <button
+              type="button"
+              onClick={() => unlockCustomer(item)}
+              className="flex min-h-[40px] min-w-[40px] items-center justify-center rounded-[2px] text-fg-secondary hover:bg-success-light hover:text-success"
+              title="Mở khóa"
+            >
+              <Unlock className="h-4 w-4" aria-hidden="true" />
             </button>
           ) : (
-            <button onClick={() => openLockModal(item)} className="rounded p-1.5 text-gray-500 hover:bg-red-50 hover:text-red-700" title="Khóa">
-              <Lock className="h-4 w-4" />
+            <button
+              type="button"
+              onClick={() => openLockModal(item)}
+              className="flex min-h-[40px] min-w-[40px] items-center justify-center rounded-[2px] text-fg-secondary hover:bg-error-light hover:text-error"
+              title="Khóa"
+            >
+              <Lock className="h-4 w-4" aria-hidden="true" />
             </button>
           )}
-          <button onClick={() => deleteCustomer(item)} className="rounded p-1.5 text-gray-500 hover:bg-red-50 hover:text-red-700" title="Xóa mềm">
-            <Trash2 className="h-4 w-4" />
-          </button>
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={() => setDeleteTarget(item)}
+              className="flex min-h-[40px] min-w-[40px] items-center justify-center rounded-[2px] text-fg-secondary hover:bg-error-light hover:text-error"
+              title="Xóa mềm"
+            >
+              <Trash2 className="h-4 w-4" aria-hidden="true" />
+            </button>
+          )}
         </div>
       ),
     },
@@ -231,25 +307,43 @@ export default function AdminCustomersPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">Quản lý khách hàng</h1>
-          <p className="mt-1 text-sm text-gray-500">Tạo, chỉnh sửa, khóa hoặc mở tài khoản customer.</p>
-        </div>
-        <button onClick={openCreate} className="btn-primary inline-flex items-center gap-2 px-4 py-2">
-          <Plus className="h-4 w-4" /> Thêm khách hàng
-        </button>
-      </div>
+      <AdminPageHeader
+        overline="CRM Directory"
+        title="Quản lý khách hàng"
+        subtitle="Tạo, chỉnh sửa, khóa hoặc mở tài khoản khách hàng."
+        actions={
+          <Button type="button" onClick={openCreate}>
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            <span>Thêm khách hàng</span>
+          </Button>
+        }
+      />
 
-      <div className="flex flex-wrap gap-2">
-        <form onSubmit={handleSearch} className="flex min-w-80 max-w-md flex-1 gap-2">
+      <div className="flex flex-wrap gap-3">
+        <form onSubmit={handleSearch} className="flex min-w-[260px] max-w-md flex-1 gap-2">
           <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
-            <input type="text" value={searchInput} onChange={(e) => setSearchInput(e.target.value)} placeholder="Tìm theo tên, email, SĐT..." className="input pl-10" />
+            <Search
+              className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-fg-muted"
+              aria-hidden="true"
+            />
+            <input
+              type="text"
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              placeholder="Tìm theo tên, email, SĐT..."
+              className="input pl-10"
+            />
           </div>
-          <button type="submit" className="btn-primary px-4 py-2">Tìm</button>
+          <Button type="submit">Tìm</Button>
         </form>
-        <select value={lockFilter} onChange={(e) => { setPage(1); setLockFilter(e.target.value); }} className="input w-44">
+        <select
+          value={lockFilter}
+          onChange={(e) => {
+            setPage(1);
+            setLockFilter(e.target.value);
+          }}
+          className="input w-48"
+        >
           <option value="">Tất cả trạng thái</option>
           <option value="false">Hoạt động</option>
           <option value="true">Đã khóa</option>
@@ -257,123 +351,253 @@ export default function AdminCustomersPage() {
       </div>
 
       {loading ? (
-        <div className="flex h-40 items-center justify-center"><div className="animate-pulse text-gray-400">Đang tải...</div></div>
+        <Skeleton className="h-72 w-full rounded-[2px]" />
       ) : (
-        <DataTable columns={columns} data={customers} page={page} totalPages={totalPages} onPageChange={setPage} emptyMessage="Không tìm thấy khách hàng nào" />
+        <DataTable
+          columns={columns}
+          data={customers}
+          page={page}
+          totalPages={totalPages}
+          onPageChange={setPage}
+          emptyMessage="Không tìm thấy khách hàng nào"
+        />
       )}
 
-      {formOpen && (
-        <div className="fixed inset-0 z-[110] flex items-center justify-center">
-          <div className="absolute inset-0 bg-black/50" onClick={() => setFormOpen(false)} />
-          <form onSubmit={saveCustomer} className="relative mx-4 w-full max-w-lg rounded-lg bg-white shadow-xl">
-            <div className="flex items-center justify-between border-b border-gray-200 px-6 py-4">
-              <h3 className="text-lg font-semibold">{form.id ? "Cập nhật khách hàng" : "Thêm khách hàng"}</h3>
-              <button type="button" onClick={() => setFormOpen(false)} className="rounded p-1 hover:bg-gray-100"><X className="h-5 w-5" /></button>
-            </div>
-            <div className="space-y-4 p-6">
-              <label className="block text-sm"><span className="mb-1 block font-medium text-gray-700">Họ tên</span><input required className="input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
-              <label className="block text-sm"><span className="mb-1 block font-medium text-gray-700">Email</span><input required type="email" className="input" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></label>
-              <label className="block text-sm"><span className="mb-1 block font-medium text-gray-700">Số điện thoại</span><input className="input" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></label>
-              <label className="block text-sm"><span className="mb-1 block font-medium text-gray-700">Mật khẩu {form.id ? "mới" : ""}</span><input type="password" className="input" required={!form.id} minLength={6} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} placeholder={form.id ? "Để trống nếu không đổi" : "Tối thiểu 6 ký tự"} /></label>
-            </div>
-            <div className="flex justify-end gap-2 border-t border-gray-200 px-6 py-4">
-              <button type="button" onClick={() => setFormOpen(false)} className="rounded-md border border-gray-200 px-4 py-2 text-sm">Hủy</button>
-              <button type="submit" disabled={saving} className="btn-primary px-5">{saving ? "Đang lưu..." : "Lưu"}</button>
-            </div>
-          </form>
-        </div>
-      )}
+      {/* Create / Edit Modal */}
+      <AdminModal
+        open={formOpen}
+        onClose={() => setFormOpen(false)}
+        title={form.id ? "Cập nhật khách hàng" : "Thêm khách hàng"}
+      >
+        <form onSubmit={saveCustomer} className="space-y-4">
+          <label className="block text-sm">
+            <span className="mb-1.5 block font-medium text-fg-secondary">Họ tên</span>
+            <input
+              required
+              className="input"
+              value={form.name}
+              onChange={(e) => setForm({ ...form, name: e.target.value })}
+            />
+          </label>
+          <label className="block text-sm">
+            <span className="mb-1.5 block font-medium text-fg-secondary">Email</span>
+            <input
+              required
+              type="email"
+              className="input"
+              value={form.email}
+              onChange={(e) => setForm({ ...form, email: e.target.value })}
+            />
+          </label>
+          <label className="block text-sm">
+            <span className="mb-1.5 block font-medium text-fg-secondary">Số điện thoại</span>
+            <input
+              className="input"
+              value={form.phone}
+              onChange={(e) => setForm({ ...form, phone: e.target.value })}
+            />
+          </label>
+          <label className="block text-sm">
+            <span className="mb-1.5 block font-medium text-fg-secondary">
+              Mật khẩu {form.id ? "mới" : ""}
+            </span>
+            <input
+              type="password"
+              className="input"
+              required={!form.id}
+              minLength={6}
+              value={form.password}
+              onChange={(e) => setForm({ ...form, password: e.target.value })}
+              placeholder={form.id ? "Để trống nếu không đổi" : "Tối thiểu 6 ký tự"}
+            />
+          </label>
+          <div className="flex justify-end gap-2 border-t border-line pt-4">
+            <Button type="button" variant="secondary" onClick={() => setFormOpen(false)}>
+              Hủy
+            </Button>
+            <Button type="submit" loading={saving}>
+              {saving ? "Đang lưu..." : "Lưu"}
+            </Button>
+          </div>
+        </form>
+      </AdminModal>
 
       {/* Lock Account Modal */}
-      {lockModalOpen && lockTarget && (
-        <div className="fixed inset-0 z-[120] flex items-center justify-center">
-          <div className="absolute inset-0 bg-black/50" onClick={() => setLockModalOpen(false)} />
-          <div className="relative mx-4 w-full max-w-md rounded-xl bg-white shadow-xl">
-            <div className="p-6">
-              <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-red-50">
-                <Lock className="h-5 w-5 text-red-600" />
-              </div>
-              <h3 className="text-center text-lg font-semibold text-gray-900">Khóa tài khoản</h3>
-              <p className="mt-1 text-center text-sm text-gray-500">
-                Tài khoản <span className="font-medium text-gray-700">{lockTarget.email}</span> sẽ không thể đăng nhập sau khi bị khóa.
-              </p>
-              <div className="mt-5">
-                <label className="block text-sm font-medium text-gray-700">Lý do khóa <span className="text-red-500">*</span></label>
-                <textarea
-                  value={lockReason}
-                  onChange={(e) => setLockReason(e.target.value)}
-                  rows={3}
-                  placeholder="Nhập lý do khóa tài khoản..."
-                  className="input mt-1.5 resize-none"
-                  autoFocus
-                />
-                <div className="mt-2 flex flex-wrap gap-1.5">
-                  {["Vi phạm quy định", "Spam/lừa đảo", "Yêu cầu từ khách hàng", "Tài khoản trùng lặp"].map((reason) => (
-                    <button
-                      key={reason}
-                      type="button"
-                      onClick={() => setLockReason(reason)}
-                      className="rounded-full border border-gray-200 px-3 py-1 text-xs text-gray-600 transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-700"
-                    >
-                      {reason}
-                    </button>
-                  ))}
-                </div>
+      <AdminModal
+        open={lockModalOpen && Boolean(lockTarget)}
+        onClose={() => setLockModalOpen(false)}
+        title="Khóa tài khoản"
+        subtitle={lockTarget?.email}
+        maxWidth="max-w-md"
+      >
+        {lockTarget && (
+          <div className="space-y-4">
+            <p className="text-sm text-fg-secondary">
+              Tài khoản <span className="font-mono text-fg">{lockTarget.email}</span> sẽ
+              không thể đăng nhập sau khi bị khóa.
+            </p>
+            <div>
+              <label className="mb-1.5 block text-sm font-medium text-fg-secondary">
+                Lý do khóa <span className="text-error">*</span>
+              </label>
+              <textarea
+                value={lockReason}
+                onChange={(e) => setLockReason(e.target.value)}
+                rows={3}
+                placeholder="Nhập lý do khóa tài khoản..."
+                className="input resize-none"
+                autoFocus
+              />
+              <div className="mt-2.5 flex flex-wrap gap-1.5">
+                {[
+                  "Vi phạm quy định",
+                  "Spam/lừa đảo",
+                  "Yêu cầu từ khách hàng",
+                  "Tài khoản trùng lặp",
+                ].map((reason) => (
+                  <button
+                    key={reason}
+                    type="button"
+                    onClick={() => setLockReason(reason)}
+                    className="min-h-[34px] rounded-[2px] border border-line bg-elevated px-3 py-1 text-xs text-fg-secondary transition-colors hover:border-error/40 hover:text-error"
+                  >
+                    {reason}
+                  </button>
+                ))}
               </div>
             </div>
-            <div className="flex justify-end gap-2 border-t border-gray-100 px-6 py-4">
-              <button type="button" onClick={() => setLockModalOpen(false)} className="rounded-lg border border-gray-200 px-4 py-2 text-sm font-medium text-gray-600 hover:bg-gray-50">
-                Hủy
-              </button>
-              <button
+            <div className="flex justify-end gap-2 border-t border-line pt-4">
+              <Button
                 type="button"
+                variant="secondary"
+                onClick={() => setLockModalOpen(false)}
+              >
+                Hủy
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
                 onClick={confirmLock}
-                disabled={!lockReason.trim() || locking}
-                className="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-red-700 disabled:opacity-50"
+                disabled={!lockReason.trim()}
+                loading={locking}
               >
                 {locking ? "Đang khóa..." : "Xác nhận khóa"}
-              </button>
+              </Button>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </AdminModal>
 
-      {(selectedCustomer || detailLoading) && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center">
-          <div className="absolute inset-0 bg-black/50" onClick={() => setSelectedCustomer(null)} />
-          <div className="relative mx-4 max-h-[80vh] w-full max-w-2xl overflow-y-auto rounded-lg bg-white shadow-xl">
-            <div className="sticky top-0 flex items-center justify-between border-b border-gray-200 bg-white px-6 py-4">
-              <h3 className="text-lg font-semibold">Chi tiết khách hàng</h3>
-              <button onClick={() => setSelectedCustomer(null)} className="rounded p-1 hover:bg-gray-100"><X className="h-5 w-5" /></button>
-            </div>
-            {detailLoading ? <div className="p-6 text-center text-gray-400">Đang tải...</div> : selectedCustomer ? (
-              <div className="space-y-6 p-6">
-                <div className="grid grid-cols-2 gap-4 text-sm">
-                  <div><p className="text-gray-500">Tên</p><p className="font-medium">{selectedCustomer.name}</p></div>
-                  <div><p className="text-gray-500">Email</p><p className="font-medium">{selectedCustomer.email}</p></div>
-                  <div><p className="text-gray-500">SĐT</p><p className="font-medium">{selectedCustomer.phone || "-"}</p></div>
-                  <div><p className="text-gray-500">Ngày tham gia</p><p className="font-medium">{formatDate(selectedCustomer.createdAt)}</p></div>
-                  <div><p className="text-gray-500">Tổng đơn hàng</p><p className="font-medium">{selectedCustomer._count.orders}</p></div>
-                  <div><p className="text-gray-500">Trạng thái</p><p className="font-medium">{selectedCustomer.isLocked ? `Đã khóa${selectedCustomer.lockReason ? `: ${selectedCustomer.lockReason}` : ""}` : "Hoạt động"}</p></div>
-                </div>
-                <div>
-                  <h4 className="mb-3 font-medium text-gray-900">Lịch sử đơn hàng</h4>
-                  {selectedCustomer.orders.length === 0 ? <p className="text-sm text-gray-400">Chưa có đơn hàng nào</p> : (
-                    <div className="space-y-2">
-                      {selectedCustomer.orders.map((order) => (
-                        <div key={order.id} className="flex items-center justify-between rounded-lg bg-gray-50 p-3 text-sm">
-                          <div><span className="font-medium">{order.code}</span><span className="ml-3 text-gray-500">{formatDate(order.createdAt)}</span></div>
-                          <div className="flex items-center gap-3"><span className={`rounded px-2 py-0.5 text-xs font-medium ${statusColors[order.status] || ""}`}>{statusLabels[order.status] || order.status}</span><span className="font-medium">{formatPrice(Number(order.total))}</span></div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
+      {/* Customer Detail Modal */}
+      <AdminModal
+        open={Boolean(selectedCustomer || detailLoading)}
+        onClose={() => setSelectedCustomer(null)}
+        title="Chi tiết khách hàng"
+        maxWidth="max-w-2xl"
+      >
+        {detailLoading ? (
+          <Skeleton className="h-48 w-full rounded-[2px]" />
+        ) : selectedCustomer ? (
+          <div className="space-y-6">
+            <div className="grid grid-cols-1 gap-4 rounded-[2px] border border-line bg-elevated p-4 text-sm sm:grid-cols-2">
+              <div>
+                <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-fg-muted">
+                  Tên
+                </p>
+                <p className="mt-1 font-medium text-fg">{selectedCustomer.name}</p>
               </div>
-            ) : null}
+              <div>
+                <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-fg-muted">
+                  Email
+                </p>
+                <p className="mt-1 text-fg">{selectedCustomer.email}</p>
+              </div>
+              <div>
+                <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-fg-muted">
+                  SĐT
+                </p>
+                <p className="mt-1 font-mono tabular-nums text-fg">
+                  {selectedCustomer.phone || "—"}
+                </p>
+              </div>
+              <div>
+                <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-fg-muted">
+                  Ngày tham gia
+                </p>
+                <p className="mt-1 font-mono tabular-nums text-fg">
+                  {formatDate(selectedCustomer.createdAt)}
+                </p>
+              </div>
+              <div>
+                <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-fg-muted">
+                  Tổng đơn hàng
+                </p>
+                <p className="mt-1 font-mono font-semibold tabular-nums text-bronze">
+                  {selectedCustomer._count.orders}
+                </p>
+              </div>
+              <div>
+                <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-fg-muted">
+                  Trạng thái
+                </p>
+                <p className="mt-1 text-fg">
+                  {selectedCustomer.isLocked
+                    ? `Đã khóa${selectedCustomer.lockReason ? `: ${selectedCustomer.lockReason}` : ""}`
+                    : "Hoạt động"}
+                </p>
+              </div>
+            </div>
+
+            <div>
+              <h4 className="mb-3 font-display text-lg font-medium text-fg">
+                Lịch sử đơn hàng
+              </h4>
+              {selectedCustomer.orders.length === 0 ? (
+                <p className="text-sm text-fg-muted">Chưa có đơn hàng nào</p>
+              ) : (
+                <div className="space-y-2">
+                  {selectedCustomer.orders.map((order) => (
+                    <div
+                      key={order.id}
+                      className="flex items-center justify-between rounded-[2px] border border-line bg-elevated p-3.5 text-sm"
+                    >
+                      <div>
+                        <span className="font-mono font-semibold text-bronze">
+                          {order.code}
+                        </span>
+                        <span className="ml-3 font-mono text-xs tabular-nums text-fg-muted">
+                          {formatDate(order.createdAt)}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <StatusPill tone={orderStatusTone(order.status)}>
+                          {statusLabels[order.status] || order.status}
+                        </StatusPill>
+                        <span className="font-mono font-semibold tabular-nums text-fg">
+                          {formatPrice(Number(order.total))}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
-        </div>
-      )}
+        ) : null}
+      </AdminModal>
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title="Xóa mềm khách hàng"
+        message={
+          deleteTarget
+            ? `Xóa mềm khách hàng ${deleteTarget.email}? Tài khoản sẽ không thể đăng nhập.`
+            : ""
+        }
+        onConfirm={confirmDelete}
+        onCancel={() => setDeleteTarget(null)}
+        loading={deleting}
+      />
     </div>
   );
 }

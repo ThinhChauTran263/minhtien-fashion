@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useTranslations } from "next-intl";
+import { useEffect, useRef, useState } from "react";
+import { MapPin, Search } from "lucide-react";
+import { useLocale } from "next-intl";
 import { userApi } from "@/lib/api";
 import { useDebounce } from "use-debounce";
+import { cn } from "@/lib/utils";
 
 interface AddressSelectProps {
   initialText?: string;
@@ -18,18 +20,32 @@ interface AddressSelectProps {
 }
 
 export function AddressSelect({ initialText = "", onChange }: AddressSelectProps) {
-  const t = useTranslations("addressSelect");
+  const isEn = useLocale() === "en";
   const [searchQ, setSearchQ] = useState(initialText);
-  const [debouncedSearch] = useDebounce(searchQ, 300);
+  const [debouncedSearch] = useDebounce(searchQ, 280);
   const [suggestions, setSuggestions] = useState<any[]>([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
+  const wrapperRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (debouncedSearch && debouncedSearch.length >= 2) {
-      userApi.searchLocations(debouncedSearch).then((res) => {
-        setSuggestions(res.data?.data || []);
-        setShowSuggestions(true);
-      }).catch(() => setSuggestions([]));
+    function handleOutside(e: MouseEvent) {
+      if (wrapperRef.current && !wrapperRef.current.contains(e.target as Node)) {
+        setShowSuggestions(false);
+      }
+    }
+    document.addEventListener("mousedown", handleOutside);
+    return () => document.removeEventListener("mousedown", handleOutside);
+  }, []);
+
+  useEffect(() => {
+    if (debouncedSearch && debouncedSearch.trim().length >= 2) {
+      userApi
+        .searchLocations(debouncedSearch.trim())
+        .then((res) => {
+          setSuggestions(res.data?.data || []);
+          setShowSuggestions(true);
+        })
+        .catch(() => setSuggestions([]));
     } else {
       setSuggestions([]);
     }
@@ -39,39 +55,56 @@ export function AddressSelect({ initialText = "", onChange }: AddressSelectProps
     setSearchQ(loc.fullAddress);
     setShowSuggestions(false);
     onChange({
-      provinceId: loc.provinceId,
-      provinceName: loc.provinceName,
-      districtId: loc.districtId,
-      districtName: loc.districtName,
-      wardCode: loc.wardCode,
-      wardName: loc.wardName,
+      provinceId: loc.provinceId ?? null,
+      provinceName: loc.provinceName ?? "",
+      districtId: loc.districtId ?? null,
+      districtName: loc.districtName ?? "",
+      wardCode: loc.wardCode ?? "",
+      wardName: loc.wardName ?? "",
     });
   };
 
   return (
-    <div className="relative">
-      <input
-        type="text"
-        placeholder="Nhập Phường/Xã, Quận/Huyện, Tỉnh/Thành phố..."
-        value={searchQ}
-        onChange={(e) => {
-          setSearchQ(e.target.value);
-          if (!e.target.value) setShowSuggestions(false);
-        }}
-        onFocus={() => {
-          if (suggestions.length > 0) setShowSuggestions(true);
-        }}
-        className="input w-full"
-      />
+    <div ref={wrapperRef} className="relative">
+      <div className="relative">
+        <Search
+          className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-fg-muted"
+          aria-hidden="true"
+        />
+        <input
+          type="text"
+          placeholder={
+            isEn
+              ? "Quick search Ward, District, Province..."
+              : "Tìm nhanh Phường/Xã, Quận/Huyện, Tỉnh/TP..."
+          }
+          value={searchQ}
+          onChange={(e) => {
+            setSearchQ(e.target.value);
+            if (!e.target.value) setShowSuggestions(false);
+          }}
+          onFocus={() => {
+            if (suggestions.length > 0) setShowSuggestions(true);
+          }}
+          className="input w-full pl-10"
+        />
+      </div>
+
       {showSuggestions && suggestions.length > 0 && (
-        <ul className="absolute z-10 mt-1 w-full max-h-60 overflow-y-auto bg-white border border-gray-200 rounded-md shadow-lg">
+        <ul className="liquid-glass absolute z-30 mt-1.5 max-h-60 w-full overflow-y-auto rounded-[2px] p-1.5 shadow-elevated animate-slide-up">
           {suggestions.map((loc, i) => (
-            <li
-              key={i}
-              onClick={() => handleSelect(loc)}
-              className="px-4 py-2 hover:bg-gray-50 cursor-pointer text-sm text-gray-700"
-            >
-              {loc.fullAddress}
+            <li key={i}>
+              <button
+                type="button"
+                onClick={() => handleSelect(loc)}
+                className={cn(
+                  "flex min-h-[44px] w-full items-center gap-2.5 rounded-[2px] px-3 py-2 text-left text-sm text-fg-secondary transition-colors",
+                  "[@media(hover:hover)_and_(pointer:fine)]:hover:bg-tint [@media(hover:hover)_and_(pointer:fine)]:hover:text-fg"
+                )}
+              >
+                <MapPin className="h-4 w-4 shrink-0 text-bronze" aria-hidden="true" />
+                <span className="truncate">{loc.fullAddress}</span>
+              </button>
             </li>
           ))}
         </ul>

@@ -24,23 +24,23 @@
     "account": "Tài khoản"
   },
   "footer": {
-    "newsletterOverline": "Private updates",
-    "newsletterTitle": "Nhập hội viên Minh Tien",
+    "newsletterOverline": "Bản tin đặc quyền",
+    "newsletterTitle": "Gia nhập hội viên Minh Tiến",
     "newsletterText": "Nhận thông tin bộ sưu tập mới, voucher riêng và gợi ý phối đồ theo mùa.",
-    "brandDesc": "Premium menswear essentials. Clean silhouettes, refined fabrics, everyday confidence.",
+    "brandDesc": "Thời trang nam tối giản cao cấp. Phom dáng chuẩn mực, chất liệu tuyển chọn và sự tự tin mỗi ngày.",
     "products": "Sản phẩm",
     "collared": "Áo có cổ",
     "roundneck": "Áo cổ tròn",
     "all": "Tất cả",
-    "flashSale": "Flash sale",
+    "flashSale": "Ưu đãi giờ vàng",
     "support": "Hỗ trợ",
     "sizeGuide": "Hướng dẫn size",
     "returnPolicy": "Chính sách đổi trả",
-    "faq": "FAQ",
+    "faq": "Câu hỏi thường gặp",
     "compare": "So sánh sản phẩm",
     "contact": "Liên hệ",
-    "freeship": "Freeship đơn từ 500K",
-    "copyright": "Bản quyền {year} Minh Tien Fashion"
+    "freeship": "Miễn phí vận chuyển từ 500K",
+    "copyright": "Bản quyền {year} Minh Tiến Fashion"
   },
   "language": {
     "label": "Đổi ngôn ngữ",
@@ -73,14 +73,14 @@
     "address": "Địa chỉ"
   },
   "home": {
-    "heroOverline": "Minh Tien Essentials",
+    "heroOverline": "Tinh Hoa Minh Tiến",
     "heroTitle": "Thời trang nam tinh tế, điềm tĩnh và hiện đại.",
     "heroText": "Polo, áo sơ mi, áo thun và áo nỉ với phom dáng gọn gàng, chất liệu cao cấp và sự tự tin mỗi ngày.",
     "heroShop": "Mua bộ sưu tập",
     "heroFit": "Tìm size phù hợp",
     "heroBadgeTitle": "Polo cotton cao cấp",
-    "heroBadgeText": "Cổ áo gọn, chất vải mịn, phom regular.",
-    "benefitShippingTitle": "Freeship 500K",
+    "heroBadgeText": "Cổ áo gọn, chất vải mịn, phom chuẩn.",
+    "benefitShippingTitle": "Miễn phí giao hàng 500K",
     "benefitShippingText": "Giao hàng nhanh cho đơn từ 500K.",
     "benefitReturnTitle": "Đổi trả 7 ngày",
     "benefitReturnText": "Hỗ trợ đổi size, đổi màu và trả hàng.",
@@ -97,7 +97,66 @@
     "viewAll": "Xem tất cả",
     "newOverline": "Hàng mới về",
     "newTitle": "Hàng mới về",
-    "recentlyViewed": "Sản phẩm đã xem gần đây"
+    "recentlyViewed": "Sản phẩm đã xem gần đây",
+    "categories": {
+      "combo": {
+        "desc": "Phối sẵn 2–3 món, giá tốt hơn mua lẻ",
+        "title": "Combo tiết kiệm"
+      },
+      "flashsale": {
+        "desc": "Ưu đãi giờ vàng mỗi tuần",
+        "title": "Ưu đãi giờ vàng"
+      }
+    },
+    "featured": {
+      "pick": "Tuyển chọn biên tập",
+      "shop": "Mua ngay"
+    },
+    "hero": {
+      "explore": "Khám phá",
+      "trustCustomers": "120.000+ khách hàng tin chọn",
+      "trustRating": "4.9/5 từ 3.200+ đánh giá"
+    },
+    "lookbook": {
+      "byEditorial": "Ban Biên Tập Minh Tiến",
+      "overline": "Góc phối đồ",
+      "title": "Mặc đẹp mỗi ngày"
+    },
+    "usp": {
+      "items": {
+        "0": {
+          "text": "Cotton compact, piqué dệt dày — mềm tay, đứng form sau nhiều lần giặt.",
+          "title": "Chất vải tuyển chọn"
+        },
+        "1": {
+          "text": "May theo số đo thực tế, vừa vặn từ vai đến eo.",
+          "title": "Phom dáng chuẩn nam Việt"
+        },
+        "2": {
+          "text": "Đổi size, đổi màu dễ dàng — hoàn tiền nếu không hài lòng.",
+          "title": "Đổi trả 7 ngày"
+        },
+        "3": {
+          "text": "Freeship đơn từ 500K, đóng gói chỉn chu.",
+          "title": "Giao nhanh toàn quốc"
+        }
+      },
+      "overline": "Vì sao chọn Minh Tien",
+      "quote": {
+        "author": "Anh Minh, Hà Nội",
+        "role": "Khách hàng thân thiết",
+        "text": "Chất vải và đường may vượt xa tầm giá. Mình mua polo ở đây 3 năm nay chưa đổi shop khác."
+      },
+      "stats": {
+        "customersLabel": "Khách hàng",
+        "customersValue": "120K+",
+        "ratingLabel": "Điểm đánh giá",
+        "ratingValue": "4.9",
+        "repeatLabel": "Mua lại lần 2",
+        "repeatValue": "78%"
+      },
+      "title": "Chuẩn mực mới của tủ đồ nam"
+    }
   },
   "product": {
     "viewProduct": "Xem sản phẩm",
@@ -146,7 +205,22 @@
     "descTitle": "Mô tả sản phẩm",
     "materialLabel": "Chất liệu",
     "priceLabel": "Giá",
-    "relatedTitle": "Có thể bạn thích"
+    "relatedTitle": "Có thể bạn thích",
+    "buyNow": "Mua ngay",
+    "careText": "Giặt máy nước lạnh cùng màu. Không tẩy. Phơi nơi râm mát để giữ form và màu áo bền lâu.",
+    "lowStock": "Chỉ còn {count} sản phẩm",
+    "materialCareTitle": "Chất liệu & bảo quản",
+    "quantityDecrease": "Giảm số lượng",
+    "quantityIncrease": "Tăng số lượng",
+    "quantityLabel": "Số lượng",
+    "returnsText": "Đổi size, đổi màu hoặc hoàn tiền trong 7 ngày kể từ khi nhận hàng, sản phẩm còn tem mác.",
+    "shippingReturnsTitle": "Vận chuyển & đổi trả",
+    "shippingText": "Giao hàng toàn quốc 1-5 ngày làm việc. Miễn phí vận chuyển cho đơn từ 500.000đ.",
+    "soldOut": "Hết hàng",
+    "thumbAlt": "Xem ảnh {index}",
+    "trustAuth": "Cam kết chính hãng",
+    "trustReturn": "Đổi trả 7 ngày",
+    "trustShip": "Freeship đơn 500K"
   },
   "newsletter": {
     "placeholder": "Email của bạn",
@@ -249,10 +323,28 @@
     "checkout": "Tiến hành thanh toán",
     "remove": "Xoá",
     "increase": "Tăng",
-    "decrease": "Giảm"
+    "decrease": "Giảm",
+    "maxStock": "Đã đạt số lượng tồn kho tối đa",
+    "overline": "Túi đồ của bạn",
+    "quantityLabel": "Số lượng",
+    "qtyUpdated": "Đã cập nhật số lượng {name}",
+    "removed": "Đã xóa {name} khỏi giỏ hàng",
+    "shopCollared": "Xem áo có cổ",
+    "trustReturn": "Đổi size, đổi màu dễ dàng trong 7 ngày",
+    "trustShipping": "Miễn phí ship cho đơn từ 500K",
+    "variantSize": "Size {size}"
   },
   "auth": {
+    "sideOverline": "Minh Tien Atelier",
+    "sideTitlePrefix": "Tủ đồ nam",
+    "sideTitleAccent": "tinh tuyển",
+    "sideText": "Đăng nhập để theo dõi đơn hàng theo thời gian thực, quản lý điểm thưởng hạng thành viên và nhận ưu đãi riêng.",
+    "sidePoint1": "Tích điểm & đặc quyền thành viên Maison Minh Tiến",
+    "sidePoint2": "Freeship đơn từ 500.000đ & giao nhanh toàn quốc",
+    "sidePoint3": "Bảo mật phiên đăng nhập & đổi trả 7 ngày",
+    "loginOverline": "Member Access",
     "loginTitle": "Đăng nhập",
+    "loginSubtitle": "Chào mừng bạn quay lại Minh Tiến Atelier.",
     "loginSubmit": "Đăng nhập",
     "loginFailed": "Đăng nhập thất bại",
     "loginNoAccount": "Chưa có tài khoản?",
@@ -261,13 +353,37 @@
     "passwordPlaceholder": "••••••••",
     "emailPlaceholder": "email@example.com",
     "forgotPassword": "Quên mật khẩu?",
+    "showPassword": "Hiện mật khẩu",
+    "hidePassword": "Ẩn mật khẩu",
+    "strengthLabel": "Độ mạnh mật khẩu",
+    "strengthWeak": "Yếu",
+    "strengthFair": "Trung bình",
+    "strengthGood": "Khá tốt",
+    "strengthStrong": "Rất mạnh",
+    "ruleMinLength": "Ít nhất 6 ký tự",
+    "ruleMixedCase": "Có chữ hoa và chữ thường",
+    "ruleNumberSymbol": "Có chữ số hoặc ký tự đặc biệt",
+    "registerSidePrefix": "Gia nhập",
+    "registerSideAccent": "hội viên",
+    "registerSideText": "Tạo tài khoản trong 30 giây để lưu số đo, danh sách yêu thích và nhận ưu đãi thành viên mới.",
+    "registerPoint1": "Quà chào mừng & tích điểm mọi đơn hàng",
+    "registerPoint2": "Freeship đơn từ 500.000đ toàn quốc",
+    "registerPoint3": "Lưu địa chỉ & gợi ý size thông minh",
+    "registerOverline": "New Membership",
     "registerTitle": "Đăng ký",
+    "registerSubtitle": "Khởi tạo hồ sơ thành viên Minh Tiến.",
     "registerSubmit": "Đăng ký",
     "registerFailed": "Đăng ký thất bại",
     "registerHasAccount": "Đã có tài khoản?",
     "registerLoginLink": "Đăng nhập",
     "namePlaceholder": "Nguyễn Văn A",
     "passwordMinHint": "Tối thiểu 6 ký tự",
+    "recoverySidePrefix": "Khôi phục",
+    "recoverySideAccent": "quyền truy cập",
+    "recoverySideText": "Chúng tôi sẽ gửi liên kết đặt lại mật khẩu an toàn tới email đã đăng ký của bạn.",
+    "recoveryPoint1": "Liên kết mã hóa dùng một lần",
+    "recoveryPoint2": "Hiệu lực bảo mật trong vòng 60 phút",
+    "forgotOverline": "Account Recovery",
     "forgotTitle": "Quên mật khẩu",
     "forgotText": "Nhập email tài khoản, chúng tôi sẽ gửi link đặt lại mật khẩu cho bạn.",
     "forgotSubmit": "Gửi link đặt lại",
@@ -276,6 +392,7 @@
     "forgotBackHome": "Về trang đăng nhập",
     "backToLogin": "Quay lại đăng nhập",
     "genericError": "Có lỗi xảy ra, vui lòng thử lại.",
+    "resetOverline": "Security Update",
     "resetTitle": "Đặt lại mật khẩu",
     "resetText": "Nhập mật khẩu mới cho tài khoản của bạn.",
     "resetNewPassword": "Mật khẩu mới",
@@ -288,11 +405,21 @@
     "resetMismatch": "Mật khẩu xác nhận không khớp",
     "resetMinLength": "Mật khẩu tối thiểu 6 ký tự",
     "resetInvalidToken": "Token không hợp lệ",
-    "resetTokenExpired": "Token không hợp lệ hoặc đã hết hạn."
+    "resetTokenExpired": "Token không hợp lệ hoặc đã hết hạn.",
+    "blockedOverline": "Account Suspended",
+    "blockedTitle": "Tài khoản đã bị khóa",
+    "blockedAccountPrefix": "Tài khoản",
+    "blockedAccountSuffix": "đã bị tạm ngưng.",
+    "blockedReasonLabel": "Lý do tạm ngưng",
+    "blockedSupportHint": "Nếu bạn cho rằng đây là nhầm lẫn, vui lòng liên hệ hotro@minhtien.vn để được hỗ trợ.",
+    "blockedSwitchAccount": "Đăng nhập tài khoản khác",
+    "blockedCreateAccount": "Đăng ký tài khoản mới"
   },
   "googleLogin": {
     "successToast": "Đăng nhập thành công",
-    "failedToast": "Đăng nhập Google thất bại"
+    "failedToast": "Đăng nhập Google thất bại",
+    "continueWithGoogle": "Tiếp tục với Google",
+    "notConfigured": "Đăng nhập Google chưa được cấu hình trên môi trường này."
   },
   "search": {
     "title": "Kết quả cho \"{q}\"",
@@ -343,7 +470,11 @@
     "amount": "Tổng tiền",
     "method": "Phương thức",
     "viewOrder": "Xem đơn hàng",
-    "continueShopping": "Tiếp tục mua sắm"
+    "continueShopping": "Tiếp tục mua sắm",
+    "codeCopied": "Đã sao chép mã đơn",
+    "copyCode": "Sao chép mã đơn",
+    "noOrderInfo": "Không tìm thấy thông tin đơn hàng cho liên kết này.",
+    "overline": "Trạng thái đơn hàng"
   },
   "account": {
     "menu": {
@@ -358,6 +489,53 @@
       "changePassword": "Đổi mật khẩu",
       "logout": "Đăng xuất"
     },
+    "tiers": {
+      "bronze": "Thành viên Đồng",
+      "silver": "Thành viên Bạc",
+      "gold": "Thành viên Vàng",
+      "platinum": "Bạch Kim"
+    },
+    "groupAtelier": "Hồ sơ Atelier",
+    "groupPrivileges": "Đặc quyền hội viên",
+    "groupSecurity": "Bảo mật",
+    "atelierPass": "Member Atelier Pass",
+    "livePoints": "Điểm khả dụng",
+    "viewPrivileges": "Xem đặc quyền",
+    "overline": "Member Atelier",
+    "profileSubtitle": "Quản lý thông tin liên hệ, ảnh đại diện và thống kê đơn hàng.",
+    "ordersOverline": "Order Archive",
+    "returnsOverline": "Reverse Care",
+    "pointsOverline": "Loyalty Vault",
+    "referralOverline": "Invite & Earn",
+    "giftCardsOverline": "Gift Vault",
+    "addressesOverline": "Delivery Book",
+    "wishlistOverline": "Saved Edit",
+    "securityOverline": "Account Security",
+    "browseCatalog": "Khám phá sản phẩm",
+    "typeHome": "Nhà riêng",
+    "typeOffice": "Văn phòng",
+    "formatOld": "Địa chỉ cũ (nhập tay)",
+    "formatNew": "Địa chỉ mới chuẩn",
+    "selectProvince": "Chọn Tỉnh/Thành phố...",
+    "selectWard": "Chọn Xã/Phường...",
+    "referralCopied": "Đã sao chép link giới thiệu",
+    "referralCopyFailed": "Không thể sao chép link",
+    "referralApplySuccess": "Áp dụng mã thành công! Bạn nhận được voucher 30K.",
+    "referralApplyInvalid": "Mã không hợp lệ",
+    "referralHeroTitle": "Mời bạn — Nhận 50K",
+    "referralHeroDesc": "Bạn bè hoàn tất đơn đầu tiên từ 200K, cả hai cùng nhận voucher ưu đãi.",
+    "referralYourLink": "Link giới thiệu của bạn",
+    "referralCopiedShort": "Đã chép",
+    "referralCopy": "Sao chép",
+    "referralStatTotal": "Đã giới thiệu",
+    "referralStatRewarded": "Đã nhận thưởng",
+    "referralStatPending": "Đang chờ",
+    "referralHaveCode": "Có mã giới thiệu?",
+    "referralEnterCode": "Nhập mã bạn bè",
+    "referralApply": "Áp dụng",
+    "referralHistory": "Lịch sử giới thiệu",
+    "referralRewarded": "Đã thưởng",
+    "referralPending": "Đang chờ",
     "checkingAuth": "Đang kiểm tra tài khoản...",
     "profileTitle": "Thông tin cá nhân",
     "ordersTitle": "Đơn hàng của tôi",
@@ -567,7 +745,30 @@
     "submitting": "Đang xử lý...",
     "orderSuccess": "Đặt hàng thành công",
     "redirecting": "Đang chuyển hướng...",
-    "orderError": "Có lỗi xảy ra, vui lòng thử lại"
+    "orderError": "Có lỗi xảy ra, vui lòng thử lại",
+    "addressFormat": "Định dạng địa chỉ",
+    "addressTypeLabel": "Loại địa chỉ",
+    "backToCart": "Về giỏ hàng",
+    "formatNew": "Địa chỉ mới chuẩn",
+    "formatOld": "Địa chỉ cũ (nhập tay)",
+    "methodCODDesc": "Trả tiền mặt khi nhận hàng",
+    "methodMOMODesc": "Quét QR bằng ví Momo của bạn",
+    "methodVNPAYDesc": "ATM, Visa, MasterCard & ví điện tử",
+    "overline": "Sắp thuộc về bạn",
+    "secureNote": "Thanh toán bảo mật · Mã hóa SSL",
+    "selectProvince": "Chọn Tỉnh/Thành phố...",
+    "selectWard": "Chọn Xã/Phường...",
+    "shipToOther": "Giao đến địa chỉ khác...",
+    "steps": {
+      "cart": "Giỏ hàng",
+      "checkout": "Thanh toán",
+      "done": "Hoàn tất"
+    },
+    "trustReturn": "Đổi size, đổi màu dễ dàng trong 7 ngày",
+    "trustShipping": "Miễn phí ship cho đơn từ 500K",
+    "typeHome": "Nhà riêng",
+    "typeOffice": "Văn phòng",
+    "voucherHeading": "Mã ưu đãi"
   },
   "orderDetail": {
     "title": "Đơn hàng {code}",
@@ -621,12 +822,22 @@
     "viewDetails": "Xem chi tiết"
   },
   "admin": {
-    "brand": "MT Admin",
+    "brand": "MT Console",
+    "openMenu": "Mở menu",
     "closeMenu": "Đóng menu",
+    "viewStorefront": "Xem Storefront",
+    "adminOnlyTitle": "Khu vực dành riêng cho Quản trị viên (ADMIN)",
+    "adminOnlyHint": "Tài khoản STAFF chỉ có quyền xem vận hành. Liên hệ ADMIN để thay đổi cấu hình hệ thống.",
     "loading": "Đang tải...",
     "greeting": "Xin chào,",
     "logout": "Đăng xuất",
     "nav": {
+      "groupOverview": "Tổng quan",
+      "groupSales": "Bán hàng",
+      "groupCatalog": "Sản phẩm & Kho",
+      "groupMarketing": "Marketing",
+      "groupCustomersContent": "Khách hàng & Nội dung",
+      "groupSystem": "Hệ thống",
       "dashboard": "Tổng quan",
       "products": "Sản phẩm",
       "orders": "Đơn hàng",
@@ -750,5 +961,33 @@
       "invalidEmail": "Email không hợp lệ",
       "invalidUrl": "URL không hợp lệ"
     }
+  },
+  "listing": {
+    "allDesc": "Toàn bộ tủ đồ Minh Tiến: polo, sơ mi, áo thun và áo nỉ với phom dáng gọn gàng, chất liệu cao cấp.",
+    "badgeNew": "Mới",
+    "count": "{count} sản phẩm",
+    "overline": "Bộ sưu tập"
+  },
+  "chrome": {
+    "address": "Quận 1, TP. Hồ Chí Minh",
+    "closeMenu": "Đóng danh mục",
+    "codSecure": "COD & thanh toán an toàn",
+    "drawerHint": "Miễn phí vận chuyển đơn từ 500K",
+    "freeshipShort": "Miễn phí giao từ 500K",
+    "legalNav": "Pháp lý",
+    "mainNav": "Điều hướng chính",
+    "openMenu": "Mở danh mục",
+    "paymentMethods": "Phương thức thanh toán",
+    "policies": "Chính sách",
+    "privacy": "Chính sách bảo mật",
+    "shippingPolicy": "Chính sách vận chuyển",
+    "social": {
+      "facebook": "Minh Tiến trên Facebook",
+      "instagram": "Minh Tiến trên Instagram",
+      "tiktok": "Minh Tiến trên TikTok"
+    },
+    "tagline": "Thời Trang Nam Tối Giản",
+    "tailoring": "Đặt may",
+    "terms": "Điều khoản sử dụng"
   }
 }

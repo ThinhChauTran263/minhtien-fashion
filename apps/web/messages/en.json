@@ -97,7 +97,66 @@
     "viewAll": "View all",
     "newOverline": "New arrivals",
     "newTitle": "New arrivals",
-    "recentlyViewed": "Recently viewed products"
+    "recentlyViewed": "Recently viewed products",
+    "categories": {
+      "combo": {
+        "desc": "Curated 2–3 piece sets at better value",
+        "title": "Value combos"
+      },
+      "flashsale": {
+        "desc": "Weekly golden-hour deals",
+        "title": "Flash sale"
+      }
+    },
+    "featured": {
+      "pick": "Editor's pick",
+      "shop": "Shop now"
+    },
+    "hero": {
+      "explore": "Explore",
+      "trustCustomers": "120,000+ happy customers",
+      "trustRating": "4.9/5 from 3,200+ reviews"
+    },
+    "lookbook": {
+      "byEditorial": "Minh Tien Editorial",
+      "overline": "Style journal",
+      "title": "Dress well every day"
+    },
+    "usp": {
+      "items": {
+        "0": {
+          "text": "Compact cotton and dense piqué — soft handfeel, holds its shape wash after wash.",
+          "title": "Curated fabrics"
+        },
+        "1": {
+          "text": "Patterned on real measurements for a clean fit from shoulder to waist.",
+          "title": "Cut for Vietnamese men"
+        },
+        "2": {
+          "text": "Effortless size or color swaps — full refund if you're not happy.",
+          "title": "7-day easy returns"
+        },
+        "3": {
+          "text": "Free shipping on orders over 500K, carefully packed.",
+          "title": "Fast nationwide delivery"
+        }
+      },
+      "overline": "Why Minh Tien",
+      "quote": {
+        "author": "Minh, Hanoi",
+        "role": "Loyal customer",
+        "text": "Fabric and stitching far beyond the price point. Three years of polos here and I've never looked elsewhere."
+      },
+      "stats": {
+        "customersLabel": "Customers",
+        "customersValue": "120K+",
+        "ratingLabel": "Average rating",
+        "ratingValue": "4.9",
+        "repeatLabel": "Repeat buyers",
+        "repeatValue": "78%"
+      },
+      "title": "A new standard for menswear"
+    }
   },
   "product": {
     "viewProduct": "View product",
@@ -146,7 +205,22 @@
     "descTitle": "Product description",
     "materialLabel": "Material",
     "priceLabel": "Price",
-    "relatedTitle": "You may also like"
+    "relatedTitle": "You may also like",
+    "buyNow": "Buy now",
+    "careText": "Machine wash cold with similar colors. Do not bleach. Hang dry in shade to keep the shape and color lasting.",
+    "lowStock": "Only {count} left in stock",
+    "materialCareTitle": "Fabric & care",
+    "quantityDecrease": "Decrease quantity",
+    "quantityIncrease": "Increase quantity",
+    "quantityLabel": "Quantity",
+    "returnsText": "Size or color exchange and refunds within 7 days of delivery, tags attached.",
+    "shippingReturnsTitle": "Shipping & returns",
+    "shippingText": "Nationwide delivery in 1-5 working days. Free shipping for orders over 500,000đ.",
+    "soldOut": "Sold out",
+    "thumbAlt": "View image {index}",
+    "trustAuth": "Quality guaranteed",
+    "trustReturn": "7-day exchanges",
+    "trustShip": "Freeship over 500K"
   },
   "newsletter": {
     "placeholder": "Your email",
@@ -249,10 +323,28 @@
     "checkout": "Proceed to checkout",
     "remove": "Remove",
     "increase": "Increase",
-    "decrease": "Decrease"
+    "decrease": "Decrease",
+    "maxStock": "Max available stock reached",
+    "overline": "Your bag",
+    "quantityLabel": "Quantity",
+    "qtyUpdated": "{name} quantity updated",
+    "removed": "{name} removed from cart",
+    "shopCollared": "Shop collared shirts",
+    "trustReturn": "7-day easy size & color exchange",
+    "trustShipping": "Free shipping on orders over 500K",
+    "variantSize": "Size {size}"
   },
   "auth": {
+    "sideOverline": "Minh Tien Atelier",
+    "sideTitlePrefix": "Curated",
+    "sideTitleAccent": "menswear",
+    "sideText": "Sign in to track your orders in real time, manage your loyalty tier points and unlock private member privileges.",
+    "sidePoint1": "Earn points & Maison Minh Tiến member privileges",
+    "sidePoint2": "Free shipping over 500,000đ & nationwide express delivery",
+    "sidePoint3": "Protected sessions & 7-day easy exchanges",
+    "loginOverline": "Member Access",
     "loginTitle": "Sign in",
+    "loginSubtitle": "Welcome back to Minh Tiến Atelier.",
     "loginSubmit": "Sign in",
     "loginFailed": "Sign-in failed",
     "loginNoAccount": "Don't have an account?",
@@ -261,13 +353,37 @@
     "passwordPlaceholder": "••••••••",
     "emailPlaceholder": "email@example.com",
     "forgotPassword": "Forgot password?",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password",
+    "strengthLabel": "Password strength",
+    "strengthWeak": "Weak",
+    "strengthFair": "Fair",
+    "strengthGood": "Good",
+    "strengthStrong": "Strong",
+    "ruleMinLength": "At least 6 characters",
+    "ruleMixedCase": "Contains uppercase & lowercase",
+    "ruleNumberSymbol": "Contains a number or symbol",
+    "registerSidePrefix": "Join the",
+    "registerSideAccent": "atelier",
+    "registerSideText": "Create your member profile in 30 seconds to save measurements, wishlists and welcome rewards.",
+    "registerPoint1": "Welcome gifts & reward points on every order",
+    "registerPoint2": "Free shipping over 500,000đ nationwide",
+    "registerPoint3": "Saved addresses & smart fit recommendations",
+    "registerOverline": "New Membership",
     "registerTitle": "Sign up",
+    "registerSubtitle": "Create your Minh Tiến member profile.",
     "registerSubmit": "Sign up",
     "registerFailed": "Sign-up failed",
     "registerHasAccount": "Already have an account?",
     "registerLoginLink": "Sign in",
     "namePlaceholder": "John Doe",
     "passwordMinHint": "At least 6 characters",
+    "recoverySidePrefix": "Restore",
+    "recoverySideAccent": "account access",
+    "recoverySideText": "We'll send a secure one-time password reset link straight to your registered email.",
+    "recoveryPoint1": "Encrypted single-use recovery link",
+    "recoveryPoint2": "Valid securely for 60 minutes",
+    "forgotOverline": "Account Recovery",
     "forgotTitle": "Forgot password",
     "forgotText": "Enter your account email and we'll send a reset link.",
     "forgotSubmit": "Send reset link",
@@ -276,6 +392,7 @@
     "forgotBackHome": "Back to sign-in",
     "backToLogin": "Back to sign-in",
     "genericError": "Something went wrong, please try again.",
+    "resetOverline": "Security Update",
     "resetTitle": "Reset password",
     "resetText": "Enter a new password for your account.",
     "resetNewPassword": "New password",
@@ -288,11 +405,21 @@
     "resetMismatch": "Passwords do not match",
     "resetMinLength": "Password must be at least 6 characters",
     "resetInvalidToken": "Invalid token",
-    "resetTokenExpired": "Token is invalid or has expired."
+    "resetTokenExpired": "Token is invalid or has expired.",
+    "blockedOverline": "Account Suspended",
+    "blockedTitle": "Account suspended",
+    "blockedAccountPrefix": "Account",
+    "blockedAccountSuffix": "has been temporarily suspended.",
+    "blockedReasonLabel": "Suspension reason",
+    "blockedSupportHint": "If you believe this is a mistake, please contact hotro@minhtien.vn for assistance.",
+    "blockedSwitchAccount": "Sign in with another account",
+    "blockedCreateAccount": "Create a new account"
   },
   "googleLogin": {
     "successToast": "Signed in successfully",
-    "failedToast": "Google sign-in failed"
+    "failedToast": "Google sign-in failed",
+    "continueWithGoogle": "Continue with Google",
+    "notConfigured": "Google sign-in is not configured in this environment."
   },
   "search": {
     "title": "Results for \"{q}\"",
@@ -343,7 +470,11 @@
     "amount": "Total",
     "method": "Method",
     "viewOrder": "View order",
-    "continueShopping": "Continue shopping"
+    "continueShopping": "Continue shopping",
+    "codeCopied": "Order code copied",
+    "copyCode": "Copy order code",
+    "noOrderInfo": "No order details found for this link.",
+    "overline": "Order status"
   },
   "account": {
     "menu": {
@@ -358,6 +489,53 @@
       "changePassword": "Change password",
       "logout": "Sign out"
     },
+    "tiers": {
+      "bronze": "Bronze",
+      "silver": "Silver",
+      "gold": "Gold",
+      "platinum": "Platinum"
+    },
+    "groupAtelier": "Atelier Profile",
+    "groupPrivileges": "Member Privileges",
+    "groupSecurity": "Security",
+    "atelierPass": "Member Atelier Pass",
+    "livePoints": "Available points",
+    "viewPrivileges": "View privileges",
+    "overline": "Member Atelier",
+    "profileSubtitle": "Manage your contact details, avatar and order overview.",
+    "ordersOverline": "Order Archive",
+    "returnsOverline": "Reverse Care",
+    "pointsOverline": "Loyalty Vault",
+    "referralOverline": "Invite & Earn",
+    "giftCardsOverline": "Gift Vault",
+    "addressesOverline": "Delivery Book",
+    "wishlistOverline": "Saved Edit",
+    "securityOverline": "Account Security",
+    "browseCatalog": "Browse products",
+    "typeHome": "Home",
+    "typeOffice": "Office",
+    "formatOld": "Old address (manual)",
+    "formatNew": "Standard new address",
+    "selectProvince": "Select Province / City...",
+    "selectWard": "Select Ward...",
+    "referralCopied": "Referral link copied",
+    "referralCopyFailed": "Could not copy referral link",
+    "referralApplySuccess": "Code applied! You received a 30K voucher.",
+    "referralApplyInvalid": "Invalid referral code",
+    "referralHeroTitle": "Invite a friend — Earn 50K",
+    "referralHeroDesc": "When a friend completes their first order over 200K, you both receive a voucher.",
+    "referralYourLink": "Your referral link",
+    "referralCopiedShort": "Copied",
+    "referralCopy": "Copy",
+    "referralStatTotal": "Invited",
+    "referralStatRewarded": "Rewarded",
+    "referralStatPending": "Pending",
+    "referralHaveCode": "Have a referral code?",
+    "referralEnterCode": "Enter friend's code",
+    "referralApply": "Apply",
+    "referralHistory": "Referral history",
+    "referralRewarded": "Rewarded",
+    "referralPending": "Pending",
     "checkingAuth": "Checking your account...",
     "profileTitle": "Profile",
     "ordersTitle": "My orders",
@@ -567,7 +745,30 @@
     "submitting": "Processing...",
     "orderSuccess": "Order placed successfully",
     "redirecting": "Redirecting...",
-    "orderError": "Something went wrong, please try again"
+    "orderError": "Something went wrong, please try again",
+    "addressFormat": "Address format",
+    "addressTypeLabel": "Address type",
+    "backToCart": "Back to cart",
+    "formatNew": "Standard new address",
+    "formatOld": "Old address (manual)",
+    "methodCODDesc": "Pay in cash when you receive your order",
+    "methodMOMODesc": "Scan QR with your Momo wallet",
+    "methodVNPAYDesc": "ATM, Visa, MasterCard & e-wallets",
+    "overline": "Almost yours",
+    "secureNote": "Secured checkout · SSL encrypted",
+    "selectProvince": "Select Province / City...",
+    "selectWard": "Select Ward...",
+    "shipToOther": "Ship to a different address...",
+    "steps": {
+      "cart": "Cart",
+      "checkout": "Checkout",
+      "done": "Done"
+    },
+    "trustReturn": "7-day easy size & color exchange",
+    "trustShipping": "Free shipping on orders over 500K",
+    "typeHome": "Home",
+    "typeOffice": "Office",
+    "voucherHeading": "Voucher"
   },
   "orderDetail": {
     "title": "Order {code}",
@@ -621,12 +822,22 @@
     "viewDetails": "View details"
   },
   "admin": {
-    "brand": "MT Admin",
+    "brand": "MT Console",
+    "openMenu": "Open menu",
     "closeMenu": "Close menu",
+    "viewStorefront": "View Storefront",
+    "adminOnlyTitle": "Administrator (ADMIN) Access Only",
+    "adminOnlyHint": "STAFF accounts have operational access only. Contact an ADMIN to modify system settings.",
     "loading": "Loading...",
     "greeting": "Hello,",
     "logout": "Logout",
     "nav": {
+      "groupOverview": "Overview",
+      "groupSales": "Sales",
+      "groupCatalog": "Catalog & Stock",
+      "groupMarketing": "Marketing",
+      "groupCustomersContent": "Customers & Content",
+      "groupSystem": "System",
       "dashboard": "Dashboard",
       "products": "Products",
       "orders": "Orders",
@@ -750,5 +961,33 @@
       "invalidEmail": "Invalid email",
       "invalidUrl": "Invalid URL"
     }
+  },
+  "listing": {
+    "allDesc": "The full wardrobe of Minh Tien essentials: polos, shirts, tees and sweatshirts with clean silhouettes and premium fabrics.",
+    "badgeNew": "New",
+    "count": "{count} products",
+    "overline": "Collection"
+  },
+  "chrome": {
+    "address": "District 1, Ho Chi Minh City",
+    "closeMenu": "Close menu",
+    "codSecure": "COD & secure payment",
+    "drawerHint": "Freeship on orders over 500K",
+    "freeshipShort": "Freeship 500K+",
+    "legalNav": "Legal",
+    "mainNav": "Main navigation",
+    "openMenu": "Open menu",
+    "paymentMethods": "Accepted payment methods",
+    "policies": "Policies",
+    "privacy": "Privacy policy",
+    "shippingPolicy": "Shipping policy",
+    "social": {
+      "facebook": "Minh Tien on Facebook",
+      "instagram": "Minh Tien on Instagram",
+      "tiktok": "Minh Tien on TikTok"
+    },
+    "tagline": "Menswear Essentials",
+    "tailoring": "Custom tailoring",
+    "terms": "Terms of service"
   }
 }

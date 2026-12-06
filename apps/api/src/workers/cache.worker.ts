@@ -1,6 +1,7 @@
 ﻿import { Worker } from "bullmq";
 import { bullConnection } from "../config/queue";
 import { cacheService } from "../services/cache.service";
+import { logger } from "../config/logger";
 
 export interface CacheJobData {
   type: "invalidate_keys" | "invalidate_order_products";
@@ -35,11 +36,11 @@ const cacheWorker = new Worker<CacheJobData>(
 );
 
 cacheWorker.on("failed", (job, err) => {
-  console.error(`[CacheWorker] Job ${job?.id} failed:`, err.message);
+  logger.error(`[CacheWorker] Job ${job?.id} failed:`, err.message);
 });
 
 cacheWorker.on("completed", (job) => {
-  console.log(`[CacheWorker] Job ${job.id} completed`);
+  logger.info(`[CacheWorker] Job ${job.id} completed`);
 });
 
 export { cacheWorker };

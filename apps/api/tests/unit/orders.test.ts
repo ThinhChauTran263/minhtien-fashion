@@ -5,6 +5,7 @@ import { app } from "../../src/app";
 import { prisma } from "../../src/config/database";
 import { login } from "../helpers";
 import { orderService } from "../../src/services/order.service";
+import { giftCardService } from "../../src/services/giftcard.service";
 
 describe("Orders", () => {
   it("rejects empty checkout", async () => {
@@ -78,6 +79,16 @@ describe("Orders", () => {
     expect(failed.paymentStatus).toBe("FAILED");
   });
 
+  it("C5: never flips PAID back to FAILED via failure callback", async () => {
+    const token = await login();
+    const variant = await prisma.productVariant.findFirstOrThrow({ where: { stock: { gt: 0 } } });
+    const created = await request(app).post("/api/orders").set("Authorization", `Bearer ${token}`).set("x-idempotency-key", randomUUID()).send({ shippingName: "Customer Test", shippingPhone: "0900000000", shippingAddress: "1 Test Street", paymentMethod: "VNPAY", items: [{ variantId: variant.id, quantity: 1 }] }).expect(201);
+    await orderService.markOrderPaid(created.body.data.code, "TEST-PAID-C5");
+    // Late/replayed failure IPN must NOT overwrite PAID
+    const stillPaid = await orderService.markOrderPaymentFailed(created.body.data.code, "TEST-FAILED-LATE");
+    expect(stillPaid!.paymentStatus).toBe("PAID");
+  });
+
   it("cancels pending order", async () => {
     const token = await login();
     const variant = await prisma.productVariant.findFirstOrThrow({ where: { stock: { gt: 0 } } });
@@ -107,6 +118,40 @@ describe("Orders", () => {
     });
     const res = await request(app).post(`/api/orders/${order.code}/cancel`).set("Authorization", `Bearer ${token}`);
     expect(res.status).toBe(400);
+  });
+
+  it("F31: giftcard list filters status AND search (not OR)", async () => {
+    const adminToken = await login("admin.test@example.com", "admin123");
+    // 1 thẻ USED + 1 thẻ ACTIVE, cả 2 code đều bắt đầu "GC-" nên q khớp cả 2.
+    const used = await giftCardService.createAdmin({ amount: 100000, internalNote: "Test fixture used" });
+    await prisma.giftCard.update({ where: { id: used.id }, data: { status: "USED", balance: 0, isActive: false } });
+    const active = await giftCardService.createAdmin({ amount: 100000, internalNote: "Test fixture active" });
+    const res = await request(app)
+      .get("/api/admin/gift-cards")
+      .set("Authorization", `Bearer ${adminToken}`)
+      .query({ status: "used", q: "GC-" });
+    expect(res.status).toBe(200);
+    const codes: string[] = res.body.data.items.map((c: any) => c.code);
+    // AND đúng: chỉ thẻ USED; bug OR cũ sẽ lọt cả thẻ ACTIVE vào.
+    expect(codes).toContain(used.code);
+    expect(codes).not.toContain(active.code);
+  });
+
+  it("F26: giftcard list rejects invalid status and clamps pagination", async () => {
+    const adminToken = await login("admin.test@example.com", "admin123");
+    // Enum lạ → 400 rõ ràng thay vì Prisma 500.
+    const bad = await request(app)
+      .get("/api/admin/gift-cards")
+      .set("Authorization", `Bearer ${adminToken}`)
+      .query({ status: "FOO" });
+    expect(bad.status).toBe(400);
+    // limit khủng → clamp 100, không bao giờ full table scan.
+    const big = await request(app)
+      .get("/api/admin/gift-cards")
+      .set("Authorization", `Bearer ${adminToken}`)
+      .query({ limit: 9999999 });
+    expect(big.status).toBe(200);
+    expect(big.body.data.limit).toBeLessThanOrEqual(100);
   });
 });
 

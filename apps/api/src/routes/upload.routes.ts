@@ -2,8 +2,9 @@
 import multer from "multer";
 import { uploadService } from "../services/upload.service";
 import { uploadController } from "../controllers/upload.controller";
-import { authMiddleware, adminMiddleware } from "../middlewares/auth.middleware";
+import { authMiddleware, adminMiddleware, AuthRequest } from "../middlewares/auth.middleware";
 import { AppError } from "../middlewares/error.middleware";
+import { logger } from "../config/logger";
 
 const router = Router();
 
@@ -32,7 +33,10 @@ function validateUploadedImage(req: any, _res: any, next: any) {
 }
 const publicUpload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 15 * 1024 * 1024 },
+  // M8-economic-DoS: public upload hạ từ 15MB → 5MB (bất kỳ account login nào
+  // cũng upload được; resize WebP 1200px không bao giờ cần hơn 5MB input).
+  // Admin giữ 5MB (upload const bên dưới) — ảnh sản phẩm/avatar/review đủ dùng.
+  limits: { fileSize: 5 * 1024 * 1024 },
   fileFilter: (_req, file, cb) => {
     if (!allowedImageTypes.has(file.mimetype)) {
       return cb(new AppError("Chá»‰ cháº¥p nháº­n áº£nh JPEG, PNG hoáº·c WebP", 400));
@@ -97,10 +101,15 @@ router.post("/presigned", async (_req, res, next) => {
 });
 
 // DELETE /api/upload/:key - xoÃ¡ file trÃªn Cloudinary
-router.delete("/:key(*)", async (req, res, next) => {
+router.delete("/:key(*)", async (req: AuthRequest, res, next) => {
   try {
-    await uploadService.deleteFile(req.params.key);
-    res.json({ success: true, message: "ÄÃ£ xoÃ¡ file" });
+    const key = req.params.key as string;
+    if (!/^mtf\/(products|avatars|reviews)\/[A-Za-z0-9_-]+$/.test(key)) {
+      throw new AppError("Key file không hợp lệ", 400);
+    }
+    logger.info("[Upload delete]", { adminId: req.user?.id, key });
+    await uploadService.deleteFile(key);
+    res.json({ success: true, message: "Đã xoá file" });
   } catch (err) {
     next(err);
   }

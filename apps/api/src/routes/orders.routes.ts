@@ -12,7 +12,9 @@ import { orderLimiter } from "../middlewares/rate-limit.middleware";
 const router = Router();
 
 // POST /api/orders - TÃ¡ÂºÂ¡o Ã„â€˜Ã†Â¡n (guest hoÃ¡ÂºÂ·c user) Ã¢â‚¬â€ idempotency protected
-router.post("/", orderLimiter, optionalAuth, idempotencyMiddleware, validate(checkoutValidator), async (req: AuthRequest, res, next) => {
+// F29: idempotencyMiddleware đứng SAU validate — request sai 400 không tiêu
+// key, retry đúng trong 5 phút không bị 409 oan.
+router.post("/", orderLimiter, optionalAuth, validate(checkoutValidator), idempotencyMiddleware, async (req: AuthRequest, res, next) => {
   try {
     const order = await orderService.createOrder({
       ...req.body,
@@ -51,9 +53,15 @@ router.get("/track/:code", validate(orderCodeParamsValidator), async (req, res, 
   }
 });
 // GET /api/orders/:code - Chi tiết
-router.get("/:code", authMiddleware, validate(orderCodeParamsValidator), async (req: AuthRequest, res, next) => {
+// F34: optionalAuth — guest 订单凭 x-guest-token 头（创建时签发）查看；
+// 登录用户订单仍按 owner 校验。
+router.get("/:code", optionalAuth, validate(orderCodeParamsValidator), async (req: AuthRequest, res, next) => {
   try {
-    const order = await orderService.getOrderByCode(req.params.code, req.user!.id);
+    const order = await orderService.getOrderByCode(
+      req.params.code,
+      req.user?.id,
+      req.headers["x-guest-token"] as string | undefined
+    );
     res.json({ success: true, data: order });
   } catch (err) {
     next(err);
@@ -61,9 +69,14 @@ router.get("/:code", authMiddleware, validate(orderCodeParamsValidator), async (
 });
 
 // POST /api/orders/:code/cancel
-router.post("/:code/cancel", authMiddleware, validate(orderCodeParamsValidator), async (req: AuthRequest, res, next) => {
+// F34: 同上 — guest 凭 x-guest-token 取消自己的 guest 订单。
+router.post("/:code/cancel", optionalAuth, validate(orderCodeParamsValidator), async (req: AuthRequest, res, next) => {
   try {
-    const order = await orderService.cancelOrder(req.params.code, req.user!.id);
+    const order = await orderService.cancelOrder(
+      req.params.code,
+      req.user?.id,
+      req.headers["x-guest-token"] as string | undefined
+    );
     res.json({ success: true, data: order });
   } catch (err) {
     next(err);
@@ -78,6 +91,12 @@ router.get("/:code/tracking", optionalAuth, async (req: AuthRequest, res, next) 
       select: { ghnOrderCode: true, userId: true, status: true },
     });
     if (!order) throw new AppError("Ã„ÂÃ†Â¡n hÃƒÂ ng khÃƒÂ´ng tÃ¡Â»â€œn tÃ¡ÂºÂ¡i", 404);
+
+    // C4: đơn của user đã login thì chỉ owner mới được xem tracking GHN.
+    // Đơn guest (userId null) cho qua để giữ flow tra cứu khách vãng lai.
+    if (order.userId && order.userId !== req.user?.id) {
+      throw new AppError("Không có quyền xem đơn này", 403);
+    }
 
     if (!order.ghnOrderCode) {
       return res.json({

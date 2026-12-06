@@ -1,17 +1,22 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Copy, Check, Gift, Loader2, Users } from "lucide-react";
+import { Copy, Check, Gift, Users } from "lucide-react";
 import { toast } from "sonner";
+import { useTranslations } from "next-intl";
 import { referralApi } from "@/lib/api";
 import { formatDate } from "@/lib/customer-utils";
+import { Button, PageHeader, Skeleton } from "@/components/ui";
+import { TiltCard } from "@/components/motion/tilt-card";
 
 export default function ReferralPage() {
+  const t = useTranslations("account");
   const [code, setCode] = useState("");
   const [stats, setStats] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [copied, setCopied] = useState(false);
   const [applyCode, setApplyCode] = useState("");
+  const [applying, setApplying] = useState(false);
 
   const siteUrl = typeof window !== "undefined" ? window.location.origin : "";
   const shareLink = `${siteUrl}?ref=${code}`;
@@ -26,100 +31,163 @@ export default function ReferralPage() {
       .finally(() => setLoading(false));
   }, []);
 
-  const copy = () => {
-    navigator.clipboard.writeText(shareLink);
-    setCopied(true);
-    toast.success("Đã copy link giới thiệu");
-    setTimeout(() => setCopied(false), 2000);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(shareLink);
+      setCopied(true);
+      toast.success(t("referralCopied"));
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      toast.error(t("referralCopyFailed"));
+    }
   };
 
   const handleApply = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!applyCode.trim()) return;
+    setApplying(true);
     try {
-      await referralApi.apply(applyCode);
-      toast.success("Áp dụng mã thành công! Bạn nhận được voucher 30K.");
+      await referralApi.apply(applyCode.trim());
+      toast.success(t("referralApplySuccess"));
       setApplyCode("");
     } catch (err: any) {
-      toast.error(err.response?.data?.error || "Mã không hợp lệ");
+      toast.error(err.response?.data?.error || t("referralApplyInvalid"));
+    } finally {
+      setApplying(false);
     }
   };
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <Loader2 className="w-8 h-8 animate-spin text-gray-400" />
-      </div>
-    );
-  }
-
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold text-gray-900">Giới thiệu bạn bè</h1>
+      <PageHeader
+        compact
+        overline={t("referralOverline")}
+        title={t("menu.referral")}
+      />
 
-      <div className="bg-gradient-to-r from-primary-800 to-primary-900 rounded-2xl p-6 text-white">
-        <Gift className="w-8 h-8 mb-2" />
-        <h2 className="text-xl font-bold">Mời bạn - Nhận 50K</h2>
-        <p className="text-white/80 text-sm mt-1">
-          Bạn bè mua đơn đầu tiên từ 200K, cả 2 cùng nhận voucher!
-        </p>
-      </div>
+      {loading ? (
+        <div className="space-y-4">
+          <Skeleton className="h-40 w-full rounded-[2px]" />
+          <Skeleton className="h-24 w-full rounded-[2px]" />
+        </div>
+      ) : (
+        <>
+          <TiltCard maxTilt={5}>
+            <div className="relative overflow-hidden rounded-[2px] border border-bronze/40 bg-gradient-to-br from-elevated via-surface to-subtle p-6 md:p-8">
+              <Gift className="mb-3 h-7 w-7 text-bronze" aria-hidden="true" />
+              <h2 className="font-display text-3xl font-medium text-fg">
+                {t("referralHeroTitle")}
+              </h2>
+              <p className="mt-2 max-w-xl text-sm leading-relaxed text-fg-secondary">
+                {t("referralHeroDesc")}
+              </p>
+            </div>
+          </TiltCard>
 
-      <div>
-        <label className="block text-sm font-medium text-gray-700 mb-1">Link giới thiệu của bạn</label>
-        <div className="flex gap-2">
-          <input readOnly value={shareLink} className="input flex-1 font-mono text-sm" />
-          <button onClick={copy} className="btn-primary px-4 cursor-pointer">
-            {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-          </button>
-        </div>
-      </div>
-
-      {/* Stats */}
-      <div className="grid grid-cols-3 gap-4">
-        <div className="bg-white rounded-lg border border-gray-100 p-4 text-center">
-          <Users className="w-5 h-5 mx-auto text-primary-800 mb-1" />
-          <p className="text-2xl font-bold">{stats?.total ?? 0}</p>
-          <p className="text-xs text-gray-500">Đã giới thiệu</p>
-        </div>
-        <div className="bg-white rounded-lg border border-gray-100 p-4 text-center">
-          <p className="text-2xl font-bold text-green-600">{stats?.rewarded ?? 0}</p>
-          <p className="text-xs text-gray-500">Đã nhận thưởng</p>
-        </div>
-        <div className="bg-white rounded-lg border border-gray-100 p-4 text-center">
-          <p className="text-2xl font-bold text-yellow-600">{stats?.pending ?? 0}</p>
-          <p className="text-xs text-gray-500">Đang chờ</p>
-        </div>
-      </div>
-
-      {/* Apply code */}
-      {!stats?.referredBy && (
-        <div className="bg-white rounded-lg border border-gray-100 p-4">
-          <h3 className="font-medium text-gray-900 mb-2">Có mã giới thiệu?</h3>
-          <form onSubmit={handleApply} className="flex gap-2">
-            <input value={applyCode} onChange={(e) => setApplyCode(e.target.value)} placeholder="Nhập mã bạn bè" className="input flex-1" />
-            <button type="submit" className="btn-primary px-4 cursor-pointer">Áp dụng</button>
-          </form>
-        </div>
-      )}
-
-      {/* History */}
-      {stats?.items?.length > 0 && (
-        <div>
-          <h3 className="font-medium text-gray-900 mb-2">Lịch sử giới thiệu</h3>
-          <div className="bg-white rounded-lg border border-gray-100 divide-y divide-gray-100">
-            {stats.items.map((it: any, idx: number) => (
-              <div key={idx} className="flex items-center justify-between p-3 text-sm">
-                <div>
-                  <span className="font-medium">{it.refereeName}</span>
-                  <span className="ml-2 text-gray-400">{formatDate(it.joinedAt)}</span>
-                </div>
-                <span className={it.rewardGiven ? "text-green-600" : "text-yellow-600"}>
-                  {it.rewardGiven ? "Đã thưởng" : "Đang chờ"}
-                </span>
-              </div>
-            ))}
+          <div className="card p-5 md:p-6">
+            <label
+              htmlFor="referral-share-link"
+              className="mb-2 block text-sm font-medium text-fg-secondary"
+            >
+              {t("referralYourLink")}
+            </label>
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <input
+                id="referral-share-link"
+                readOnly
+                value={shareLink}
+                className="input flex-1 font-mono text-sm"
+              />
+              <Button type="button" onClick={copy}>
+                {copied ? (
+                  <Check className="h-4 w-4" aria-hidden="true" />
+                ) : (
+                  <Copy className="h-4 w-4" aria-hidden="true" />
+                )}
+                <span>{copied ? t("referralCopiedShort") : t("referralCopy")}</span>
+              </Button>
+            </div>
           </div>
-        </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div className="card p-5 text-center">
+              <Users className="mx-auto mb-2 h-5 w-5 text-bronze" aria-hidden="true" />
+              <p className="font-mono text-3xl font-semibold tabular-nums text-fg">
+                {stats?.total ?? 0}
+              </p>
+              <p className="mt-1 font-mono text-[11px] uppercase tracking-[0.14em] text-fg-muted">
+                {t("referralStatTotal")}
+              </p>
+            </div>
+            <div className="card p-5 text-center">
+              <p className="mt-7 font-mono text-3xl font-semibold tabular-nums text-success">
+                {stats?.rewarded ?? 0}
+              </p>
+              <p className="mt-1 font-mono text-[11px] uppercase tracking-[0.14em] text-fg-muted">
+                {t("referralStatRewarded")}
+              </p>
+            </div>
+            <div className="card p-5 text-center">
+              <p className="mt-7 font-mono text-3xl font-semibold tabular-nums text-warning">
+                {stats?.pending ?? 0}
+              </p>
+              <p className="mt-1 font-mono text-[11px] uppercase tracking-[0.14em] text-fg-muted">
+                {t("referralStatPending")}
+              </p>
+            </div>
+          </div>
+
+          {!stats?.referredBy && (
+            <div className="card p-5 md:p-6">
+              <h3 className="mb-3 font-display text-xl font-medium text-fg">
+                {t("referralHaveCode")}
+              </h3>
+              <form onSubmit={handleApply} className="flex flex-col gap-2 sm:flex-row">
+                <input
+                  value={applyCode}
+                  onChange={(e) => setApplyCode(e.target.value)}
+                  placeholder={t("referralEnterCode")}
+                  className="input flex-1 font-mono"
+                />
+                <Button type="submit" loading={applying}>
+                  {t("referralApply")}
+                </Button>
+              </form>
+            </div>
+          )}
+
+          {stats?.items?.length > 0 && (
+            <div>
+              <h3 className="mb-3 font-display text-2xl font-medium text-fg">
+                {t("referralHistory")}
+              </h3>
+              <div className="divide-y divide-line rounded-[2px] border border-line bg-surface">
+                {stats.items.map((it: any, idx: number) => (
+                  <div
+                    key={idx}
+                    className="flex items-center justify-between gap-4 p-4 text-sm"
+                  >
+                    <div>
+                      <span className="font-medium text-fg">{it.refereeName}</span>
+                      <span className="ml-2 font-mono text-xs tabular-nums text-fg-muted">
+                        {formatDate(it.joinedAt)}
+                      </span>
+                    </div>
+                    <span
+                      className={
+                        it.rewardGiven
+                          ? "rounded-[2px] border border-success/35 bg-success-light px-2.5 py-0.5 font-mono text-[11px] text-success"
+                          : "rounded-[2px] border border-warning/35 bg-warning-light px-2.5 py-0.5 font-mono text-[11px] text-warning"
+                      }
+                    >
+                      {it.rewardGiven ? t("referralRewarded") : t("referralPending")}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </>
       )}
     </div>
   );

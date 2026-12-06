@@ -103,25 +103,37 @@ export function ReviewSection({
     <section
       id="reviews"
       aria-labelledby="reviews-heading"
-      className="mt-16 border-t border-gray-100 pt-12"
+      className="mt-16 border-t border-line pt-12"
     >
-      <h2 id="reviews-heading" className="text-2xl font-bold text-gray-900">
-        {t("sectionTitle")}
-      </h2>
-
-      <div className="mt-4 flex items-center gap-4">
-        <div className="text-4xl font-bold text-gray-900">{rating.toFixed(1)}</div>
+      <div className="flex flex-wrap items-end justify-between gap-6">
         <div>
-          <StarRating value={Math.round(rating)} readonly />
-          <p className="text-sm text-gray-500 mt-1">{t("ratings", { count: reviewCount })}</p>
+          <p className="overline-text">Atelier Feedback</p>
+          <h2 id="reviews-heading" className="mt-2 font-display text-3xl font-normal text-fg">
+            {t("sectionTitle")}
+          </h2>
+        </div>
+
+        <div className="flex items-center gap-4 rounded-[2px] border border-line bg-surface px-5 py-3">
+          <div className="font-mono text-3xl font-semibold tabular-nums text-fg">
+            {rating.toFixed(1)}
+          </div>
+          <div>
+            <StarRating value={Math.round(rating)} readonly />
+            <p className="mt-1 font-mono text-xs tabular-nums text-fg-muted">
+              {t("ratings", { count: reviewCount })}
+            </p>
+          </div>
         </div>
       </div>
 
       <div className="mt-8">
         {!isAuthenticated && (
-          <div className="bg-primary-50 rounded-lg p-5 text-center">
-            <p className="text-sm text-gray-600">
-              <Link href="/login" className="text-accent hover:underline font-medium">
+          <div className="rounded-[2px] border border-line bg-surface p-5 text-center">
+            <p className="text-sm text-fg-secondary">
+              <Link
+                href={`/login?next=${encodeURIComponent(`/products/${productSlug}`)}`}
+                className="font-medium text-bronze underline-offset-4 hover:underline"
+              >
                 {tNav("login")}
               </Link>{" "}
               {t("loginToReview")}
@@ -135,12 +147,12 @@ export function ReviewSection({
               <ReviewForm productId={productId} onSuccess={handleReviewSuccess} />
             )}
             {eligibility.hasReviewed && (
-              <div className="bg-green-50 border border-green-200 rounded-lg p-5 text-sm text-green-700">
+              <div className="rounded-[2px] border border-success/30 bg-success-light p-5 text-sm text-success">
                 {t("alreadyReviewed")}
               </div>
             )}
             {!eligibility.canReview && !eligibility.hasReviewed && (
-              <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-5 text-sm text-yellow-800">
+              <div className="rounded-[2px] border border-bronze/40 bg-bronze/10 p-5 text-sm text-fg">
                 {t("needPurchase")}
               </div>
             )}
@@ -148,11 +160,13 @@ export function ReviewSection({
         )}
       </div>
 
-      <div className="mt-8 space-y-6">
+      <div className="mt-8 space-y-4">
         {loading && reviews.length === 0 ? (
-          <div className="text-center py-8 text-gray-400 text-sm">{t("loading")}</div>
+          <div className="py-8 text-center text-sm text-fg-muted">{t("loading")}</div>
         ) : reviews.length === 0 ? (
-          <div className="text-center py-8 text-gray-400 text-sm">{t("noReviews")}</div>
+          <div className="rounded-[2px] border border-line bg-surface py-10 text-center text-sm text-fg-muted">
+            {t("noReviews")}
+          </div>
         ) : (
           reviews.map((review) => <ReviewCard key={review.id} review={review} />)
         )}
@@ -160,7 +174,7 @@ export function ReviewSection({
 
       {page < totalPages && (
         <div className="mt-6 text-center">
-          <button onClick={loadMore} disabled={loading} className="btn-outline cursor-pointer">
+          <button onClick={loadMore} disabled={loading} className="btn-secondary">
             {loading ? t("loading2") : t("loadMore")}
           </button>
         </div>
@@ -168,4 +182,3 @@ export function ReviewSection({
     </section>
   );
 }
-

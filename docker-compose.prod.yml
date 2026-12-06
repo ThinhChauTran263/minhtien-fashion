@@ -1,0 +1,166 @@
+# ============================================================================
+# Minh Tien Fashion - Production stack (self-host 1 VPS)
+#
+# Chạy:
+#   cp .env.production.example .env.production   # điền giá trị thật
+#   docker compose --env-file .env.production -f docker-compose.prod.yml up -d --build
+#   docker compose --env-file .env.production -f docker-compose.prod.yml exec api npx prisma migrate deploy
+#
+# LƯU Ý: bắt buộc kèm --env-file .env.production vì các biến ${...} trong file
+# này được nội suy từ shell env, còn env_file: bên dưới chỉ inject vào container.
+#
+# Env: TẤT CẢ biến đọc từ file .env.production (env_file), KHÔNG hardcode ở đây.
+# ============================================================================
+
+services:
+  postgres:
+    image: postgres:16.4-alpine
+    container_name: mtf-postgres-prod
+    restart: unless-stopped
+    env_file:
+      - .env.production
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-mtf}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD bắt buộc trong .env.production}
+      POSTGRES_DB: ${POSTGRES_DB:-minh_tien_fashion}
+    volumes:
+      - postgres_prod_data:/var/lib/postgresql/data
+    networks:
+      - mtf-prod
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-mtf}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  redis:
+    image: redis:7.4.1-alpine
+    container_name: mtf-redis-prod
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_prod_data:/data
+    networks:
+      - mtf-prod
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+
+  meilisearch:
+    image: getmeili/meilisearch:v1.12.5
+    container_name: mtf-meili-prod
+    restart: unless-stopped
+    env_file:
+      - .env.production
+    environment:
+      MEILI_MASTER_KEY: ${MEILISEARCH_API_KEY:?MEILISEARCH_API_KEY bắt buộc trong .env.production}
+      MEILI_ENV: production
+      MEILI_MAX_INDEXING_MEMORY: 128MiB
+      MEILI_MAX_INDEXING_THREADS: "2"
+    volumes:
+      - meili_prod_data:/meili_data
+    networks:
+      - mtf-prod
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:7700/health | grep -q available || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  api:
+    build:
+      context: .
+      dockerfile: docker/api.Dockerfile
+    image: mtf-api:prod
+    container_name: mtf-api-prod
+    restart: unless-stopped
+    env_file:
+      - .env.production
+    environment:
+      NODE_ENV: production
+      PORT: "4000"
+      NODE_OPTIONS: "--max-old-space-size=256"
+      # Ghi đè URL nội bộ compose (service discovery qua tên service)
+      DATABASE_URL: postgresql://${POSTGRES_USER:-mtf}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-minh_tien_fashion}
+      DIRECT_DATABASE_URL: postgresql://${POSTGRES_USER:-mtf}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-minh_tien_fashion}
+      REDIS_URL: redis://redis:6379
+      MEILISEARCH_HOST: http://meilisearch:7700
+    ports:
+      - "127.0.0.1:4000:4000" # chỉ reverse proxy trên cùng VPS gọi tới
+    volumes:
+      - uploads_prod_data:/app/apps/api/public/uploads # local storage fallback khi chưa có S3
+    networks:
+      - mtf-prod
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:4000/health || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  web:
+    build:
+      context: .
+      dockerfile: docker/web.Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:?NEXT_PUBLIC_API_URL bắt buộc (VD https://api.minhtien.vn)}
+        NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:?NEXT_PUBLIC_SITE_URL bắt buộc (VD https://minhtien.vn)}
+        NEXT_PUBLIC_GOOGLE_CLIENT_ID: ${NEXT_PUBLIC_GOOGLE_CLIENT_ID:-}
+        NEXT_PUBLIC_GA_ID: ${NEXT_PUBLIC_GA_ID:-}
+        NEXT_PUBLIC_FB_PIXEL_ID: ${NEXT_PUBLIC_FB_PIXEL_ID:-}
+        NEXT_PUBLIC_TAWK_PROPERTY_ID: ${NEXT_PUBLIC_TAWK_PROPERTY_ID:-}
+        NEXT_PUBLIC_TAWK_WIDGET_ID: ${NEXT_PUBLIC_TAWK_WIDGET_ID:-}
+        NEXT_IMAGE_UNOPTIMIZED: ${NEXT_IMAGE_UNOPTIMIZED:-true}
+    image: mtf-web:prod
+    container_name: mtf-web-prod
+    restart: unless-stopped
+    env_file:
+      - .env.production
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      HOSTNAME: "0.0.0.0"
+      INTERNAL_API_URL: http://api:4000
+      NEXT_IMAGE_UNOPTIMIZED: ${NEXT_IMAGE_UNOPTIMIZED:-true}
+      VIPS_CONCURRENCY: "1"
+      MALLOC_ARENA_MAX: "2"
+      UV_THREADPOOL_SIZE: "2"
+      NODE_OPTIONS: "--max-old-space-size=384"
+    ports:
+      - "127.0.0.1:3000:3000" # chỉ reverse proxy trên cùng VPS gọi tới
+    networks:
+      - mtf-prod
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/ > /dev/null || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+networks:
+  mtf-prod:
+    name: mtf-prod
+    driver: bridge
+
+volumes:
+  postgres_prod_data:
+    name: mtf-postgres-prod-data
+  redis_prod_data:
+    name: mtf-redis-prod-data
+  meili_prod_data:
+    name: mtf-meili-prod-data
+  uploads_prod_data:
+    name: mtf-uploads-prod-data

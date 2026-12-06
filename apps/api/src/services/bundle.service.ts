@@ -1,6 +1,7 @@
 import { prisma } from "../config/database";
 import { AppError } from "../middlewares/error.middleware";
 import { slugify } from "../utils/slug";
+import { percentOf } from "../utils/money";
 
 function priceOf(product: { basePrice: any; salePrice: any }): number {
   return Number(product.salePrice ?? product.basePrice);
@@ -37,8 +38,9 @@ export const bundleService = {
       0
     );
     let discount = 0;
+    // F14: VND nguyên — dùng percentOf (HALF_EVEN) thay vì float division.
     if (bundle.discountType === "PERCENT") {
-      discount = (originalPrice * Number(bundle.discountValue)) / 100;
+      discount = percentOf(originalPrice, Number(bundle.discountValue));
     } else {
       discount = Number(bundle.discountValue);
     }

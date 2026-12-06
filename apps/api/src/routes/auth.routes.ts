@@ -3,6 +3,7 @@ import { authService } from "../services/auth.service";
 import { authMiddleware, AuthRequest } from "../middlewares/auth.middleware";
 import { validate } from "../middlewares/validate.middleware";
 import { forgotPasswordValidator, loginValidator, refreshValidator, registerValidator, resetPasswordValidator } from "../validators/auth.validator";
+import { loginLimiter, passwordResetLimiter } from "../middlewares/rate-limit.middleware";
 import { AppError } from "../middlewares/error.middleware";
 import { clearAuthCookies, getCookieValue, REFRESH_TOKEN_COOKIE, setAuthCookies } from "../utils/auth-cookies";
 
@@ -44,9 +45,27 @@ router.post("/refresh", validate(refreshValidator), async (req, res, next) => {
   }
 });
 
-router.post("/logout", (_req, res) => {
-  clearAuthCookies(res);
-  res.json({ success: true, data: {} });
+router.post("/logout", async (req, res, next) => {
+  try {
+    // C2: revoke refresh jti trên server, không chỉ xoá cookie client.
+    const refreshToken = getCookieValue(req.headers.cookie, REFRESH_TOKEN_COOKIE) ?? req.body.refreshToken;
+    await authService.logout(refreshToken);
+    clearAuthCookies(res);
+    res.json({ success: true, data: {} });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// C2/C3: revoke toàn bộ session của chính user (dùng khi nghi lộ token).
+router.post("/logout-all", authMiddleware, async (req: AuthRequest, res, next) => {
+  try {
+    await authService.logoutAll(req.user!.id);
+    clearAuthCookies(res);
+    res.json({ success: true, data: {} });
+  } catch (err) {
+    next(err);
+  }
 });
 
 router.get("/me", authMiddleware, async (req: AuthRequest, res, next) => {
@@ -58,8 +77,8 @@ router.get("/me", authMiddleware, async (req: AuthRequest, res, next) => {
   }
 });
 
-// POST /api/auth/forgot-password
-router.post("/forgot-password", validate(forgotPasswordValidator), async (req, res, next) => {
+// POST /api/auth/forgot-password (H2: limiter riêng chống email bombing)
+router.post("/forgot-password", passwordResetLimiter, validate(forgotPasswordValidator), async (req, res, next) => {
   try {
     const { email } = req.body;
     await authService.requestPasswordReset(email);
@@ -73,8 +92,8 @@ router.post("/forgot-password", validate(forgotPasswordValidator), async (req, r
   }
 });
 
-// POST /api/auth/reset-password
-router.post("/reset-password", validate(resetPasswordValidator), async (req, res, next) => {
+// POST /api/auth/reset-password (H2: limiter riêng)
+router.post("/reset-password", passwordResetLimiter, validate(resetPasswordValidator), async (req, res, next) => {
   try {
     const { token, newPassword } = req.body;
     await authService.resetPassword(token, newPassword);
@@ -84,8 +103,8 @@ router.post("/reset-password", validate(resetPasswordValidator), async (req, res
   }
 });
 
-// POST /api/auth/google - login với Google ID token
-router.post("/google", async (req, res, next) => {
+// POST /api/auth/google - login với Google ID token (loginLimiter: chống dò idToken)
+router.post("/google", loginLimiter, async (req, res, next) => {
   try {
     const { idToken } = req.body;
     if (!idToken) {

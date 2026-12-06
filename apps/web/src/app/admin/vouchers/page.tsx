@@ -1,11 +1,14 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
-import { Plus, Pencil, Trash2, X } from "lucide-react";
+import { Plus, Pencil, Trash2 } from "lucide-react";
+import { toast } from "sonner";
 import { adminApi } from "@/lib/api";
 import { formatPrice, formatDate } from "@/lib/utils";
 import { DataTable, type Column } from "@/components/admin/data-table";
 import { ConfirmDialog } from "@/components/admin/confirm-dialog";
+import { AdminModal, AdminPageHeader, StatusPill } from "@/components/admin/admin-ui";
+import { Button, Skeleton } from "@/components/ui";
 
 interface Voucher {
   id: string;
@@ -63,7 +66,7 @@ export default function AdminVoucherPage() {
       setVouchers(res.data.data.items);
       setTotalPages(res.data.data.totalPages);
     } catch {
-      // silent
+      toast.error("Không thể tải voucher");
     } finally {
       setLoading(false);
     }
@@ -115,8 +118,10 @@ export default function AdminVoucherPage() {
 
       if (editingId) {
         await adminApi.updateVoucher(editingId, payload);
+        toast.success("Đã cập nhật voucher");
       } else {
         await adminApi.createVoucher(payload);
+        toast.success("Đã tạo voucher");
       }
       setShowForm(false);
       fetchVouchers();
@@ -132,10 +137,11 @@ export default function AdminVoucherPage() {
     setDeleting(true);
     try {
       await adminApi.deleteVoucher(deleteId);
+      toast.success("Đã xóa voucher");
       setDeleteId(null);
       fetchVouchers();
     } catch {
-      // silent
+      toast.error("Không xóa được voucher");
     } finally {
       setDeleting(false);
     }
@@ -145,7 +151,9 @@ export default function AdminVoucherPage() {
     {
       key: "code",
       label: "Code",
-      render: (item) => <span className="font-mono font-medium">{item.code}</span>,
+      render: (item) => (
+        <span className="font-mono font-semibold text-bronze">{item.code}</span>
+      ),
     },
     {
       key: "type",
@@ -155,56 +163,73 @@ export default function AdminVoucherPage() {
     {
       key: "value",
       label: "Giá trị",
-      render: (item) =>
-        item.type === "PERCENT"
-          ? `${Number(item.value)}%`
-          : item.type === "FREE_SHIPPING"
-          ? "Free ship"
-          : formatPrice(Number(item.value)),
+      render: (item) => (
+        <span className="font-mono font-semibold tabular-nums text-fg">
+          {item.type === "PERCENT"
+            ? `${Number(item.value)}%`
+            : item.type === "FREE_SHIPPING"
+            ? "Free ship"
+            : formatPrice(Number(item.value))}
+        </span>
+      ),
     },
     {
       key: "minOrder",
       label: "Đơn tối thiểu",
-      render: (item) => item.minOrder ? formatPrice(Number(item.minOrder)) : "—",
+      render: (item) => (
+        <span className="font-mono tabular-nums">
+          {item.minOrder ? formatPrice(Number(item.minOrder)) : "—"}
+        </span>
+      ),
     },
     {
       key: "usage",
       label: "Lượt dùng",
-      render: (item) => `${item.usageCount}/${item.usageLimit || "âˆž"}`,
+      render: (item) => (
+        <span className="font-mono tabular-nums">
+          {item.usageCount}/{item.usageLimit || "∞"}
+        </span>
+      ),
     },
     {
       key: "expiresAt",
       label: "Hạn",
-      render: (item) => formatDate(item.expiresAt),
+      render: (item) => (
+        <span className="font-mono text-xs tabular-nums text-fg-muted">
+          {formatDate(item.expiresAt)}
+        </span>
+      ),
     },
     {
       key: "isActive",
       label: "Trạng thái",
       render: (item) => (
-        <span className={`inline-block px-2 py-0.5 rounded text-xs font-medium ${
-          item.isActive ? "bg-green-100 text-green-700" : "bg-gray-100 text-gray-500"
-        }`}>
+        <StatusPill tone={item.isActive ? "emerald" : "muted"}>
           {item.isActive ? "Hoạt động" : "Tắt"}
-        </span>
+        </StatusPill>
       ),
     },
     {
       key: "actions",
       label: "",
-      className: "w-24",
+      className: "w-24 text-right",
       render: (item) => (
-        <div className="flex items-center gap-1">
+        <div className="flex items-center justify-end gap-1">
           <button
+            type="button"
             onClick={() => openEdit(item)}
-            className="p-1.5 rounded hover:bg-gray-100 text-gray-500 hover:text-primary-800 transition-colors cursor-pointer"
+            aria-label="Sửa voucher"
+            className="flex min-h-[40px] min-w-[40px] items-center justify-center rounded-[2px] text-fg-secondary hover:bg-tint hover:text-bronze"
           >
-            <Pencil className="w-4 h-4" />
+            <Pencil className="h-4 w-4" aria-hidden="true" />
           </button>
           <button
+            type="button"
             onClick={() => setDeleteId(item.id)}
-            className="p-1.5 rounded hover:bg-red-50 text-gray-500 hover:text-red-600 transition-colors cursor-pointer"
+            aria-label="Xóa voucher"
+            className="flex min-h-[40px] min-w-[40px] items-center justify-center rounded-[2px] text-fg-secondary hover:bg-error-light hover:text-error"
           >
-            <Trash2 className="w-4 h-4" />
+            <Trash2 className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
       ),
@@ -213,18 +238,20 @@ export default function AdminVoucherPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-gray-900">Quản lý Voucher</h1>
-        <button onClick={openCreate} className="btn-primary inline-flex items-center gap-2 cursor-pointer">
-          <Plus className="w-4 h-4" />
-          Thêm voucher
-        </button>
-      </div>
+      <AdminPageHeader
+        overline="Promotions"
+        title="Quản lý Voucher"
+        subtitle="Thiết lập mã giảm giá theo phần trăm, cố định và miễn phí vận chuyển."
+        actions={
+          <Button type="button" onClick={openCreate}>
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            <span>Thêm voucher</span>
+          </Button>
+        }
+      />
 
       {loading ? (
-        <div className="flex items-center justify-center h-40">
-          <div className="animate-pulse text-gray-400">Đang tải...</div>
-        </div>
+        <Skeleton className="h-72 w-full rounded-[2px]" />
       ) : (
         <DataTable
           columns={columns}
@@ -236,152 +263,163 @@ export default function AdminVoucherPage() {
         />
       )}
 
-      {/* Form Modal */}
-      {showForm && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center">
-          <div className="absolute inset-0 bg-black/50" onClick={() => setShowForm(false)} />
-          <div className="relative bg-white rounded-lg shadow-xl w-full max-w-lg mx-4 max-h-[85vh] overflow-y-auto">
-            <div className="sticky top-0 bg-white border-b border-gray-200 px-6 py-4 flex items-center justify-between">
-              <h3 className="text-lg font-semibold">{editingId ? "Sửa voucher" : "Thêm voucher"}</h3>
-              <button onClick={() => setShowForm(false)} className="p-1 rounded hover:bg-gray-100 cursor-pointer">
-                <X className="w-5 h-5" />
-              </button>
+      <AdminModal
+        open={showForm}
+        onClose={() => setShowForm(false)}
+        title={editingId ? "Sửa voucher" : "Thêm voucher"}
+      >
+        <form onSubmit={handleSubmit} className="space-y-4">
+          {formError && (
+            <div className="rounded-[2px] border border-error/35 bg-error-light p-3 text-sm text-error">
+              {formError}
             </div>
-            <form onSubmit={handleSubmit} className="p-6 space-y-4">
-              {formError && (
-                <div className="p-3 bg-red-50 border border-red-200 rounded-md text-sm text-red-600">{formError}</div>
-              )}
+          )}
 
-              <div className="grid grid-cols-2 gap-4">
-                <div className="col-span-2">
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Mã code *</label>
-                  <input
-                    value={form.code}
-                    onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase() })}
-                    className="input font-mono"
-                    placeholder="SALE20"
-                    required
-                  />
-                </div>
-                <div className="col-span-2">
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Mô tả</label>
-                  <input
-                    value={form.description}
-                    onChange={(e) => setForm({ ...form, description: e.target.value })}
-                    className="input"
-                    placeholder="Giảm 20% cho đơn từ 500K"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Loại *</label>
-                  <select
-                    value={form.type}
-                    onChange={(e) => setForm({ ...form, type: e.target.value })}
-                    className="input"
-                  >
-                    <option value="PERCENT">Phần trăm (%)</option>
-                    <option value="FIXED">Cố định (VNĐ)</option>
-                    <option value="FREE_SHIPPING">Free ship</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Giá trị {form.type === "PERCENT" ? "(%)" : "(VNĐ)"}
-                  </label>
-                  <input
-                    type="number"
-                    value={form.value}
-                    onChange={(e) => setForm({ ...form, value: Number(e.target.value) })}
-                    className="input"
-                    min={0}
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Đơn tối thiểu</label>
-                  <input
-                    type="number"
-                    value={form.minOrder}
-                    onChange={(e) => setForm({ ...form, minOrder: Number(e.target.value) })}
-                    className="input"
-                    min={0}
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Giảm tối đa</label>
-                  <input
-                    type="number"
-                    value={form.maxDiscount}
-                    onChange={(e) => setForm({ ...form, maxDiscount: Number(e.target.value) })}
-                    className="input"
-                    min={0}
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Lượt dùng tối đa</label>
-                  <input
-                    type="number"
-                    value={form.usageLimit}
-                    onChange={(e) => setForm({ ...form, usageLimit: Number(e.target.value) })}
-                    className="input"
-                    min={1}
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Giới hạn/user</label>
-                  <input
-                    type="number"
-                    value={form.perUserLimit}
-                    onChange={(e) => setForm({ ...form, perUserLimit: Number(e.target.value) })}
-                    className="input"
-                    min={1}
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Bắt đầu *</label>
-                  <input
-                    type="datetime-local"
-                    value={form.startsAt}
-                    onChange={(e) => setForm({ ...form, startsAt: e.target.value })}
-                    className="input"
-                    required
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Kết thúc *</label>
-                  <input
-                    type="datetime-local"
-                    value={form.expiresAt}
-                    onChange={(e) => setForm({ ...form, expiresAt: e.target.value })}
-                    className="input"
-                    required
-                  />
-                </div>
-              </div>
-
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={form.isActive}
-                  onChange={(e) => setForm({ ...form, isActive: e.target.checked })}
-                  className="w-4 h-4 rounded border-gray-300"
-                />
-                <span className="text-sm text-gray-700">Kích hoạt</span>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="sm:col-span-2">
+              <label className="mb-1.5 block text-sm font-medium text-fg-secondary">
+                Mã code *
               </label>
-
-              <div className="flex items-center gap-3 pt-2">
-                <button type="submit" disabled={submitting} className="btn-primary cursor-pointer">
-                  {submitting ? "Đang lưu..." : editingId ? "Cập nhật" : "Tạo voucher"}
-                </button>
-                <button type="button" onClick={() => setShowForm(false)} className="btn-outline cursor-pointer">
-                  Huỷ
-                </button>
-              </div>
-            </form>
+              <input
+                value={form.code}
+                onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase() })}
+                className="input font-mono"
+                placeholder="SALE20"
+                required
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="mb-1.5 block text-sm font-medium text-fg-secondary">
+                Mô tả
+              </label>
+              <input
+                value={form.description}
+                onChange={(e) => setForm({ ...form, description: e.target.value })}
+                className="input"
+                placeholder="Giảm 20% cho đơn từ 500K"
+              />
+            </div>
+            <div>
+              <label className="mb-1.5 block text-sm font-medium text-fg-secondary">
+                Loại *
+              </label>
+              <select
+                value={form.type}
+                onChange={(e) => setForm({ ...form, type: e.target.value })}
+                className="input"
+              >
+                <option value="PERCENT">Phần trăm (%)</option>
+                <option value="FIXED">Cố định (VNĐ)</option>
+                <option value="FREE_SHIPPING">Free ship</option>
+              </select>
+            </div>
+            <div>
+              <label className="mb-1.5 block text-sm font-medium text-fg-secondary">
+                Giá trị {form.type === "PERCENT" ? "(%)" : "(VNĐ)"}
+              </label>
+              <input
+                type="number"
+                value={form.value}
+                onChange={(e) => setForm({ ...form, value: Number(e.target.value) })}
+                className="input font-mono tabular-nums"
+                min={0}
+              />
+            </div>
+            <div>
+              <label className="mb-1.5 block text-sm font-medium text-fg-secondary">
+                Đơn tối thiểu
+              </label>
+              <input
+                type="number"
+                value={form.minOrder}
+                onChange={(e) => setForm({ ...form, minOrder: Number(e.target.value) })}
+                className="input font-mono tabular-nums"
+                min={0}
+              />
+            </div>
+            <div>
+              <label className="mb-1.5 block text-sm font-medium text-fg-secondary">
+                Giảm tối đa
+              </label>
+              <input
+                type="number"
+                value={form.maxDiscount}
+                onChange={(e) => setForm({ ...form, maxDiscount: Number(e.target.value) })}
+                className="input font-mono tabular-nums"
+                min={0}
+              />
+            </div>
+            <div>
+              <label className="mb-1.5 block text-sm font-medium text-fg-secondary">
+                Lượt dùng tối đa
+              </label>
+              <input
+                type="number"
+                value={form.usageLimit}
+                onChange={(e) => setForm({ ...form, usageLimit: Number(e.target.value) })}
+                className="input font-mono tabular-nums"
+                min={1}
+              />
+            </div>
+            <div>
+              <label className="mb-1.5 block text-sm font-medium text-fg-secondary">
+                Giới hạn/user
+              </label>
+              <input
+                type="number"
+                value={form.perUserLimit}
+                onChange={(e) => setForm({ ...form, perUserLimit: Number(e.target.value) })}
+                className="input font-mono tabular-nums"
+                min={1}
+              />
+            </div>
+            <div>
+              <label className="mb-1.5 block text-sm font-medium text-fg-secondary">
+                Bắt đầu *
+              </label>
+              <input
+                type="datetime-local"
+                value={form.startsAt}
+                onChange={(e) => setForm({ ...form, startsAt: e.target.value })}
+                className="input"
+                required
+              />
+            </div>
+            <div>
+              <label className="mb-1.5 block text-sm font-medium text-fg-secondary">
+                Kết thúc *
+              </label>
+              <input
+                type="datetime-local"
+                value={form.expiresAt}
+                onChange={(e) => setForm({ ...form, expiresAt: e.target.value })}
+                className="input"
+                required
+              />
+            </div>
           </div>
-        </div>
-      )}
 
-      {/* Delete confirm */}
+          <label className="flex min-h-[44px] cursor-pointer items-center gap-2.5 text-sm text-fg-secondary">
+            <input
+              type="checkbox"
+              checked={form.isActive}
+              onChange={(e) => setForm({ ...form, isActive: e.target.checked })}
+              className="h-4 w-4 rounded-[2px] accent-bronze"
+            />
+            <span>Kích hoạt</span>
+          </label>
+
+          <div className="flex justify-end gap-3 border-t border-line pt-4">
+            <Button type="button" variant="secondary" onClick={() => setShowForm(false)}>
+              Huỷ
+            </Button>
+            <Button type="submit" loading={submitting}>
+              {submitting ? "Đang lưu..." : editingId ? "Cập nhật" : "Tạo voucher"}
+            </Button>
+          </div>
+        </form>
+      </AdminModal>
+
       <ConfirmDialog
         open={!!deleteId}
         title="Xóa voucher"
@@ -393,4 +431,3 @@ export default function AdminVoucherPage() {
     </div>
   );
 }
-

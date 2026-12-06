@@ -25,11 +25,11 @@ export const emailQueueService = {
     );
   },
 
-  async sendOrderStatus(payload: any, to: string) {
+  async sendOrderStatus(payload: any, to: string, jobId?: string) {
     await emailQueue.add(
       "order_status",
       { type: "order_status", to, payload } as EmailJobData,
-      DEFAULT_JOB_OPTS
+      jobId ? { ...DEFAULT_JOB_OPTS, jobId } : DEFAULT_JOB_OPTS
     );
   },
 
@@ -47,6 +47,16 @@ export const emailQueueService = {
       "generic",
       { type: "generic", to, subject, html } as EmailJobData,
       DEFAULT_JOB_OPTS
+    );
+  },
+
+  // F38: abandoned-cart qua queue với jobId idempotent — retry cron 15 phút
+  // không gửi trùng mail khi job cùng (cart, lần nhắc) đã tồn tại.
+  async sendAbandonedCart(to: string, subject: string, html: string, jobId: string) {
+    await emailQueue.add(
+      "abandoned_cart",
+      { type: "abandoned_cart", to, subject, html } as EmailJobData,
+      { ...DEFAULT_JOB_OPTS, jobId }
     );
   },
 };

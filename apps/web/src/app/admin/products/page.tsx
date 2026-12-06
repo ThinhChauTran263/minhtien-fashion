@@ -4,13 +4,18 @@ import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { Plus, Search, Pencil, Trash2 } from "lucide-react";
+import { toast } from "sonner";
 import { adminApi } from "@/lib/api";
+import { resolveProductImage } from "@/lib/catalog-media";
 import { formatPrice } from "@/lib/utils";
 import { DataTable, type Column } from "@/components/admin/data-table";
 import { ConfirmDialog } from "@/components/admin/confirm-dialog";
+import { AdminPageHeader, StatusPill } from "@/components/admin/admin-ui";
+import { Button, Skeleton } from "@/components/ui";
 
 interface Product {
   id: string;
+  slug?: string;
   name: string;
   thumbnail: string;
   basePrice: number;
@@ -22,7 +27,6 @@ interface Product {
 
 export default function AdminProductsPage() {
   const t = useTranslations("admin.products");
-  const tAdmin = useTranslations("admin");
   const [products, setProducts] = useState<Product[]>([]);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
@@ -41,7 +45,7 @@ export default function AdminProductsPage() {
       setProducts(res.data.data.items);
       setTotalPages(res.data.data.totalPages);
     } catch {
-      // silent
+      toast.error("Không thể tải danh sách sản phẩm");
     } finally {
       setLoading(false);
     }
@@ -62,10 +66,11 @@ export default function AdminProductsPage() {
     setDeleting(true);
     try {
       await adminApi.deleteProduct(deleteId);
+      toast.success("Đã xóa sản phẩm");
       setDeleteId(null);
       fetchProducts();
     } catch {
-      // silent
+      toast.error("Không xóa được sản phẩm");
     } finally {
       setDeleting(false);
     }
@@ -76,12 +81,20 @@ export default function AdminProductsPage() {
       key: "thumbnail",
       label: t("image"),
       className: "w-16",
-      render: (item) => <img src={item.thumbnail} alt={item.name} className="w-12 h-12 rounded object-cover" />,
+      render: (item) => (
+        <img
+          src={resolveProductImage(item.thumbnail, item.slug || item.name)}
+          alt={item.name}
+          className="h-12 w-10 rounded-[2px] border border-line object-cover"
+        />
+      ),
     },
     {
       key: "name",
       label: t("name"),
-      render: (item) => <span className="font-medium text-gray-900 line-clamp-1">{item.name}</span>,
+      render: (item) => (
+        <span className="line-clamp-1 font-medium text-fg">{item.name}</span>
+      ),
     },
     {
       key: "category",
@@ -92,14 +105,20 @@ export default function AdminProductsPage() {
       key: "basePrice",
       label: t("price"),
       render: (item) => (
-        <div>
+        <div className="font-mono tabular-nums">
           {item.salePrice ? (
             <>
-              <span className="text-red-600 font-medium">{formatPrice(Number(item.salePrice))}</span>
-              <span className="block text-xs text-gray-400 line-through">{formatPrice(Number(item.basePrice))}</span>
+              <span className="font-semibold text-bronze">
+                {formatPrice(Number(item.salePrice))}
+              </span>
+              <span className="block text-xs text-fg-muted line-through">
+                {formatPrice(Number(item.basePrice))}
+              </span>
             </>
           ) : (
-            <span className="font-medium">{formatPrice(Number(item.basePrice))}</span>
+            <span className="font-medium text-fg">
+              {formatPrice(Number(item.basePrice))}
+            </span>
           )}
         </div>
       ),
@@ -109,33 +128,50 @@ export default function AdminProductsPage() {
       label: t("stock"),
       render: (item) => {
         const total = item.variants.reduce((sum, variant) => sum + variant.stock, 0);
-        return <span className={total === 0 ? "text-red-500 font-medium" : ""}>{total}</span>;
+        return (
+          <span
+            className={
+              total === 0
+                ? "font-mono font-semibold tabular-nums text-error"
+                : total <= 5
+                ? "font-mono font-semibold tabular-nums text-warning"
+                : "font-mono tabular-nums text-fg"
+            }
+          >
+            {total}
+          </span>
+        );
       },
     },
     {
       key: "isActive",
       label: t("status"),
       render: (item) => (
-        <span
-          className={`inline-block px-2 py-0.5 rounded text-xs font-medium ${
-            item.isActive ? "bg-green-100 text-green-700" : "bg-gray-100 text-gray-500"
-          }`}
-        >
+        <StatusPill tone={item.isActive ? "emerald" : "muted"}>
           {item.isActive ? t("active") : t("hidden")}
-        </span>
+        </StatusPill>
       ),
     },
     {
       key: "actions",
       label: "",
-      className: "w-24",
+      className: "w-24 text-right",
       render: (item) => (
-        <div className="flex items-center gap-1">
-          <Link href={`/admin/products/${item.id}`} className="p-1.5 rounded hover:bg-gray-100 text-gray-500 hover:text-primary-800 transition-colors cursor-pointer">
-            <Pencil className="w-4 h-4" />
+        <div className="flex items-center justify-end gap-1">
+          <Link
+            href={`/admin/products/${item.id}`}
+            aria-label={t("name")}
+            className="flex min-h-[40px] min-w-[40px] items-center justify-center rounded-[2px] text-fg-secondary transition-colors hover:bg-tint hover:text-bronze"
+          >
+            <Pencil className="h-4 w-4" aria-hidden="true" />
           </Link>
-          <button onClick={() => setDeleteId(item.id)} className="p-1.5 rounded hover:bg-red-50 text-gray-500 hover:text-red-600 transition-colors cursor-pointer">
-            <Trash2 className="w-4 h-4" />
+          <button
+            type="button"
+            onClick={() => setDeleteId(item.id)}
+            aria-label={t("deleteConfirm")}
+            className="flex min-h-[40px] min-w-[40px] items-center justify-center rounded-[2px] text-fg-secondary transition-colors hover:bg-error-light hover:text-error"
+          >
+            <Trash2 className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
       ),
@@ -144,33 +180,46 @@ export default function AdminProductsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">{t("title")}</h1>
-          <p className="mt-1 text-sm text-gray-500">{t("subtitle")}</p>
-        </div>
-        <Link href="/admin/products/new" className="btn-primary inline-flex items-center gap-2 cursor-pointer">
-          <Plus className="w-4 h-4" />
-          {t("addProduct")}
-        </Link>
-      </div>
+      <AdminPageHeader
+        overline="Catalog"
+        title={t("title")}
+        subtitle={t("subtitle")}
+        actions={
+          <Link href="/admin/products/new" className="btn-primary">
+            <Plus className="mr-2 h-4 w-4" aria-hidden="true" />
+            {t("addProduct")}
+          </Link>
+        }
+      />
 
-      <form onSubmit={handleSearch} className="flex gap-2 max-w-md">
+      <form onSubmit={handleSearch} className="flex max-w-md gap-2">
         <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-          <input type="text" value={searchInput} onChange={(e) => setSearchInput(e.target.value)} placeholder={t("searchPlaceholder")} className="input pl-10" />
+          <Search
+            className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-fg-muted"
+            aria-hidden="true"
+          />
+          <input
+            type="text"
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+            placeholder={t("searchPlaceholder")}
+            className="input pl-10"
+          />
         </div>
-        <button type="submit" className="btn-primary px-4 py-2 cursor-pointer">
-          {t("search")}
-        </button>
+        <Button type="submit">{t("search")}</Button>
       </form>
 
       {loading ? (
-        <div className="flex items-center justify-center h-40">
-          <div className="animate-pulse text-gray-400">{tAdmin("loading")}</div>
-        </div>
+        <Skeleton className="h-72 w-full rounded-[2px]" />
       ) : (
-        <DataTable columns={columns} data={products} page={page} totalPages={totalPages} onPageChange={setPage} emptyMessage={t("noProducts")} />
+        <DataTable
+          columns={columns}
+          data={products}
+          page={page}
+          totalPages={totalPages}
+          onPageChange={setPage}
+          emptyMessage={t("noProducts")}
+        />
       )}
 
       <ConfirmDialog

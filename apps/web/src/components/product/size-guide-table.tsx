@@ -1,9 +1,9 @@
 const labels: Record<string, string> = {
-  chest: "Ngá»±c",
-  length: "DÃ i Ã¡o",
-  shoulder: "Vai",
-  weight: "CÃ¢n náº·ng",
-  height: "Chiá»u cao",
+  chest: "Ngực (cm)",
+  length: "Dài áo (cm)",
+  shoulder: "Vai (cm)",
+  weight: "Cân nặng",
+  height: "Chiều cao",
 };
 
 const fallback = {
@@ -26,19 +26,27 @@ export function SizeGuideTable({ data }: { data?: SizeGuideData | null }) {
   const columns = ["chest", "length", "shoulder", "weight", "height"];
 
   return (
-    <div className="overflow-x-auto rounded-lg border border-primary-100 bg-white">
-      <table className="w-full min-w-[640px] text-left text-sm">
-        <thead className="bg-primary-50">
+    <div className="overflow-x-auto rounded-[2px] border border-line bg-surface">
+      <table className="w-full min-w-[600px] text-left text-sm">
+        <thead className="border-b border-line bg-elevated font-mono text-xs uppercase tracking-wider text-bronze">
           <tr>
             <th className="p-4 font-semibold">Size</th>
-            {columns.map((column) => <th key={column} className="p-4 font-semibold">{labels[column]}</th>)}
+            {columns.map((column) => (
+              <th key={column} className="p-4 font-semibold">
+                {labels[column]}
+              </th>
+            ))}
           </tr>
         </thead>
-        <tbody>
+        <tbody className="divide-y divide-line">
           {sizes.map((size) => (
-            <tr key={size} className="border-t border-primary-100">
-              <td className="p-4 font-semibold">{size}</td>
-              {columns.map((column) => <td key={column} className="p-4">{guide[size]?.[column] ?? "-"}</td>)}
+            <tr key={size} className="transition-colors hover:bg-tint">
+              <td className="p-4 font-mono font-semibold text-fg">{size}</td>
+              {columns.map((column) => (
+                <td key={column} className="p-4 font-mono tabular-nums text-fg-secondary">
+                  {guide[size]?.[column] ?? "-"}
+                </td>
+              ))}
             </tr>
           ))}
         </tbody>
@@ -46,4 +54,3 @@ export function SizeGuideTable({ data }: { data?: SizeGuideData | null }) {
     </div>
   );
 }
-

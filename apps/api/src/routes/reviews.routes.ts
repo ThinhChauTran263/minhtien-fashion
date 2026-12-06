@@ -3,6 +3,7 @@ import { z } from "zod";
 import { reviewService } from "../services/review.service";
 import { authMiddleware, optionalAuth, AuthRequest } from "../middlewares/auth.middleware";
 import { AppError } from "../middlewares/error.middleware";
+import { safeImageUrlSchema } from "../utils/safe-url";
 
 const router = Router();
 
@@ -11,22 +12,29 @@ const createSchema = z.object({
   rating: z.number().int().min(1).max(5),
   title: z.string().optional(),
   content: z.string().min(5, "Nội dung tối thiểu 5 ký tự").max(2000),
-  images: z.array(z.string().url()).max(5).optional(),
+  images: z.array(safeImageUrlSchema).max(5).optional(),
 });
 
 const updateSchema = z.object({
   rating: z.number().int().min(1).max(5).optional(),
   title: z.string().optional(),
   content: z.string().min(5).max(2000).optional(),
-  images: z.array(z.string().url()).max(5).optional(),
+  images: z.array(safeImageUrlSchema).max(5).optional(),
 });
 
 // GET /api/reviews/products/:slug - public reviews of a product
 router.get("/products/:slug", async (req, res, next) => {
   try {
-    const page = req.query.page ? Number(req.query.page) : 1;
-    const limit = req.query.limit ? Math.min(Number(req.query.limit), 100) : 10;
-    const data = await reviewService.getProductReviews(req.params.slug, page, limit);
+    // F26: coerce + cap — sai → 400 thay vì NaN → Prisma 500.
+    const rawPage = Number(req.query.page ?? 1);
+    const rawLimit = Number(req.query.limit ?? 10);
+    if (!Number.isFinite(rawPage) || !Number.isInteger(rawPage) || rawPage < 1) {
+      throw new AppError("Tham số page không hợp lệ", 400);
+    }
+    if (!Number.isFinite(rawLimit) || !Number.isInteger(rawLimit) || rawLimit < 1) {
+      throw new AppError("Tham số limit không hợp lệ", 400);
+    }
+    const data = await reviewService.getProductReviews(req.params.slug, rawPage, Math.min(rawLimit, 100));
     res.json({ success: true, data });
   } catch (err) {
     next(err);

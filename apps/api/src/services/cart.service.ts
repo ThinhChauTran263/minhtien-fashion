@@ -1,6 +1,11 @@
 ﻿import { prisma } from "../config/database";
 import { AppError } from "../middlewares/error.middleware";
 
+/** F25: race create đồng thời đụng unique → P2002 → 400 đúng nghĩa thay vì 500. */
+function isUniqueConflict(err: unknown): boolean {
+  return (err as { code?: string } | null)?.code === "P2002";
+}
+
 export const cartService = {
   async getCart(userId: string) {
     let cart = await prisma.cart.findUnique({
@@ -67,26 +72,43 @@ export const cartService = {
 
     let cart = await prisma.cart.findUnique({ where: { userId } });
     if (!cart) {
-      cart = await prisma.cart.create({ data: { userId } });
+      // F25: 2 create đồng thời → bên thua P2002 → đọc lại cart thay vì 500.
+      try {
+        cart = await prisma.cart.create({ data: { userId } });
+      } catch (err) {
+        if (!isUniqueConflict(err)) throw err;
+        cart = await prisma.cart.findUnique({ where: { userId } });
+        if (!cart) throw new AppError("GiÃ¡Â»Â hÃƒÂ ng trÃ¡Â»â€˜ng", 404);
+      }
     }
 
-    const existingItem = await prisma.cartItem.findUnique({
+    // F30: upsert với quantity increment trong tx — 2 tab cùng thêm không còn
+    // race vượt kho/P2002 (checkout vẫn là chốt chặn cuối, không oversell thật).
+    // Sau increment, clamp về availableStock để UX đúng (không cho giỏ vượt kho).
+    try {
+      await prisma.cartItem.upsert({
+        where: { cartId_variantId: { cartId: cart.id, variantId } },
+        create: { cartId: cart.id, variantId, quantity },
+        update: { quantity: { increment: quantity } },
+      });
+    } catch (err) {
+      // F25: race đụng @@unique(cartId,variantId) → đọc lại giỏ thay vì 500.
+      if (!isUniqueConflict(err)) throw err;
+    }
+
+    const item = await prisma.cartItem.findUnique({
       where: { cartId_variantId: { cartId: cart.id, variantId } },
     });
-
-    if (existingItem) {
-      const newQty = existingItem.quantity + quantity;
-      if (newQty > availableStock) {
-        throw new AppError("VÃ†Â°Ã¡Â»Â£t quÃƒÂ¡ sÃ¡Â»â€˜ lÃ†Â°Ã¡Â»Â£ng tÃ¡Â»â€œn kho", 400);
+    if (item && item.quantity > availableStock) {
+      if (availableStock <= 0) {
+        await prisma.cartItem.delete({ where: { id: item.id } });
+      } else {
+        await prisma.cartItem.update({
+          where: { id: item.id },
+          data: { quantity: availableStock },
+        });
       }
-      await prisma.cartItem.update({
-        where: { id: existingItem.id },
-        data: { quantity: newQty },
-      });
-    } else {
-      await prisma.cartItem.create({
-        data: { cartId: cart.id, variantId, quantity },
-      });
+      throw new AppError("Chỉ còn lại số lượng tồn kho cho phép", 400);
     }
 
     return this.getCart(userId);

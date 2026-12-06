@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import jwt from "jsonwebtoken";
 import type { SignOptions } from "jsonwebtoken";
 import { env } from "../config/env";
@@ -6,6 +7,10 @@ interface TokenPayload {
   userId: string;
   email: string;
   role: string;
+  // C2: jti duy nhất cho mỗi refresh token - rotation + reuse detection.
+  jti?: string;
+  // C3: password version lúc cấp token - access token cũ bị loại sau đổi mật khẩu.
+  tv?: number;
 }
 
 export function generateAccessToken(payload: TokenPayload): string {

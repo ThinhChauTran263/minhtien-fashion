@@ -4,7 +4,10 @@ import { useEffect, useState, useCallback } from "react";
 import { Scissors, Phone, Mail, X, Trash2, Building2, Users } from "lucide-react";
 import { toast } from "sonner";
 import { adminApi } from "@/lib/api";
-import { formatDate } from "@/lib/utils";
+import { cn, formatDate } from "@/lib/utils";
+import { AdminPageHeader, StatusPill, type PillTone } from "@/components/admin/admin-ui";
+import { ConfirmDialog } from "@/components/admin/confirm-dialog";
+import { Button, Skeleton } from "@/components/ui";
 
 interface TailoringRequest {
   id: string;
@@ -20,16 +23,16 @@ interface TailoringRequest {
   createdAt: string;
 }
 
-const STATUS: Record<string, { label: string; cls: string }> = {
-  NEW: { label: "Mới", cls: "bg-blue-50 text-blue-700" },
-  CONTACTED: { label: "Đã liên hệ", cls: "bg-amber-50 text-amber-700" },
-  DONE: { label: "Hoàn tất", cls: "bg-emerald-50 text-emerald-700" },
-  CANCELLED: { label: "Đã hủy", cls: "bg-gray-100 text-gray-500" },
+const STATUS: Record<string, { label: string; tone: PillTone }> = {
+  NEW: { label: "Mới", tone: "ice" },
+  CONTACTED: { label: "Đã liên hệ", tone: "amber" },
+  DONE: { label: "Hoàn tất", tone: "emerald" },
+  CANCELLED: { label: "Đã hủy", tone: "muted" },
 };
 
-const REQUEST_TYPES: Record<string, { label: string; cls: string }> = {
-  CUSTOM: { label: "Cá nhân", cls: "bg-gray-100 text-gray-600" },
-  BULK: { label: "Số lượng lớn", cls: "bg-purple-50 text-purple-700" },
+const REQUEST_TYPES: Record<string, { label: string; tone: PillTone }> = {
+  CUSTOM: { label: "Cá nhân", tone: "muted" },
+  BULK: { label: "Số lượng lớn", tone: "champagne" },
 };
 
 export default function AdminTailoringPage() {
@@ -42,6 +45,7 @@ export default function AdminTailoringPage() {
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState<TailoringRequest | null>(null);
   const [savingNote, setSavingNote] = useState(false);
+  const [deleteId, setDeleteId] = useState<string | null>(null);
 
   const fetchData = useCallback(async () => {
     setLoading(true);
@@ -79,7 +83,9 @@ export default function AdminTailoringPage() {
     if (!selected) return;
     setSavingNote(true);
     try {
-      await adminApi.updateTailoringRequest(selected.id, { adminNote: selected.adminNote ?? "" });
+      await adminApi.updateTailoringRequest(selected.id, {
+        adminNote: selected.adminNote ?? "",
+      });
       toast.success("Đã lưu ghi chú");
       fetchData();
     } catch {
@@ -89,11 +95,12 @@ export default function AdminTailoringPage() {
     }
   };
 
-  const remove = async (id: string) => {
-    if (!window.confirm("Xóa yêu cầu này?")) return;
+  const confirmRemove = async () => {
+    if (!deleteId) return;
     try {
-      await adminApi.deleteTailoringRequest(id);
+      await adminApi.deleteTailoringRequest(deleteId);
       toast.success("Đã xóa");
+      setDeleteId(null);
       setSelected(null);
       fetchData();
     } catch {
@@ -103,63 +110,109 @@ export default function AdminTailoringPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="flex items-center gap-2 text-2xl font-bold text-gray-900">
-            <Scissors className="h-6 w-6" /> Hòm thư đặt may
-            {newCount > 0 && (
-              <span className="rounded-full bg-blue-500 px-2 py-0.5 text-xs font-semibold text-white">{newCount} mới</span>
-            )}
-          </h1>
-          <p className="mt-1 text-sm text-gray-500">Yêu cầu đặt may cá nhân, đồng phục công ty và áo team building.</p>
-        </div>
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <select value={requestTypeFilter} onChange={(e) => { setPage(1); setRequestTypeFilter(e.target.value); }} className="input w-48">
-            <option value="">Tất cả loại yêu cầu</option>
-            {Object.entries(REQUEST_TYPES).map(([key, value]) => (
-              <option key={key} value={key}>{value.label}</option>
-            ))}
-          </select>
-          <select value={statusFilter} onChange={(e) => { setPage(1); setStatusFilter(e.target.value); }} className="input w-48">
-            <option value="">Tất cả trạng thái</option>
-            {Object.entries(STATUS).map(([key, value]) => (
-              <option key={key} value={key}>{value.label}</option>
-            ))}
-          </select>
-        </div>
-      </div>
+      <AdminPageHeader
+        overline="Bespoke Atelier"
+        title={
+          <span className="inline-flex items-center gap-2.5">
+            <Scissors className="h-6 w-6 text-bronze" aria-hidden="true" />
+            <span>Hòm thư đặt may</span>
+            {newCount > 0 && <StatusPill tone="ice">{newCount} mới</StatusPill>}
+          </span>
+        }
+        subtitle="Yêu cầu đặt may cá nhân, đồng phục công ty và áo team building."
+        actions={
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <select
+              value={requestTypeFilter}
+              onChange={(e) => {
+                setPage(1);
+                setRequestTypeFilter(e.target.value);
+              }}
+              className="input w-48"
+            >
+              <option value="">Tất cả loại yêu cầu</option>
+              {Object.entries(REQUEST_TYPES).map(([key, value]) => (
+                <option key={key} value={key}>
+                  {value.label}
+                </option>
+              ))}
+            </select>
+            <select
+              value={statusFilter}
+              onChange={(e) => {
+                setPage(1);
+                setStatusFilter(e.target.value);
+              }}
+              className="input w-48"
+            >
+              <option value="">Tất cả trạng thái</option>
+              {Object.entries(STATUS).map(([key, value]) => (
+                <option key={key} value={key}>
+                  {value.label}
+                </option>
+              ))}
+            </select>
+          </div>
+        }
+      />
 
       {loading ? (
-        <div className="rounded-lg bg-white p-8 text-center text-sm text-gray-400">Đang tải...</div>
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+          {[1, 2, 3].map((i) => (
+            <Skeleton key={i} className="h-44 rounded-[2px]" />
+          ))}
+        </div>
       ) : items.length === 0 ? (
-        <div className="rounded-lg bg-white p-12 text-center">
-          <Scissors className="mx-auto mb-3 h-10 w-10 text-gray-300" />
-          <p className="text-sm text-gray-400">Chưa có yêu cầu đặt may nào</p>
+        <div className="rounded-[2px] border border-line bg-surface p-12 text-center">
+          <Scissors className="mx-auto mb-3 h-10 w-10 text-fg-muted" aria-hidden="true" />
+          <p className="text-sm text-fg-muted">Chưa có yêu cầu đặt may nào</p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
           {items.map((item) => (
-            <button key={item.id} onClick={() => setSelected(item)} className="flex flex-col rounded-xl border border-gray-100 bg-white p-5 text-left transition-shadow hover:shadow-md">
-              <div className="mb-2 flex items-start justify-between gap-2">
-                <span className="font-semibold text-gray-900">{item.name}</span>
-                <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${STATUS[item.status]?.cls}`}>
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setSelected(item)}
+              className="flex flex-col rounded-[2px] border border-line bg-surface p-5 text-left transition-colors hover:border-line-strong hover:bg-elevated"
+            >
+              <div className="mb-2.5 flex w-full items-start justify-between gap-2">
+                <span className="font-display text-lg font-medium text-fg">
+                  {item.name}
+                </span>
+                <StatusPill tone={STATUS[item.status]?.tone ?? "muted"}>
                   {STATUS[item.status]?.label ?? item.status}
-                </span>
+                </StatusPill>
               </div>
-              <div className="flex flex-wrap items-center gap-2 text-sm text-gray-600">
-                <span className="inline-flex items-center gap-1.5"><Phone className="h-3.5 w-3.5" /> {item.phone}</span>
-                <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${REQUEST_TYPES[item.requestType]?.cls ?? REQUEST_TYPES.CUSTOM.cls}`}>
-                  {REQUEST_TYPES[item.requestType]?.label ?? item.requestType}
+              <div className="flex flex-wrap items-center gap-2 text-sm text-fg-secondary">
+                <span className="inline-flex items-center gap-1.5 font-mono text-xs tabular-nums">
+                  <Phone className="h-3.5 w-3.5 text-bronze" aria-hidden="true" />
+                  {item.phone}
                 </span>
+                <StatusPill tone={REQUEST_TYPES[item.requestType]?.tone ?? "muted"}>
+                  {REQUEST_TYPES[item.requestType]?.label ?? item.requestType}
+                </StatusPill>
               </div>
               {item.requestType === "BULK" && (
-                <div className="mt-2 flex flex-wrap gap-2 text-xs text-gray-500">
-                  {item.company && <span className="inline-flex items-center gap-1"><Building2 className="h-3.5 w-3.5" /> {item.company}</span>}
-                  {item.quantity && <span className="inline-flex items-center gap-1"><Users className="h-3.5 w-3.5" /> {item.quantity} áo</span>}
+                <div className="mt-2.5 flex flex-wrap gap-3 text-xs text-fg-secondary">
+                  {item.company && (
+                    <span className="inline-flex items-center gap-1">
+                      <Building2 className="h-3.5 w-3.5 text-fg-muted" aria-hidden="true" />
+                      {item.company}
+                    </span>
+                  )}
+                  {item.quantity && (
+                    <span className="inline-flex items-center gap-1 font-mono tabular-nums">
+                      <Users className="h-3.5 w-3.5 text-fg-muted" aria-hidden="true" />
+                      {item.quantity} áo
+                    </span>
+                  )}
                 </div>
               )}
-              <p className="mt-2 line-clamp-2 text-sm text-gray-500">{item.requirements}</p>
-              <span className="mt-3 text-xs text-gray-400">{formatDate(item.createdAt)}</span>
+              <p className="mt-2.5 line-clamp-2 text-sm text-fg-muted">{item.requirements}</p>
+              <span className="mt-3 font-mono text-xs tabular-nums text-fg-muted">
+                {formatDate(item.createdAt)}
+              </span>
             </button>
           ))}
         </div>
@@ -167,66 +220,176 @@ export default function AdminTailoringPage() {
 
       {totalPages > 1 && (
         <div className="flex items-center justify-center gap-2">
-          <button onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page <= 1} className="rounded border border-gray-200 px-3 py-1.5 text-sm disabled:opacity-40">Trước</button>
-          <span className="text-sm text-gray-500">{page} / {totalPages}</span>
-          <button onClick={() => setPage((p) => Math.min(totalPages, p + 1))} disabled={page >= totalPages} className="rounded border border-gray-200 px-3 py-1.5 text-sm disabled:opacity-40">Sau</button>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={() => setPage((p) => Math.max(1, p - 1))}
+            disabled={page <= 1}
+          >
+            Trước
+          </Button>
+          <span className="font-mono text-xs tabular-nums text-fg-secondary">
+            {page} / {totalPages}
+          </span>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+            disabled={page >= totalPages}
+          >
+            Sau
+          </Button>
         </div>
       )}
 
       {selected && (
         <div className="fixed inset-0 z-[120] flex justify-end">
-          <div className="absolute inset-0 bg-black/40" onClick={() => setSelected(null)} />
-          <div className="relative h-full w-full max-w-md overflow-y-auto bg-white shadow-xl">
-            <div className="sticky top-0 flex items-center justify-between border-b border-gray-100 bg-white px-6 py-4">
-              <h3 className="text-lg font-semibold">Chi tiết yêu cầu</h3>
-              <button onClick={() => setSelected(null)} className="rounded p-1 hover:bg-gray-100"><X className="h-5 w-5" /></button>
+          <div
+            className="absolute inset-0 bg-canvas/75 backdrop-blur-sm"
+            onClick={() => setSelected(null)}
+            aria-hidden="true"
+          />
+          <div className="relative h-full w-full max-w-md overflow-y-auto border-l border-line bg-surface text-fg shadow-elevated">
+            <div className="sticky top-0 flex items-center justify-between border-b border-line bg-elevated px-6 py-4">
+              <h3 className="font-display text-xl font-medium text-fg">
+                Chi tiết yêu cầu
+              </h3>
+              <button
+                type="button"
+                onClick={() => setSelected(null)}
+                aria-label="Đóng"
+                className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-[2px] text-fg-secondary hover:bg-tint hover:text-fg"
+              >
+                <X className="h-5 w-5" aria-hidden="true" />
+              </button>
             </div>
             <div className="space-y-5 p-6">
               <div>
-                <p className="text-xs uppercase tracking-wide text-gray-400">Khách hàng</p>
-                <p className="mt-1 text-lg font-semibold text-gray-900">{selected.name}</p>
+                <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-fg-muted">
+                  Khách hàng
+                </p>
+                <p className="mt-1 font-display text-2xl font-medium text-fg">
+                  {selected.name}
+                </p>
               </div>
               <div className="flex flex-col gap-2">
-                <a href={`tel:${selected.phone}`} className="inline-flex items-center gap-2 text-sm font-medium text-primary-800 hover:underline"><Phone className="h-4 w-4" /> {selected.phone}</a>
-                {selected.email && <a href={`mailto:${selected.email}`} className="inline-flex items-center gap-2 text-sm text-gray-600 hover:underline"><Mail className="h-4 w-4" /> {selected.email}</a>}
+                <a
+                  href={`tel:${selected.phone}`}
+                  className="inline-flex items-center gap-2 font-mono text-sm font-medium text-bronze hover:underline"
+                >
+                  <Phone className="h-4 w-4" aria-hidden="true" /> {selected.phone}
+                </a>
+                {selected.email && (
+                  <a
+                    href={`mailto:${selected.email}`}
+                    className="inline-flex items-center gap-2 text-sm text-fg-secondary hover:text-fg hover:underline"
+                  >
+                    <Mail className="h-4 w-4" aria-hidden="true" /> {selected.email}
+                  </a>
+                )}
               </div>
               <div>
-                <p className="text-xs uppercase tracking-wide text-gray-400">Loại yêu cầu</p>
-                <span className={`mt-1 inline-flex rounded-full px-2.5 py-1 text-xs font-medium ${REQUEST_TYPES[selected.requestType]?.cls ?? REQUEST_TYPES.CUSTOM.cls}`}>
+                <p className="mb-1.5 font-mono text-[10px] uppercase tracking-[0.16em] text-fg-muted">
+                  Loại yêu cầu
+                </p>
+                <StatusPill tone={REQUEST_TYPES[selected.requestType]?.tone ?? "muted"}>
                   {REQUEST_TYPES[selected.requestType]?.label ?? selected.requestType}
-                </span>
+                </StatusPill>
               </div>
               {selected.requestType === "BULK" && (
-                <div className="grid grid-cols-1 gap-3 rounded-lg bg-purple-50 p-3 text-sm text-purple-800">
-                  {selected.company && <p><span className="font-medium">Công ty/đội nhóm:</span> {selected.company}</p>}
-                  {selected.quantity && <p><span className="font-medium">Số lượng dự kiến:</span> {selected.quantity} áo</p>}
+                <div className="grid gap-2 rounded-[2px] border border-bronze/35 bg-bronze/10 p-3.5 text-sm text-fg">
+                  {selected.company && (
+                    <p>
+                      <span className="text-bronze">Công ty/đội nhóm:</span>{" "}
+                      {selected.company}
+                    </p>
+                  )}
+                  {selected.quantity && (
+                    <p>
+                      <span className="text-bronze">Số lượng dự kiến:</span>{" "}
+                      <span className="font-mono tabular-nums">{selected.quantity}</span> áo
+                    </p>
+                  )}
                 </div>
               )}
               <div>
-                <p className="text-xs uppercase tracking-wide text-gray-400">Yêu cầu</p>
-                <p className="mt-1 whitespace-pre-line rounded-lg bg-gray-50 p-3 text-sm text-gray-700">{selected.requirements}</p>
+                <p className="mb-1.5 font-mono text-[10px] uppercase tracking-[0.16em] text-fg-muted">
+                  Yêu cầu
+                </p>
+                <p className="whitespace-pre-line rounded-[2px] border border-line bg-elevated p-3.5 text-sm leading-relaxed text-fg-secondary">
+                  {selected.requirements}
+                </p>
               </div>
               <div>
-                <p className="mb-2 text-xs uppercase tracking-wide text-gray-400">Trạng thái</p>
+                <p className="mb-2 font-mono text-[10px] uppercase tracking-[0.16em] text-fg-muted">
+                  Trạng thái
+                </p>
                 <div className="flex flex-wrap gap-2">
                   {Object.entries(STATUS).map(([key, value]) => (
-                    <button key={key} onClick={() => updateStatus(selected.id, key)} className={`rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${selected.status === key ? value.cls + " ring-2 ring-offset-1 ring-current" : "border border-gray-200 text-gray-500 hover:bg-gray-50"}`}>
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => updateStatus(selected.id, key)}
+                      className={cn(
+                        "min-h-[36px] rounded-[2px] border px-3 py-1 text-xs font-medium uppercase tracking-[0.12em] transition-colors",
+                        selected.status === key
+                          ? "border-cta bg-cta font-semibold text-cta-fg"
+                          : "border-line bg-elevated text-fg-secondary hover:border-line-strong hover:text-fg"
+                      )}
+                    >
                       {value.label}
                     </button>
                   ))}
                 </div>
               </div>
               <div>
-                <p className="mb-2 text-xs uppercase tracking-wide text-gray-400">Ghi chú nội bộ</p>
-                <textarea rows={3} value={selected.adminNote ?? ""} onChange={(e) => setSelected({ ...selected, adminNote: e.target.value })} placeholder="Ghi chú khi tư vấn khách..." className="input resize-none" />
-                <button onClick={saveNote} disabled={savingNote} className="btn-outline mt-2 px-4 py-2 text-sm">{savingNote ? "Đang lưu..." : "Lưu ghi chú"}</button>
+                <p className="mb-2 font-mono text-[10px] uppercase tracking-[0.16em] text-fg-muted">
+                  Ghi chú nội bộ
+                </p>
+                <textarea
+                  rows={3}
+                  value={selected.adminNote ?? ""}
+                  onChange={(e) =>
+                    setSelected({ ...selected, adminNote: e.target.value })
+                  }
+                  placeholder="Ghi chú khi tư vấn khách..."
+                  className="input resize-none"
+                />
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={saveNote}
+                  loading={savingNote}
+                  className="mt-2.5"
+                >
+                  {savingNote ? "Đang lưu..." : "Lưu ghi chú"}
+                </Button>
               </div>
-              <div className="border-t border-gray-100 pt-4 text-xs text-gray-400">Gửi lúc: {formatDate(selected.createdAt)}</div>
-              <button onClick={() => remove(selected.id)} className="inline-flex items-center gap-2 text-sm font-medium text-red-600 hover:underline"><Trash2 className="h-4 w-4" /> Xóa yêu cầu</button>
+              <div className="border-t border-line pt-4 font-mono text-xs text-fg-muted">
+                Gửi lúc: {formatDate(selected.createdAt)}
+              </div>
+              <button
+                type="button"
+                onClick={() => setDeleteId(selected.id)}
+                className="inline-flex min-h-[44px] items-center gap-2 text-sm font-medium text-error hover:underline"
+              >
+                <Trash2 className="h-4 w-4" aria-hidden="true" /> Xóa yêu cầu
+              </button>
             </div>
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        open={Boolean(deleteId)}
+        title="Xóa yêu cầu đặt may"
+        message="Bạn có chắc muốn xóa yêu cầu này?"
+        onConfirm={confirmRemove}
+        onCancel={() => setDeleteId(null)}
+      />
     </div>
   );
 }

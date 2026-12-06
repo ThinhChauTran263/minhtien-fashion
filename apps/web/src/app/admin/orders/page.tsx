@@ -1,11 +1,18 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
+import { toast } from "sonner";
 import { adminApi } from "@/lib/api";
-import { formatPrice, formatDate } from "@/lib/utils";
-import { cn } from "@/lib/utils";
+import { resolveProductImage } from "@/lib/catalog-media";
+import { cn, formatPrice, formatDate } from "@/lib/utils";
 import { DataTable, type Column } from "@/components/admin/data-table";
-import { X, ChevronDown } from "lucide-react";
+import {
+  AdminModal,
+  AdminPageHeader,
+  StatusPill,
+  orderStatusTone,
+} from "@/components/admin/admin-ui";
+import { Skeleton } from "@/components/ui";
 
 interface OrderItem {
   id: string;
@@ -49,15 +56,6 @@ const statusLabels: Record<string, string> = {
   CANCELLED: "Đã huỷ",
 };
 
-const statusColors: Record<string, string> = {
-  PENDING: "bg-yellow-100 text-yellow-700",
-  CONFIRMED: "bg-blue-100 text-blue-700",
-  PROCESSING: "bg-indigo-100 text-indigo-700",
-  SHIPPING: "bg-purple-100 text-purple-700",
-  DELIVERED: "bg-green-100 text-green-700",
-  CANCELLED: "bg-red-100 text-red-700",
-};
-
 const paymentLabels: Record<string, string> = {
   COD: "COD",
   VNPAY: "VNPay",
@@ -99,7 +97,7 @@ export default function AdminOrdersPage() {
       setOrders(res.data.data.items);
       setTotalPages(res.data.data.totalPages);
     } catch {
-      // silent
+      toast.error("Không thể tải đơn hàng");
     } finally {
       setLoading(false);
     }
@@ -113,9 +111,10 @@ export default function AdminOrdersPage() {
     setUpdatingId(orderId);
     try {
       await adminApi.updateOrderStatus(orderId, newStatus);
+      toast.success("Đã cập nhật trạng thái đơn");
       fetchOrders();
     } catch {
-      // silent
+      toast.error("Không cập nhật được trạng thái");
     } finally {
       setUpdatingId(null);
     }
@@ -127,32 +126,46 @@ export default function AdminOrdersPage() {
       label: "Mã đơn",
       render: (item) => (
         <button
+          type="button"
           onClick={() => setSelectedOrder(item)}
-          className="font-medium text-primary-800 hover:underline cursor-pointer"
+          className="min-h-[36px] font-mono font-semibold text-bronze hover:underline"
         >
           {item.code}
         </button>
       ),
     },
-    { key: "shippingName", label: "Khách hàng" },
-    { key: "shippingPhone", label: "SĐT" },
+    {
+      key: "shippingName",
+      label: "Khách hàng",
+      render: (item) => <span className="font-medium text-fg">{item.shippingName}</span>,
+    },
+    {
+      key: "shippingPhone",
+      label: "SĐT",
+      render: (item) => (
+        <span className="font-mono text-xs tabular-nums">{item.shippingPhone}</span>
+      ),
+    },
     {
       key: "total",
       label: "Tổng tiền",
-      render: (item) => <span className="font-medium">{formatPrice(Number(item.total))}</span>,
+      render: (item) => (
+        <span className="font-mono font-semibold tabular-nums text-fg">
+          {formatPrice(Number(item.total))}
+        </span>
+      ),
     },
     {
       key: "paymentMethod",
       label: "Thanh toán",
       render: (item) => (
-        <div className="text-xs">
-          <div>{paymentLabels[item.paymentMethod] || item.paymentMethod}</div>
-          <span className={cn(
-            "inline-block mt-0.5 px-1.5 py-0.5 rounded text-xs",
-            item.paymentStatus === "PAID" ? "bg-green-100 text-green-700" : "bg-gray-100 text-gray-600"
-          )}>
+        <div className="space-y-1 text-xs">
+          <div className="text-fg-secondary">
+            {paymentLabels[item.paymentMethod] || item.paymentMethod}
+          </div>
+          <StatusPill tone={item.paymentStatus === "PAID" ? "emerald" : "muted"}>
             {paymentStatusLabels[item.paymentStatus] || item.paymentStatus}
-          </span>
+          </StatusPill>
         </div>
       ),
     },
@@ -160,15 +173,19 @@ export default function AdminOrdersPage() {
       key: "status",
       label: "Trạng thái",
       render: (item) => (
-        <span className={`inline-block px-2 py-0.5 rounded text-xs font-medium ${statusColors[item.status] || ""}`}>
+        <StatusPill tone={orderStatusTone(item.status)}>
           {statusLabels[item.status] || item.status}
-        </span>
+        </StatusPill>
       ),
     },
     {
       key: "createdAt",
       label: "Ngày",
-      render: (item) => <span className="text-xs text-gray-500">{formatDate(item.createdAt)}</span>,
+      render: (item) => (
+        <span className="font-mono text-xs tabular-nums text-fg-muted">
+          {formatDate(item.createdAt)}
+        </span>
+      ),
     },
     {
       key: "actions",
@@ -178,22 +195,25 @@ export default function AdminOrdersPage() {
         const available = nextStatuses[item.status] || [];
         if (available.length === 0) return null;
         return (
-          <div className="relative">
-            <select
-              disabled={updatingId === item.id}
-              onChange={(e) => {
-                if (e.target.value) handleStatusChange(item.id, e.target.value);
-                e.target.value = "";
-              }}
-              defaultValue=""
-              className="text-xs border border-gray-200 rounded px-2 py-1 cursor-pointer bg-white"
-            >
-              <option value="" disabled>Đổi TT</option>
-              {available.map((s) => (
-                <option key={s} value={s}>{statusLabels[s]}</option>
-              ))}
-            </select>
-          </div>
+          <select
+            disabled={updatingId === item.id}
+            onChange={(e) => {
+              if (e.target.value) handleStatusChange(item.id, e.target.value);
+              e.target.value = "";
+            }}
+            defaultValue=""
+            aria-label={`Đổi trạng thái đơn ${item.code}`}
+            className="min-h-[38px] cursor-pointer rounded-[2px] border border-line bg-surface px-2.5 py-1.5 text-xs text-fg focus:border-line-strong"
+          >
+            <option value="" disabled>
+              Đổi TT
+            </option>
+            {available.map((s) => (
+              <option key={s} value={s}>
+                {statusLabels[s]}
+              </option>
+            ))}
+          </select>
         );
       },
     },
@@ -201,19 +221,26 @@ export default function AdminOrdersPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold text-gray-900">Quản lý đơn hàng</h1>
+      <AdminPageHeader
+        overline="Order Fulfillment"
+        title="Quản lý đơn hàng"
+        subtitle="Theo dõi thanh toán, cập nhật tiến độ giao nhận và chi tiết đơn."
+      />
 
-      {/* Status Tabs */}
       <div className="flex flex-wrap gap-2">
         {statusTabs.map((tab) => (
           <button
             key={tab.key}
-            onClick={() => { setStatusFilter(tab.key); setPage(1); }}
+            type="button"
+            onClick={() => {
+              setStatusFilter(tab.key);
+              setPage(1);
+            }}
             className={cn(
-              "px-4 py-2 text-sm rounded-lg font-medium transition-colors cursor-pointer",
+              "min-h-[44px] rounded-[2px] border px-4 py-2 text-xs font-medium uppercase tracking-[0.12em] transition-colors md:min-h-[38px]",
               statusFilter === tab.key
-                ? "bg-primary-800 text-white"
-                : "bg-white text-gray-600 hover:bg-gray-100 border border-gray-200"
+                ? "border-cta bg-cta font-semibold text-cta-fg"
+                : "border-line bg-surface text-fg-secondary hover:border-line-strong hover:text-fg"
             )}
           >
             {tab.label}
@@ -221,11 +248,8 @@ export default function AdminOrdersPage() {
         ))}
       </div>
 
-      {/* Table */}
       {loading ? (
-        <div className="flex items-center justify-center h-40">
-          <div className="animate-pulse text-gray-400">Đang tải...</div>
-        </div>
+        <Skeleton className="h-72 w-full rounded-[2px]" />
       ) : (
         <DataTable
           columns={columns}
@@ -237,63 +261,86 @@ export default function AdminOrdersPage() {
         />
       )}
 
-      {/* Order Detail Modal */}
-      {selectedOrder && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center">
-          <div className="absolute inset-0 bg-black/50" onClick={() => setSelectedOrder(null)} />
-          <div className="relative bg-white rounded-lg shadow-xl w-full max-w-2xl mx-4 max-h-[80vh] overflow-y-auto">
-            <div className="sticky top-0 bg-white border-b border-gray-200 px-6 py-4 flex items-center justify-between">
-              <h3 className="text-lg font-semibold">Đơn hàng #{selectedOrder.code}</h3>
-              <button onClick={() => setSelectedOrder(null)} className="p-1 rounded hover:bg-gray-100 cursor-pointer">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <div className="p-6 space-y-4">
-              <div className="grid grid-cols-2 gap-4 text-sm">
-                <div>
-                  <p className="text-gray-500">Khách hàng</p>
-                  <p className="font-medium">{selectedOrder.shippingName}</p>
-                </div>
-                <div>
-                  <p className="text-gray-500">SĐT</p>
-                  <p className="font-medium">{selectedOrder.shippingPhone}</p>
-                </div>
-                <div className="col-span-2">
-                  <p className="text-gray-500">Địa chỉ</p>
-                  <p className="font-medium">{selectedOrder.shippingAddress}</p>
-                </div>
-                <div>
-                  <p className="text-gray-500">Trạng thái</p>
-                  <span className={`inline-block px-2 py-0.5 rounded text-xs font-medium ${statusColors[selectedOrder.status]}`}>
-                    {statusLabels[selectedOrder.status]}
-                  </span>
-                </div>
-                <div>
-                  <p className="text-gray-500">Tổng tiền</p>
-                  <p className="font-bold text-lg">{formatPrice(Number(selectedOrder.total))}</p>
+      <AdminModal
+        open={Boolean(selectedOrder)}
+        onClose={() => setSelectedOrder(null)}
+        title={selectedOrder ? `Đơn hàng #${selectedOrder.code}` : ""}
+        maxWidth="max-w-2xl"
+      >
+        {selectedOrder && (
+          <div className="space-y-5">
+            <div className="grid grid-cols-1 gap-4 rounded-[2px] border border-line bg-elevated p-4 text-sm sm:grid-cols-2">
+              <div>
+                <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-fg-muted">
+                  Khách hàng
+                </p>
+                <p className="mt-1 font-medium text-fg">{selectedOrder.shippingName}</p>
+              </div>
+              <div>
+                <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-fg-muted">
+                  SĐT
+                </p>
+                <p className="mt-1 font-mono tabular-nums text-fg">
+                  {selectedOrder.shippingPhone}
+                </p>
+              </div>
+              <div className="sm:col-span-2">
+                <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-fg-muted">
+                  Địa chỉ
+                </p>
+                <p className="mt-1 text-fg-secondary">{selectedOrder.shippingAddress}</p>
+              </div>
+              <div>
+                <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-fg-muted">
+                  Trạng thái
+                </p>
+                <div className="mt-1">
+                  <StatusPill tone={orderStatusTone(selectedOrder.status)}>
+                    {statusLabels[selectedOrder.status] || selectedOrder.status}
+                  </StatusPill>
                 </div>
               </div>
-
               <div>
-                <h4 className="font-medium text-gray-900 mb-2">Sản phẩm</h4>
-                <div className="space-y-3">
-                  {selectedOrder.items.map((item) => (
-                    <div key={item.id} className="flex items-center gap-3 p-3 bg-gray-50 rounded-lg">
-                      <img src={item.image} alt={item.productName} className="w-12 h-12 rounded object-cover" />
-                      <div className="flex-1 min-w-0">
-                        <p className="text-sm font-medium truncate">{item.productName}</p>
-                        <p className="text-xs text-gray-500">{item.variantName} × {item.quantity}</p>
-                      </div>
-                      <p className="text-sm font-medium">{formatPrice(Number(item.subtotal))}</p>
+                <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-fg-muted">
+                  Tổng tiền
+                </p>
+                <p className="mt-1 font-mono text-lg font-semibold tabular-nums text-fg">
+                  {formatPrice(Number(selectedOrder.total))}
+                </p>
+              </div>
+            </div>
+
+            <div>
+              <h4 className="mb-3 font-display text-lg font-medium text-fg">Sản phẩm</h4>
+              <div className="space-y-2.5">
+                {selectedOrder.items.map((item) => (
+                  <div
+                    key={item.id}
+                    className="flex items-center gap-3 rounded-[2px] border border-line bg-elevated p-3"
+                  >
+                    <img
+                      src={resolveProductImage(item.image, item.productName)}
+                      alt={item.productName}
+                      className="h-14 w-11 shrink-0 rounded-[2px] border border-line object-cover"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-medium text-fg">
+                        {item.productName}
+                      </p>
+                      <p className="font-mono text-xs text-fg-muted">
+                        {item.variantName} × {item.quantity}
+                      </p>
                     </div>
-                  ))}
-                </div>
+                    <p className="font-mono text-sm font-semibold tabular-nums text-fg">
+                      {formatPrice(Number(item.subtotal))}
+                    </p>
+                  </div>
+                ))}
               </div>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </AdminModal>
     </div>
   );
 }
-

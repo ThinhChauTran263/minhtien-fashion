@@ -263,7 +263,7 @@ model Order {
   status          OrderStatus   @default(PENDING)
   paymentMethod   PaymentMethod
   paymentStatus   PaymentStatus @default(PENDING)
-  paymentRef      String?
+  paymentRef      String?     @unique
   note            String?
   stockDeducted   Boolean       @default(false)
   stockRestored   Boolean       @default(false)
@@ -447,6 +447,7 @@ model PointHistory {
   createdAt   DateTime  @default(now())
 
   @@index([userId])
+  @@unique([orderId, type])
 }
 
 enum PointType {
@@ -597,6 +598,7 @@ model Banner {
   id        String   @id @default(cuid())
   title     String
   image     String
+  imageMobile String?
   link      String?
   position  String   @default("home_hero")
   order     Int      @default(0)

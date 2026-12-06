@@ -2,6 +2,7 @@ import { Request, Response, NextFunction } from "express";
 import jwt from "jsonwebtoken";
 import { env } from "../config/env";
 import { prisma } from "../config/database";
+import { redis } from "../config/redis";
 import { AppError } from "./error.middleware";
 import { ACCESS_TOKEN_COOKIE, getCookieValue } from "../utils/auth-cookies";
 
@@ -44,6 +45,7 @@ export const authMiddleware = async (
       userId: string;
       email: string;
       role: string;
+      tv?: number;
     };
 
     const user = await prisma.user.findUnique({
@@ -56,6 +58,14 @@ export const authMiddleware = async (
     }
     if (user.isLocked) {
       throw new AppError("Unauthorized - User locked", 401);
+    }
+
+    // C3: access token cấp trước lần revoke session gần nhất => loại ngay.
+    // Token legacy (không có tv) chỉ còn hiệu lực khi user chưa từng bị revoke.
+    const currentVersion = Number((await redis.get(`sessver:${user.id}`)) ?? 0);
+    const tokenVersion = decoded.tv ?? 0;
+    if (currentVersion > 0 && tokenVersion !== currentVersion) {
+      throw new AppError("Unauthorized - Session revoked", 401);
     }
 
     req.user = { id: user.id, email: user.email, role: user.role };
@@ -88,6 +98,7 @@ export const optionalAuth = async (
       userId: string;
       email: string;
       role: string;
+      tv?: number;
     };
 
     const user = await prisma.user.findUnique({
@@ -95,8 +106,13 @@ export const optionalAuth = async (
       select: { id: true, email: true, role: true, deletedAt: true, isLocked: true },
     });
 
+    // C3: token cấp trước lần revoke gần nhất => coi như không có user (guest flow).
     if (user && !user.deletedAt && !user.isLocked) {
-      req.user = { id: user.id, email: user.email, role: user.role };
+      const currentVersion = Number((await redis.get(`sessver:${user.id}`)) ?? 0);
+      const tokenVersion = decoded.tv ?? 0;
+      if (currentVersion === 0 || tokenVersion === currentVersion) {
+        req.user = { id: user.id, email: user.email, role: user.role };
+      }
     }
     next();
   } catch {
@@ -116,4 +132,17 @@ export const adminMiddleware = (
     return next(new AppError("Forbidden - Admin access required", 403));
   }
   next();
+};
+
+// C8: phân quyền mịn - route nhạy cảm chỉ ADMIN (gán role, gift card, settings, xoá user).
+export const requireRole = (...roles: string[]) => {
+  return (req: AuthRequest, _res: Response, next: NextFunction) => {
+    if (!req.user) {
+      return next(new AppError("Unauthorized", 401));
+    }
+    if (!roles.includes(req.user.role)) {
+      return next(new AppError("Forbidden - Insufficient role", 403));
+    }
+    next();
+  };
 };

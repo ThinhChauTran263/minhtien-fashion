@@ -31,12 +31,15 @@ router.post("/send", async (req, res, next) => {
 router.post("/grant-points", async (req, res, next) => {
   try {
     const { userId, points, description } = req.body;
-    if (!userId || !points) {
-      throw new AppError("Thiáº¿u userId hoáº·c points", 400);
+    // Sweep: points phải là int dương hữu hạn — NaN → Prisma 500; số âm →
+    // vô tình trừ điểm user qua endpoint "tặng điểm".
+    const pointsNum = Number(points);
+    if (typeof userId !== "string" || !userId || !Number.isInteger(pointsNum) || pointsNum <= 0) {
+      throw new AppError("userId hoặc points không hợp lệ", 400);
     }
     const result = await loyaltyService.grantBonus(
       userId,
-      Number(points),
+      pointsNum,
       description || "QuÃ  táº·ng tá»« shop"
     );
     res.json({ success: true, data: result });

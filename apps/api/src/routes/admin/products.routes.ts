@@ -4,6 +4,7 @@ import { prisma } from "../../config/database";
 import { slugify, generateSku } from "../../utils/slug";
 import { AppError } from "../../middlewares/error.middleware";
 import { cacheService } from "../../services/cache.service";
+import { stockService } from "../../services/stock.service";
 import { searchQueue } from "../../config/queue";
 
 const router = Router();
@@ -27,8 +28,11 @@ function enqueueProductSearchDelete(productId: string) {
 // GET /api/admin/products
 router.get("/", async (req, res, next) => {
   try {
-    const page = Number(req.query.page ?? 1);
-    const limit = Math.min(Number(req.query.limit ?? 20), 100);
+    // F26: clamp page/limit (NaN/âm/limit khủng → giới hạn, không Prisma 500/full scan).
+    const rawPage = Number(req.query.page ?? 1);
+    const rawLimit = Number(req.query.limit ?? 20);
+    const page = Number.isFinite(rawPage) ? Math.max(1, Math.floor(rawPage)) : 1;
+    const limit = Number.isFinite(rawLimit) ? Math.min(100, Math.max(1, Math.floor(rawLimit))) : 20;
     const search = req.query.q as string;
 
     const where = search
@@ -281,17 +285,42 @@ router.delete("/:id", async (req, res, next) => {
   }
 });
 
+// F22: schema cho PATCH variant — chặn stock/price âm, chặn field lạ.
+const variantPatchSchema = z.object({
+  stock: z.number().int().min(0).optional(),
+  price: z.number().int().min(0).optional(),
+  isActive: z.boolean().optional(),
+});
+
 // PATCH /api/admin/products/:id/variants/:vid
 router.patch("/:id/variants/:vid", async (req, res, next) => {
   try {
-    const variant = await prisma.productVariant.update({
-      where: { id: req.params.vid },
-      data: {
-        stock: req.body.stock,
-        price: req.body.price,
-        isActive: req.body.isActive,
-      },
-      include: { product: { select: { slug: true } } },
+    const data = variantPatchSchema.parse(req.body);
+    if (Object.keys(data).length === 0) {
+      throw new AppError("Không có gì để cập nhật", 400);
+    }
+
+    const variant = await prisma.$transaction(async (tx) => {
+      // F22: scope theo productId — vid không thuộc product này → 404.
+      const existing = await tx.productVariant.findFirst({
+        where: { id: req.params.vid, productId: req.params.id },
+        include: { product: { select: { slug: true } } },
+      });
+      if (!existing) throw new AppError("Biến thể không thuộc sản phẩm này", 404);
+
+      // F22: stock tuyệt đối đi qua manualAdjust (FOR UPDATE + ghi ledger
+      // MANUAL_ADJUST) thay vì update thô bypass stockService.
+      if (data.stock !== undefined) {
+        await stockService.manualAdjust(tx, existing.id, data.stock, "admin");
+      }
+      return tx.productVariant.update({
+        where: { id: existing.id },
+        data: {
+          ...(data.price !== undefined ? { price: data.price } : {}),
+          ...(data.isActive !== undefined ? { isActive: data.isActive } : {}),
+        },
+        include: { product: { select: { slug: true } } },
+      });
     });
     await cacheService.del(
       cacheService.keys.productBySlug(variant.product.slug),
@@ -300,6 +329,9 @@ router.patch("/:id/variants/:vid", async (req, res, next) => {
     await enqueueProductSearchUpsert(variant.productId);
     res.json({ success: true, data: variant });
   } catch (err) {
+    if (err instanceof z.ZodError) {
+      return next(new AppError(err.errors[0].message, 400));
+    }
     next(err);
   }
 });

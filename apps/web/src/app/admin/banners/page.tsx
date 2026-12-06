@@ -1,9 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Plus, Pencil, Trash2, X } from "lucide-react";
+import { Plus, Pencil, Trash2 } from "lucide-react";
+import { toast } from "sonner";
 import { adminApi } from "@/lib/api";
+import { resolveProductImage } from "@/lib/catalog-media";
 import { ConfirmDialog } from "@/components/admin/confirm-dialog";
+import { AdminModal, AdminPageHeader, StatusPill } from "@/components/admin/admin-ui";
+import { Button, Skeleton } from "@/components/ui";
 
 interface Banner {
   id: string;
@@ -49,7 +53,7 @@ export default function AdminBannerPage() {
       const res = await adminApi.getBanners();
       setBanners(res.data.data);
     } catch {
-      // silent
+      toast.error("Không tải được banner");
     } finally {
       setLoading(false);
     }
@@ -95,13 +99,15 @@ export default function AdminBannerPage() {
 
       if (editingId) {
         await adminApi.updateBanner(editingId, payload);
+        toast.success("Đã cập nhật banner");
       } else {
         await adminApi.createBanner(payload);
+        toast.success("Đã tạo banner");
       }
       setShowForm(false);
       fetchBanners();
     } catch (err: any) {
-      setFormError(err.response?.data?.message || "Có l�i xảy ra");
+      setFormError(err.response?.data?.message || "Có lỗi xảy ra");
     } finally {
       setSubmitting(false);
     }
@@ -112,10 +118,11 @@ export default function AdminBannerPage() {
     setDeleting(true);
     try {
       await adminApi.deleteBanner(deleteId);
+      toast.success("Đã xóa banner");
       setDeleteId(null);
       fetchBanners();
     } catch {
-      // silent
+      toast.error("Không xóa được banner");
     } finally {
       setDeleting(false);
     }
@@ -123,69 +130,80 @@ export default function AdminBannerPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-gray-900">Quản lý Banner</h1>
-        <button onClick={openCreate} className="btn-primary inline-flex items-center gap-2 cursor-pointer">
-          <Plus className="w-4 h-4" />
-          Thêm banner
-        </button>
-      </div>
+      <AdminPageHeader
+        overline="Campaign Visuals"
+        title="Quản lý Banner"
+        subtitle="Cấu hình ảnh chiến dịch trang chủ và trang danh mục."
+        actions={
+          <Button type="button" onClick={openCreate}>
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            <span>Thêm banner</span>
+          </Button>
+        }
+      />
 
       {loading ? (
-        <div className="flex items-center justify-center h-40">
-          <div className="animate-pulse text-gray-400">Đang tải...</div>
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          {[1, 2].map((i) => (
+            <Skeleton key={i} className="h-56 rounded-[2px]" />
+          ))}
         </div>
       ) : banners.length === 0 ? (
-        <div className="bg-white rounded-lg shadow-sm p-8 text-center text-gray-400">
+        <div className="rounded-[2px] border border-line bg-surface p-12 text-center text-sm text-fg-muted">
           Chưa có banner nào
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {banners.map((banner) => (
-            <div key={banner.id} className="bg-white rounded-lg shadow-sm overflow-hidden">
-              {/* Image Preview */}
-              <div className="relative aspect-[16/6] bg-gray-100">
+            <div
+              key={banner.id}
+              className="overflow-hidden rounded-[2px] border border-line bg-surface"
+            >
+              <div className="relative aspect-[16/6] bg-elevated">
                 <img
-                  src={banner.image}
+                  src={resolveProductImage(banner.image, "hero-desktop")}
                   alt={banner.title}
-                  className="w-full h-full object-cover"
-                  onError={(e) => {
-                    (e.target as HTMLImageElement).src = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='150' fill='%23f3f4f6'%3E%3Crect width='400' height='150'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' fill='%239ca3af' font-size='14'%3EKhông tải �ược ảnh%3C/text%3E%3C/svg%3E";
-                  }}
+                  className="h-full w-full object-cover"
                 />
                 {!banner.isActive && (
-                  <div className="absolute top-2 left-2 px-2 py-0.5 bg-gray-800/70 text-white text-xs rounded">
-                    Ẩn
+                  <div className="absolute left-3 top-3">
+                    <StatusPill tone="muted">Ẩn</StatusPill>
                   </div>
                 )}
               </div>
 
-              {/* Info */}
-              <div className="p-4">
-                <div className="flex items-start justify-between">
-                  <div>
-                    <h3 className="font-medium text-gray-900">{banner.title}</h3>
-                    <p className="text-xs text-gray-500 mt-1">
-                      {positionLabels[banner.position] || banner.position} ⬢ Thứ tự: {banner.order}
+              <div className="flex items-start justify-between gap-3 p-4">
+                <div className="min-w-0">
+                  <h3 className="font-display text-lg font-medium text-fg">
+                    {banner.title}
+                  </h3>
+                  <p className="mt-1 font-mono text-xs text-fg-secondary">
+                    {positionLabels[banner.position] || banner.position} · Thứ tự:{" "}
+                    {banner.order}
+                  </p>
+                  {banner.link && (
+                    <p className="mt-0.5 max-w-[240px] truncate font-mono text-xs text-fg-muted">
+                      {banner.link}
                     </p>
-                    {banner.link && (
-                      <p className="text-xs text-gray-400 mt-0.5 truncate max-w-[200px]">{banner.link}</p>
-                    )}
-                  </div>
-                  <div className="flex items-center gap-1">
-                    <button
-                      onClick={() => openEdit(banner)}
-                      className="p-1.5 rounded hover:bg-gray-100 text-gray-500 hover:text-primary-800 transition-colors cursor-pointer"
-                    >
-                      <Pencil className="w-4 h-4" />
-                    </button>
-                    <button
-                      onClick={() => setDeleteId(banner.id)}
-                      className="p-1.5 rounded hover:bg-red-50 text-gray-500 hover:text-red-600 transition-colors cursor-pointer"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </div>
+                  )}
+                </div>
+                <div className="flex shrink-0 items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => openEdit(banner)}
+                    aria-label="Sửa banner"
+                    className="flex min-h-[40px] min-w-[40px] items-center justify-center rounded-[2px] text-fg-secondary hover:bg-tint hover:text-bronze"
+                  >
+                    <Pencil className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDeleteId(banner.id)}
+                    aria-label="Xóa banner"
+                    className="flex min-h-[40px] min-w-[40px] items-center justify-center rounded-[2px] text-fg-secondary hover:bg-error-light hover:text-error"
+                  >
+                    <Trash2 className="h-4 w-4" aria-hidden="true" />
+                  </button>
                 </div>
               </div>
             </div>
@@ -193,115 +211,118 @@ export default function AdminBannerPage() {
         </div>
       )}
 
-      {/* Form Modal */}
-      {showForm && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center">
-          <div className="absolute inset-0 bg-black/50" onClick={() => setShowForm(false)} />
-          <div className="relative bg-white rounded-lg shadow-xl w-full max-w-lg mx-4 max-h-[85vh] overflow-y-auto">
-            <div className="sticky top-0 bg-white border-b border-gray-200 px-6 py-4 flex items-center justify-between">
-              <h3 className="text-lg font-semibold">{editingId ? "Sửa banner" : "Thêm banner"}</h3>
-              <button onClick={() => setShowForm(false)} className="p-1 rounded hover:bg-gray-100 cursor-pointer">
-                <X className="w-5 h-5" />
-              </button>
+      <AdminModal
+        open={showForm}
+        onClose={() => setShowForm(false)}
+        title={editingId ? "Sửa banner" : "Thêm banner"}
+      >
+        <form onSubmit={handleSubmit} className="space-y-4">
+          {formError && (
+            <div className="rounded-[2px] border border-error/35 bg-error-light p-3 text-sm text-error">
+              {formError}
             </div>
-            <form onSubmit={handleSubmit} className="p-6 space-y-4">
-              {formError && (
-                <div className="p-3 bg-red-50 border border-red-200 rounded-md text-sm text-red-600">{formError}</div>
-              )}
+          )}
 
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Tiêu �ề *</label>
-                <input
-                  value={form.title}
-                  onChange={(e) => setForm({ ...form, title: e.target.value })}
-                  className="input"
-                  placeholder="Banner khuyến mãi hè"
-                  required
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">URL ảnh *</label>
-                <input
-                  type="url"
-                  value={form.image}
-                  onChange={(e) => setForm({ ...form, image: e.target.value })}
-                  className="input"
-                  placeholder="https://example.com/banner.jpg"
-                  required
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">URL ảnh mobile</label>
-                <input
-                  type="url"
-                  value={form.imageMobile}
-                  onChange={(e) => setForm({ ...form, imageMobile: e.target.value })}
-                  className="input"
-                  placeholder="https://example.com/banner-mobile.jpg"
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Link �ích</label>
-                <input
-                  value={form.link}
-                  onChange={(e) => setForm({ ...form, link: e.target.value })}
-                  className="input"
-                  placeholder="/ao-co-co"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">V�9 trí *</label>
-                  <select
-                    value={form.position}
-                    onChange={(e) => setForm({ ...form, position: e.target.value })}
-                    className="input"
-                  >
-                    <option value="home-hero">Trang chủ - Hero</option>
-                    <option value="home-sub">Trang chủ - Phụ</option>
-                    <option value="category-top">Danh mục - Đầu trang</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Thứ tự</label>
-                  <input
-                    type="number"
-                    value={form.order}
-                    onChange={(e) => setForm({ ...form, order: Number(e.target.value) })}
-                    className="input"
-                    min={0}
-                  />
-                </div>
-              </div>
-
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={form.isActive}
-                  onChange={(e) => setForm({ ...form, isActive: e.target.checked })}
-                  className="w-4 h-4 rounded border-gray-300"
-                />
-                <span className="text-sm text-gray-700">HiỒn th�9</span>
-              </label>
-
-              <div className="flex items-center gap-3 pt-2">
-                <button type="submit" disabled={submitting} className="btn-primary cursor-pointer">
-                  {submitting ? "Đang lưu..." : editingId ? "Cập nhật" : "Tạo banner"}
-                </button>
-                <button type="button" onClick={() => setShowForm(false)} className="btn-outline cursor-pointer">
-                  Huỷ
-                </button>
-              </div>
-            </form>
+          <div>
+            <label className="mb-1.5 block text-sm font-medium text-fg-secondary">
+              Tiêu đề *
+            </label>
+            <input
+              value={form.title}
+              onChange={(e) => setForm({ ...form, title: e.target.value })}
+              className="input"
+              placeholder="Banner khuyến mãi hè"
+              required
+            />
           </div>
-        </div>
-      )}
 
-      {/* Delete confirm */}
+          <div>
+            <label className="mb-1.5 block text-sm font-medium text-fg-secondary">
+              URL ảnh *
+            </label>
+            <input
+              value={form.image}
+              onChange={(e) => setForm({ ...form, image: e.target.value })}
+              className="input"
+              placeholder="/media/hero-light-desktop.png"
+              required
+            />
+          </div>
+
+          <div>
+            <label className="mb-1.5 block text-sm font-medium text-fg-secondary">
+              URL ảnh mobile
+            </label>
+            <input
+              value={form.imageMobile}
+              onChange={(e) => setForm({ ...form, imageMobile: e.target.value })}
+              className="input"
+              placeholder="/media/hero-light-mobile.png"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1.5 block text-sm font-medium text-fg-secondary">
+              Link đích
+            </label>
+            <input
+              value={form.link}
+              onChange={(e) => setForm({ ...form, link: e.target.value })}
+              className="input"
+              placeholder="/ao-co-co"
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="mb-1.5 block text-sm font-medium text-fg-secondary">
+                Vị trí *
+              </label>
+              <select
+                value={form.position}
+                onChange={(e) => setForm({ ...form, position: e.target.value })}
+                className="input"
+              >
+                <option value="home-hero">Trang chủ - Hero</option>
+                <option value="home-sub">Trang chủ - Phụ</option>
+                <option value="category-top">Danh mục - Đầu trang</option>
+              </select>
+            </div>
+            <div>
+              <label className="mb-1.5 block text-sm font-medium text-fg-secondary">
+                Thứ tự
+              </label>
+              <input
+                type="number"
+                value={form.order}
+                onChange={(e) => setForm({ ...form, order: Number(e.target.value) })}
+                className="input font-mono tabular-nums"
+                min={0}
+              />
+            </div>
+          </div>
+
+          <label className="flex min-h-[44px] cursor-pointer items-center gap-2.5 text-sm text-fg-secondary">
+            <input
+              type="checkbox"
+              checked={form.isActive}
+              onChange={(e) => setForm({ ...form, isActive: e.target.checked })}
+              className="h-4 w-4 rounded-[2px] accent-bronze"
+            />
+            <span>Hiển thị</span>
+          </label>
+
+          <div className="flex justify-end gap-3 border-t border-line pt-4">
+            <Button type="button" variant="secondary" onClick={() => setShowForm(false)}>
+              Huỷ
+            </Button>
+            <Button type="submit" loading={submitting}>
+              {submitting ? "Đang lưu..." : editingId ? "Cập nhật" : "Tạo banner"}
+            </Button>
+          </div>
+        </form>
+      </AdminModal>
+
       <ConfirmDialog
         open={!!deleteId}
         title="Xóa banner"
@@ -313,4 +334,3 @@ export default function AdminBannerPage() {
     </div>
   );
 }
-

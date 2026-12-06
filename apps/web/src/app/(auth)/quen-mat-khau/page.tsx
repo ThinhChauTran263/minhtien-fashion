@@ -2,9 +2,12 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Mail, ArrowLeft, CheckCircle2 } from "lucide-react";
+import { Mail, ArrowLeft, CheckCircle2, ShieldCheck, KeyRound, Clock } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { authApi } from "@/lib/api";
+import { MEDIA_HERO, MEDIA_HERO_LIGHT } from "@/lib/catalog-media";
+import { AuthSplitShell } from "@/components/auth/auth-split-shell";
+import { Button, Input } from "@/components/ui";
 
 export default function ForgotPasswordPage() {
   const t = useTranslations("auth");
@@ -29,69 +32,87 @@ export default function ForgotPasswordPage() {
   };
 
   return (
-    <div className="container-page py-12 lg:py-16">
-      <div className="max-w-md mx-auto bg-white rounded-lg border border-gray-100 shadow-sm p-8">
-        <Link
-          href="/login"
-          className="inline-flex items-center gap-1 text-sm text-gray-500 hover:text-primary-800 mb-6 cursor-pointer"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          {t("backToLogin")}
-        </Link>
+    <AuthSplitShell
+      lightMediaSrc={MEDIA_HERO_LIGHT.desktop}
+      darkMediaSrc={MEDIA_HERO.desktop}
+      mediaAlt="Minh Tiến Account Recovery"
+      overline={t("sideOverline")}
+      title={
+        <>
+          {t("recoverySidePrefix")}{" "}
+          <span className="italic text-[#C5B392]">{t("recoverySideAccent")}</span>
+        </>
+      }
+      description={t("recoverySideText")}
+      highlights={[
+        { icon: <KeyRound className="h-4 w-4" aria-hidden="true" />, text: t("recoveryPoint1") },
+        { icon: <Clock className="h-4 w-4" aria-hidden="true" />, text: t("recoveryPoint2") },
+        { icon: <ShieldCheck className="h-4 w-4" aria-hidden="true" />, text: t("sidePoint3") },
+      ]}
+    >
+      <Link
+        href="/dang-nhap"
+        className="mb-5 inline-flex min-h-[44px] items-center gap-2 text-sm font-medium text-fg-secondary transition-colors hover:text-fg"
+      >
+        <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+        {t("backToLogin")}
+      </Link>
 
-        {submitted ? (
-          <div className="text-center">
-            <div className="w-14 h-14 mx-auto mb-4 rounded-full bg-green-100 flex items-center justify-center">
-              <CheckCircle2 className="w-8 h-8 text-green-600" />
-            </div>
-            <h1 className="text-xl font-bold text-gray-900">{t("forgotSent")}</h1>
-            <p
-              className="mt-2 text-sm text-gray-500"
-              dangerouslySetInnerHTML={{ __html: t("forgotSentText", { email }) }}
-            />
-            <Link href="/login" className="mt-6 btn-primary inline-block cursor-pointer">
-              {t("forgotBackHome")}
-            </Link>
+      {submitted ? (
+        <div className="py-4 text-center">
+          <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-[2px] border border-bronze/40 bg-bronze/10">
+            <CheckCircle2 className="h-7 w-7 text-bronze" aria-hidden="true" />
           </div>
-        ) : (
-          <>
-            <h1 className="text-2xl font-bold text-gray-900">{t("forgotTitle")}</h1>
-            <p className="mt-2 text-sm text-gray-500">{t("forgotText")}</p>
+          <h1 className="font-display text-3xl font-medium text-fg">{t("forgotSent")}</h1>
+          <p className="mt-3 text-sm leading-6 text-fg-secondary [&>b]:text-fg">
+            {t.rich("forgotSentText", {
+              email,
+              b: (chunks) => <b>{chunks}</b>,
+            })}
+          </p>
+          <Link href="/dang-nhap" className="btn-primary mt-7 w-full">
+            {t("forgotBackHome")}
+          </Link>
+        </div>
+      ) : (
+        <>
+          <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-bronze">
+            {t("forgotOverline")}
+          </p>
+          <h1 className="mt-2.5 font-display text-3xl font-medium text-fg">
+            {t("forgotTitle")}
+          </h1>
+          <p className="mt-2 text-sm leading-6 text-fg-secondary">{t("forgotText")}</p>
 
-            <form onSubmit={handleSubmit} className="mt-6 space-y-4">
-              {error && (
-                <div className="p-3 bg-red-50 border border-red-200 rounded-md text-sm text-red-600">
-                  {error}
-                </div>
-              )}
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">{tCommon("email")}</label>
-                <div className="relative">
-                  <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-                  <input
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    className="input pl-10"
-                    placeholder={t("emailPlaceholder")}
-                    required
-                  />
-                </div>
-              </div>
-
-              <button
-                type="submit"
-                disabled={submitting}
-                className="btn-primary w-full cursor-pointer"
+          <form onSubmit={handleSubmit} className="mt-7 space-y-5">
+            {error && (
+              <div
+                role="alert"
+                className="rounded-[2px] border border-error/30 bg-error-light px-4 py-3 text-sm text-error"
               >
-                {submitting ? tCommon("submitting") : t("forgotSubmit")}
-              </button>
-            </form>
-          </>
-        )}
-      </div>
-    </div>
+                {error}
+              </div>
+            )}
+
+            <Input
+              id="forgot-email"
+              name="email"
+              type="email"
+              required
+              autoComplete="email"
+              label={tCommon("email")}
+              icon={<Mail className="h-4 w-4" aria-hidden="true" />}
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder={t("emailPlaceholder")}
+            />
+
+            <Button type="submit" loading={submitting} fullWidth size="lg">
+              {submitting ? tCommon("submitting") : t("forgotSubmit")}
+            </Button>
+          </form>
+        </>
+      )}
+    </AuthSplitShell>
   );
 }
-

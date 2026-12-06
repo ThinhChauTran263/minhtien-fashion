@@ -2,9 +2,135 @@
 @tailwind components;
 @tailwind utilities;
 
+:root,
+[data-theme="light"] {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-editorial: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+
+  /* Maison Daylight (Light, default — Dior / Louis Vuitton gallery purity) */
+  --rgb-canvas: 255 255 255;
+  --rgb-elevated: 247 245 240;
+  --rgb-surface: 250 249 246;
+  --rgb-subtle: 239 236 229;
+  --rgb-fg: 10 10 11;
+  --rgb-fg-secondary: 68 68 72;
+  --rgb-fg-muted: 112 110 106;
+  --rgb-cta: 10 10 11;
+  --rgb-cta-fg: 255 255 255;
+  --rgb-accent: 140 120 83;
+  --rgb-accent-bright: 168 148 110;
+  --rgb-accent-deep: 107 90 60;
+  --rgb-on-accent: 255 255 255;
+  --rgb-ice: 112 110 106;
+  --border-line: rgba(10, 10, 11, 0.1);
+  --border-strong: rgba(10, 10, 11, 0.28);
+  --tint-hover: rgba(10, 10, 11, 0.04);
+
+  --glass-bg: rgba(255, 255, 255, 0.84);
+  --glass-rim: rgba(255, 255, 255, 0.9);
+  --glass-shadow: rgba(10, 10, 11, 0.08);
+
+  /* Glisse Liquid Glass (Maison Light) */
+  --lg-fill: #0A0A0B;
+  --lg-foreground: #0A0A0B;
+  --lg-muted: #444448;
+  --lg-glass: rgba(255, 255, 255, 0.82);
+  --lg-glass-active: rgba(247, 245, 240, 0.94);
+  --lg-glass-clear: rgba(255, 255, 255, 0.48);
+  --lg-glass-clear-active: rgba(255, 255, 255, 0.68);
+  --lg-sidebar-glass: rgba(250, 249, 246, 0.92);
+  --lg-field-glass: rgba(250, 249, 246, 0.9);
+  --lg-field-glass-active: rgba(255, 255, 255, 0.98);
+  --lg-surface: rgba(255, 255, 255, 0.96);
+  --lg-surface-edge: rgba(10, 10, 11, 0.1);
+  --lg-edge: rgba(10, 10, 11, 0.12);
+  --lg-shadow: rgba(10, 10, 11, 0.09);
+  --lg-highlight: rgba(140, 120, 83, 0.1);
+  --lg-hover: rgba(10, 10, 11, 0.04);
+  --lg-separator: rgba(10, 10, 11, 0.1);
+  --lg-ring: rgba(10, 10, 11, 0.45);
+  --lg-on: #0A0A0B;
+  --lg-off: rgba(10, 10, 11, 0.16);
+  --lg-destructive: #B91C1C;
+  --lg-blur: 20px;
+  --lg-rim-shine: 0.22;
+  --lg-glass-dispersion: 0.35;
+  --lg-corner-shape: round;
+}
+
+[data-theme="dark"] {
+  /* Maison Nocturne (Dark — deep Parisian velvet noir) */
+  --rgb-canvas: 10 10 11;
+  --rgb-elevated: 17 17 19;
+  --rgb-surface: 22 22 25;
+  --rgb-subtle: 31 31 35;
+  --rgb-fg: 247 245 240;
+  --rgb-fg-secondary: 184 180 172;
+  --rgb-fg-muted: 138 134 126;
+  --rgb-cta: 247 245 240;
+  --rgb-cta-fg: 10 10 11;
+  --rgb-accent: 197 179 146;
+  --rgb-accent-bright: 218 203 176;
+  --rgb-accent-deep: 150 132 100;
+  --rgb-on-accent: 10 10 11;
+  --rgb-ice: 184 180 172;
+  --border-line: rgba(247, 245, 240, 0.12);
+  --border-strong: rgba(247, 245, 240, 0.28);
+  --tint-hover: rgba(247, 245, 240, 0.06);
+
+  --glass-bg: rgba(10, 10, 11, 0.8);
+  --glass-rim: rgba(247, 245, 240, 0.12);
+  --glass-shadow: rgba(0, 0, 0, 0.45);
+
+  /* Glisse Liquid Glass (Maison Nocturne) */
+  --lg-fill: #F7F5F0;
+  --lg-foreground: #F7F5F0;
+  --lg-muted: #B8B4AC;
+  --lg-glass: rgba(17, 17, 19, 0.8);
+  --lg-glass-active: rgba(31, 31, 35, 0.92);
+  --lg-glass-clear: rgba(17, 17, 19, 0.48);
+  --lg-glass-clear-active: rgba(31, 31, 35, 0.68);
+  --lg-sidebar-glass: rgba(10, 10, 11, 0.88);
+  --lg-field-glass: rgba(22, 22, 25, 0.82);
+  --lg-field-glass-active: rgba(31, 31, 35, 0.94);
+  --lg-surface: rgba(17, 17, 19, 0.95);
+  --lg-surface-edge: rgba(247, 245, 240, 0.12);
+  --lg-edge: rgba(247, 245, 240, 0.14);
+  --lg-shadow: rgba(0, 0, 0, 0.45);
+  --lg-highlight: rgba(197, 179, 146, 0.14);
+  --lg-hover: rgba(247, 245, 240, 0.06);
+  --lg-separator: rgba(247, 245, 240, 0.12);
+  --lg-ring: rgba(197, 179, 146, 0.6);
+  --lg-on: #C5B392;
+  --lg-off: rgba(247, 245, 240, 0.16);
+  --lg-destructive: #EF4444;
+  --lg-blur: 20px;
+  --lg-rim-shine: 0.18;
+  --lg-glass-dispersion: 0.35;
+  --lg-corner-shape: round;
+}
+
 @layer base {
+  html,
+  body,
+  * {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  html::-webkit-scrollbar,
+  body::-webkit-scrollbar,
+  *::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+
   html {
-    scroll-behavior: smooth;
+    background-color: rgb(var(--rgb-canvas));
+    color: rgb(var(--rgb-fg));
+    overflow-x: clip;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     -webkit-tap-highlight-color: transparent;
@@ -21,8 +147,12 @@
   }
 
   body {
-    @apply bg-surface-secondary font-sans text-primary-900 antialiased;
-    overscroll-behavior: contain;
+    @apply bg-canvas font-sans text-fg antialiased;
+    background-color: rgb(var(--rgb-canvas));
+    color: rgb(var(--rgb-fg));
+    overflow-x: clip;
+    overscroll-behavior-y: contain;
+    transition: background-color 220ms var(--ease-out), color 220ms var(--ease-out);
   }
 
   h1,
@@ -36,11 +166,11 @@
   input,
   select,
   textarea {
-    @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-900 focus-visible:ring-offset-2;
+    @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bronze focus-visible:ring-offset-2 focus-visible:ring-offset-canvas;
   }
 
   ::selection {
-    @apply bg-primary-900 text-white;
+    @apply bg-cta text-cta-fg;
   }
 }
 
@@ -54,37 +184,7 @@
   }
 
   .pb-mobile-nav {
-    padding-bottom: calc(64px + env(safe-area-inset-bottom));
-  }
-
-  .btn {
-    @apply inline-flex items-center justify-center rounded-button font-medium transition-all duration-200 ease-luxury active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50;
-  }
-
-  .btn-primary {
-    @apply btn bg-primary-900 px-6 py-3 text-white shadow-card hover:-translate-y-0.5 hover:bg-primary-800 hover:shadow-card-hover;
-  }
-
-  .btn-secondary,
-  .btn-outline {
-    @apply btn border border-primary-900 bg-transparent px-6 py-3 text-primary-900 hover:bg-primary-900 hover:text-white;
-  }
-
-  .btn-ghost {
-    @apply btn px-4 py-2 text-primary-700 hover:bg-primary-100;
-  }
-
-  .btn-danger {
-    @apply btn bg-error px-6 py-3 text-white hover:bg-red-700;
-  }
-
-  .input,
-  .input-field {
-    @apply w-full rounded-input border border-primary-200 bg-white px-4 py-3 text-body-md placeholder:text-primary-400 transition-all duration-150 focus:border-transparent focus:ring-primary-900;
-  }
-
-  .card {
-    @apply rounded-card border border-primary-100 bg-surface shadow-card transition-all duration-300 ease-luxury hover:-translate-y-1 hover:shadow-card-hover;
+    padding-bottom: calc(72px + env(safe-area-inset-bottom));
   }
 
   .section-padding {
@@ -92,11 +192,116 @@
   }
 
   .overline-text {
-    @apply text-overline uppercase tracking-widest text-primary-500;
+    @apply font-mono text-overline uppercase text-bronze;
+  }
+
+  /* Architectural frosted surfaces (razor-clean 1px hairline, zero glow) */
+  .liquid-glass {
+    background: var(--glass-bg);
+    backdrop-filter: blur(20px) saturate(160%);
+    -webkit-backdrop-filter: blur(20px) saturate(160%);
+    border: 1px solid var(--border-line);
+    box-shadow: 0 12px 32px -18px var(--glass-shadow);
+  }
+
+  .liquid-glass-pill {
+    @apply liquid-glass rounded-full;
+  }
+
+  .liquid-glass-card {
+    @apply liquid-glass rounded-[2px];
+  }
+
+  /* Dior / LV Architectural Buttons — crisp hairline, uppercase tracked, solid fill */
+  .btn {
+    @apply inline-flex min-h-[44px] items-center justify-center rounded-[2px] text-xs font-medium uppercase tracking-[0.16em] disabled:pointer-events-none disabled:opacity-45;
+    transition:
+      transform 140ms var(--ease-out),
+      background-color 180ms var(--ease-out),
+      border-color 180ms var(--ease-out),
+      color 180ms var(--ease-out),
+      opacity 180ms var(--ease-out);
+  }
+
+  .btn:active {
+    transform: scale(0.97);
+  }
+
+  .btn-primary {
+    @apply btn border border-cta bg-cta px-6 py-2.5 text-cta-fg;
+  }
+
+  .btn-secondary,
+  .btn-outline {
+    @apply btn border border-line-strong bg-transparent px-6 py-2.5 text-fg;
+  }
+
+  .btn-ghost {
+    @apply btn px-4 py-2 text-fg-secondary;
+  }
+
+  .btn-danger {
+    @apply btn border border-error bg-error px-6 py-2.5 text-on-accent;
+  }
+
+  .input,
+  .input-field {
+    @apply min-h-[44px] w-full rounded-[2px] border border-line bg-surface px-4 py-2.5 text-body-md text-fg placeholder:text-fg-muted focus:border-line-strong focus:ring-1 focus:ring-bronze focus:ring-offset-0;
+    transition:
+      border-color 160ms var(--ease-out),
+      background-color 160ms var(--ease-out),
+      box-shadow 160ms var(--ease-out);
+  }
+
+  .card {
+    @apply rounded-[2px] border border-line bg-surface;
+    transition:
+      transform 260ms var(--ease-out),
+      border-color 260ms var(--ease-out);
   }
 
   .luxury-link {
-    @apply relative inline-flex items-center text-sm font-medium text-primary-900 transition-colors after:absolute after:-bottom-1 after:left-0 after:h-px after:w-full after:origin-left after:scale-x-0 after:bg-primary-900 after:transition-transform after:duration-300 hover:text-primary-700 hover:after:scale-x-100;
+    @apply relative inline-flex items-center text-xs font-medium uppercase tracking-[0.16em] text-fg after:absolute after:-bottom-1 after:left-0 after:h-px after:w-full after:origin-left after:scale-x-0 after:bg-fg after:duration-200;
+    transition: color 180ms var(--ease-out);
+  }
+
+  .luxury-link::after {
+    transition: transform 240ms var(--ease-out);
+  }
+
+  .luxury-link-light {
+    @apply luxury-link;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .btn-primary:hover {
+    opacity: 0.86;
+  }
+  .btn-primary:active {
+    transform: scale(0.97);
+  }
+  .btn-secondary:hover,
+  .btn-outline:hover {
+    background-color: rgb(var(--rgb-cta));
+    border-color: rgb(var(--rgb-cta));
+    color: rgb(var(--rgb-cta-fg));
+  }
+  .btn-ghost:hover {
+    background-color: var(--tint-hover);
+    color: rgb(var(--rgb-fg));
+  }
+  .btn-danger:hover {
+    opacity: 0.9;
+  }
+  .card-hover:hover {
+    border-color: var(--border-strong);
+  }
+  .luxury-link:hover {
+    color: rgb(var(--rgb-accent));
+  }
+  .luxury-link:hover::after {
+    transform: scaleX(1);
   }
 }
 
@@ -105,45 +310,39 @@
     text-wrap: balance;
   }
 
-  .animate-fade-in {
-    animation: fadeIn 0.4s ease-out both;
+  .editorial-num {
+    @apply font-display italic tabular-nums;
   }
 
-  .animate-slide-up {
-    animation: slideUp 0.45s ease-out both;
-  }
-
-  .animate-scale-in {
-    animation: scaleIn 0.3s ease-out both;
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
   }
 
   .glass-panel {
-    @apply border border-white/60 bg-white/80 shadow-card backdrop-blur-xl;
+    @apply liquid-glass-card;
   }
 
-  .animate-blur-in {
-    animation: blurIn 0.5s ease-out both;
+  .animate-fade-in {
+    animation: fadeIn 180ms var(--ease-out) both;
   }
 
-  .animate-float {
-    animation: float 6s ease-in-out infinite;
+  .animate-slide-up {
+    animation: slideUp 260ms var(--ease-editorial) both;
   }
 
-  /* Skeleton shimmer cho loading state */
+  .animate-scale-in {
+    animation: scaleIn 200ms var(--ease-out) both;
+  }
+
   .shimmer {
     background: linear-gradient(
       90deg,
-      theme("colors.primary.100") 25%,
-      theme("colors.primary.200") 37%,
-      theme("colors.primary.100") 63%
+      rgb(var(--rgb-elevated)) 25%,
+      rgb(var(--rgb-subtle)) 37%,
+      rgb(var(--rgb-elevated)) 63%
     );
     background-size: 400% 100%;
-    animation: shimmer 1.4s ease infinite;
-  }
-
-  /* Gạch chân chạy mượt cho nav link sáng (trên nền tối) */
-  .luxury-link-light {
-    @apply relative inline-flex items-center text-sm font-medium text-white/90 transition-colors after:absolute after:-bottom-1 after:left-0 after:h-px after:w-full after:origin-left after:scale-x-0 after:bg-white after:transition-transform after:duration-300 hover:text-white hover:after:scale-x-100;
+    animation: shimmer 1.4s linear infinite;
   }
 }
 
@@ -153,23 +352,13 @@
 }
 
 @keyframes slideUp {
-  from { opacity: 0; transform: translateY(12px); }
+  from { opacity: 0; transform: translateY(10px); }
   to { opacity: 1; transform: translateY(0); }
 }
 
 @keyframes scaleIn {
-  from { opacity: 0; transform: scale(0.96); }
+  from { opacity: 0; transform: scale(0.95); }
   to { opacity: 1; transform: scale(1); }
-}
-
-@keyframes blurIn {
-  from { opacity: 0; filter: blur(8px); transform: translateY(8px); }
-  to { opacity: 1; filter: blur(0); transform: translateY(0); }
-}
-
-@keyframes float {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-10px); }
 }
 
 @keyframes shimmer {
@@ -186,10 +375,46 @@
     scroll-behavior: auto !important;
     transition-duration: 0.01ms !important;
   }
+
+  .shimmer {
+    animation: none !important;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .liquid-glass,
+  .liquid-glass-pill,
+  .liquid-glass-card,
+  .glass-panel {
+    background: rgb(var(--rgb-surface)) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    border-color: var(--border-strong) !important;
+  }
+}
+
+@media (prefers-contrast: more) {
+  .liquid-glass,
+  .liquid-glass-pill,
+  .liquid-glass-card,
+  .glass-panel,
+  .card {
+    background: rgb(var(--rgb-surface)) !important;
+    border: 1px solid rgb(var(--rgb-fg) / 0.55) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
+  .text-fg-secondary,
+  .text-fg-muted,
+  .text-secondary,
+  .text-mute {
+    color: rgb(var(--rgb-fg)) !important;
+  }
 }
 
 @media (max-width: 768px) {
   iframe[title*="chat widget" i] {
-    bottom: 80px !important;
+    bottom: 92px !important;
   }
 }

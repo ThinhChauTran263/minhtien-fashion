@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { cn } from "@/lib/utils";
 
 interface CountdownProps {
   endsAt: string;
@@ -38,23 +39,26 @@ export function FlashSaleCountdown({ endsAt, onExpire, className }: CountdownPro
   }, [endsAt, onExpire]);
 
   if (time.expired) {
-    return <span className={className}>ÄÃ£ káº¿t thÃºc</span>;
+    return (
+      <span className={cn("font-mono text-xs uppercase tracking-wider text-fg-muted", className)}>
+        00:00:00
+      </span>
+    );
   }
 
   return (
-    <div className={`inline-flex items-center gap-1 font-mono ${className || ""}`}>
-      <span className="bg-primary-900 text-white px-2 py-1 rounded text-sm font-bold">
+    <div className={cn("inline-flex items-center gap-1.5 font-mono tabular-nums", className)}>
+      <span className="rounded-[2px] border border-line bg-surface px-2.5 py-1 text-sm font-semibold text-fg">
         {pad(time.h)}
       </span>
-      <span className="text-primary-900 font-bold">:</span>
-      <span className="bg-primary-900 text-white px-2 py-1 rounded text-sm font-bold">
+      <span className="font-bold text-bronze">:</span>
+      <span className="rounded-[2px] border border-line bg-surface px-2.5 py-1 text-sm font-semibold text-fg">
         {pad(time.m)}
       </span>
-      <span className="text-primary-900 font-bold">:</span>
-      <span className="bg-primary-900 text-white px-2 py-1 rounded text-sm font-bold">
+      <span className="font-bold text-bronze">:</span>
+      <span className="rounded-[2px] border border-line bg-surface px-2.5 py-1 text-sm font-semibold text-fg">
         {pad(time.s)}
       </span>
     </div>
   );
 }
-

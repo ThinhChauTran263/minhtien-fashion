@@ -1,9 +1,35 @@
 ﻿const createNextIntlPlugin = require("next-intl/plugin");
 const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 
+const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
+let apiOrigin = "http://localhost:4000";
+try {
+  apiOrigin = new URL(apiUrl).origin;
+} catch {
+  apiOrigin = "http://localhost:4000";
+}
+
+const isDev = process.env.NODE_ENV !== "production";
+
+const cspDirectives = [
+  "default-src 'self'",
+  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""} https://accounts.google.com https://www.googletagmanager.com https://connect.facebook.net https://embed.tawk.to`,
+  "style-src 'self' 'unsafe-inline' https://accounts.google.com https://embed.tawk.to",
+  "img-src 'self' data: blob: https: http://localhost:*",
+  "font-src 'self' data: https://fonts.gstatic.com https://embed.tawk.to",
+  `connect-src 'self' ${apiOrigin} http://localhost:* ws://localhost:* wss://localhost:* https://accounts.google.com https://oauth2.googleapis.com https://www.google-analytics.com https://*.tawk.to wss://*.tawk.to https://res.cloudinary.com`,
+  "frame-src 'self' https://accounts.google.com https://tawk.to https://*.tawk.to",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+].join("; ");
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   images: {
+    unoptimized: process.env.NEXT_IMAGE_UNOPTIMIZED === "true",
+    formats: ["image/avif", "image/webp"],
     remotePatterns: [
       { protocol: "https", hostname: "**.cloudfront.net" },
       { protocol: "https", hostname: "minh-tien-fashion.s3.ap-southeast-1.amazonaws.com" },
@@ -14,13 +40,30 @@ const nextConfig = {
     ],
   },
   env: {
-    NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000",
+    NEXT_PUBLIC_API_URL: apiUrl,
     NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000",
   },
-  // Performance: chÃ¡Â»â€° minify JS, Ã„â€˜ÃƒÂ£ default
   reactStrictMode: true,
   compress: true,
   poweredByHeader: false,
+  async headers() {
+    return [
+      {
+        source: "/(.*)",
+        headers: [
+          { key: "Content-Security-Policy", value: cspDirectives },
+          { key: "X-Frame-Options", value: "DENY" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          {
+            key: "Permissions-Policy",
+            value: "camera=(), microphone=(), geolocation=()",
+          },
+          { key: "X-DNS-Prefetch-Control", value: "on" },
+        ],
+      },
+    ];
+  },
   async redirects() {
     return [
       { source: "/san-pham", destination: "/products", permanent: true },
@@ -87,5 +130,3 @@ const nextConfig = {
 };
 
 module.exports = withNextIntl(nextConfig);
-
-

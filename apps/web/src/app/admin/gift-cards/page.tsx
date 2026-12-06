@@ -1,12 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Ban, Loader2, Plus, Search, X, History, XCircle } from "lucide-react";
+import { Ban, Plus, Search, X, History } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
-import { formatPrice } from "@/lib/utils";
+import { cn, formatPrice } from "@/lib/utils";
 import { formatDate } from "@/lib/customer-utils";
-import { cn } from "@/lib/utils";
+import { AdminModal, AdminPageHeader, StatusPill, type PillTone } from "@/components/admin/admin-ui";
+import { Button, Skeleton } from "@/components/ui";
 
 type Customer = {
   id: string;
@@ -55,6 +56,19 @@ type LedgerTransaction = {
   order?: { id: string; code: string; total: string | number } | null;
 };
 
+function cardStatusTone(status: GiftCard["status"]): PillTone {
+  switch (status) {
+    case "ACTIVE":
+      return "emerald";
+    case "USED":
+      return "ice";
+    case "EXPIRED":
+      return "amber";
+    case "CANCELLED":
+      return "rose";
+  }
+}
+
 export default function AdminGiftCardsPage() {
   const [items, setItems] = useState<GiftCard[]>([]);
   const [loading, setLoading] = useState(true);
@@ -78,6 +92,10 @@ export default function AdminGiftCardsPage() {
   const [ledgerCard, setLedgerCard] = useState<GiftCard | null>(null);
   const [ledgerLoading, setLedgerLoading] = useState(false);
   const [ledgerData, setLedgerData] = useState<LedgerTransaction[]>([]);
+
+  const [cancelCardTarget, setCancelCardTarget] = useState<GiftCard | null>(null);
+  const [cancelReason, setCancelReason] = useState("Admin cancelled");
+  const [cancelling, setCancelling] = useState(false);
 
   const fetchLedger = async (card: GiftCard) => {
     setLedgerCard(card);
@@ -150,7 +168,13 @@ export default function AdminGiftCardsPage() {
       toast.success("Đã tạo gift card");
       setSelectedUser(null);
       setUserQuery("");
-      setForm((current) => ({ ...current, recipientEmail: "", recipientName: "", message: "", internalNote: "" }));
+      setForm((current) => ({
+        ...current,
+        recipientEmail: "",
+        recipientName: "",
+        message: "",
+        internalNote: "",
+      }));
       fetchData();
     } catch (err: any) {
       toast.error(err.response?.data?.error || "Không tạo được gift card");
@@ -159,206 +183,444 @@ export default function AdminGiftCardsPage() {
     }
   };
 
-  const cancelGiftCard = async (id: string) => {
-    const reason = window.prompt("Lý do hủy gift card?") || "Admin cancelled";
+  const confirmCancelCard = async () => {
+    if (!cancelCardTarget) return;
+    setCancelling(true);
     try {
-      await api.patch(`/admin/gift-cards/${id}/deactivate`, { reason });
+      await api.patch(`/admin/gift-cards/${cancelCardTarget.id}/deactivate`, {
+        reason: cancelReason.trim() || "Admin cancelled",
+      });
       toast.success("Đã hủy gift card");
+      setCancelCardTarget(null);
       fetchData();
     } catch {
       toast.error("Không hủy được gift card");
+    } finally {
+      setCancelling(false);
     }
   };
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-gray-900">Gift Cards</h1>
-        <p className="mt-1 text-sm text-gray-500">Tạo thẻ quà tặng cá nhân, gắn người thụ hưởng và theo dõi số dư.</p>
-      </div>
+      <AdminPageHeader
+        overline="Gift Ledger"
+        title="Gift Cards"
+        subtitle="Tạo thẻ quà tặng cá nhân, gắn người thụ hưởng và theo dõi sổ cái số dư."
+      />
 
-      <form onSubmit={createGiftCard} className="rounded-lg border border-gray-100 bg-white p-5 shadow-sm">
-        <div className="mb-4 flex items-center gap-2 text-sm font-semibold text-gray-900">
-          <Plus className="h-4 w-4" /> Tạo gift card
+      <form
+        onSubmit={createGiftCard}
+        className="rounded-[2px] border border-line bg-surface p-5 md:p-6"
+      >
+        <div className="mb-4 flex items-center gap-2 font-display text-lg font-medium text-fg">
+          <Plus className="h-4 w-4 text-bronze" aria-hidden="true" />
+          <span>Tạo gift card</span>
         </div>
+
         <div className="grid gap-4 md:grid-cols-3">
           <label className="block text-sm">
-            <span className="mb-1 block font-medium text-gray-700">Mệnh giá</span>
-            <input className="input" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} inputMode="numeric" />
+            <span className="mb-1.5 block font-medium text-fg-secondary">Mệnh giá</span>
+            <input
+              className="input font-mono tabular-nums"
+              value={form.amount}
+              onChange={(e) => setForm({ ...form, amount: e.target.value })}
+              inputMode="numeric"
+            />
           </label>
           <label className="block text-sm">
-            <span className="mb-1 block font-medium text-gray-700">Nguồn</span>
-            <select className="input" value={form.source} onChange={(e) => setForm({ ...form, source: e.target.value })}>
-              {sourceOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+            <span className="mb-1.5 block font-medium text-fg-secondary">Nguồn</span>
+            <select
+              className="input"
+              value={form.source}
+              onChange={(e) => setForm({ ...form, source: e.target.value })}
+            >
+              {sourceOptions.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
             </select>
           </label>
           <label className="block text-sm">
-            <span className="mb-1 block font-medium text-gray-700">Hết hạn</span>
-            <input className="input" type="date" value={form.expiresAt} onChange={(e) => setForm({ ...form, expiresAt: e.target.value })} />
+            <span className="mb-1.5 block font-medium text-fg-secondary">Hết hạn</span>
+            <input
+              className="input"
+              type="date"
+              value={form.expiresAt}
+              onChange={(e) => setForm({ ...form, expiresAt: e.target.value })}
+            />
           </label>
         </div>
 
         <div className="mt-4 grid gap-4 md:grid-cols-2">
           <div className="relative">
-            <label className="mb-1 block text-sm font-medium text-gray-700">Tài khoản thụ hưởng</label>
+            <label className="mb-1.5 block text-sm font-medium text-fg-secondary">
+              Tài khoản thụ hưởng
+            </label>
             {selectedUser ? (
-              <div className="flex items-center justify-between rounded-lg border border-primary-200 bg-primary-50 px-3 py-2 text-sm">
-                <span><b>{selectedUser.name}</b> · {selectedUser.email}</span>
-                <button type="button" onClick={() => setSelectedUser(null)} className="rounded p-1 hover:bg-white"><X className="h-4 w-4" /></button>
+              <div className="flex min-h-[44px] items-center justify-between rounded-[2px] border border-bronze/40 bg-bronze/10 px-3.5 py-2 text-sm text-fg">
+                <span>
+                  <b>{selectedUser.name}</b> · {selectedUser.email}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSelectedUser(null)}
+                  className="rounded-[2px] p-1 text-fg-secondary hover:bg-tint hover:text-fg"
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </button>
               </div>
             ) : (
               <>
                 <div className="relative">
-                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
-                  <input className="input pl-9" placeholder="Tìm tên, email, SĐT customer" value={userQuery} onChange={(e) => setUserQuery(e.target.value)} />
+                  <Search
+                    className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-fg-muted"
+                    aria-hidden="true"
+                  />
+                  <input
+                    className="input pl-10"
+                    placeholder="Tìm tên, email, SĐT customer"
+                    value={userQuery}
+                    onChange={(e) => setUserQuery(e.target.value)}
+                  />
                 </div>
                 {users.length > 0 && (
-                  <div className="absolute z-20 mt-1 max-h-56 w-full overflow-auto rounded-lg border border-gray-100 bg-white shadow-lg">
+                  <div className="absolute z-20 mt-1 max-h-56 w-full overflow-auto rounded-[2px] border border-line-strong bg-surface shadow-elevated">
                     {users.map((user) => (
-                      <button key={user.id} type="button" onClick={() => { setSelectedUser(user); setUsers([]); setUserQuery(""); }} className="block w-full px-3 py-2 text-left text-sm hover:bg-gray-50">
-                        <b>{user.name}</b><br /><span className="text-xs text-gray-500">{user.email}{user.phone ? ` · ${user.phone}` : ""}</span>
+                      <button
+                        key={user.id}
+                        type="button"
+                        onClick={() => {
+                          setSelectedUser(user);
+                          setUsers([]);
+                          setUserQuery("");
+                        }}
+                        className="block w-full px-3.5 py-2.5 text-left text-sm text-fg hover:bg-tint"
+                      >
+                        <b>{user.name}</b>
+                        <br />
+                        <span className="text-xs text-fg-muted">
+                          {user.email}
+                          {user.phone ? ` · ${user.phone}` : ""}
+                        </span>
                       </button>
                     ))}
                   </div>
                 )}
               </>
             )}
-            <p className="mt-1 text-xs text-gray-500">Chọn user thì thẻ được gắn trực tiếp vào tài khoản đó. Không chọn thì admin gửi mã thủ công.</p>
+            <p className="mt-1.5 text-xs text-fg-muted">
+              Chọn user để gắn trực tiếp vào tài khoản; để trống nếu gửi qua email.
+            </p>
           </div>
 
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block text-sm">
-              <span className="mb-1 block font-medium text-gray-700">Email nhận</span>
-              <input className="input" type="email" disabled={!!selectedUser} value={form.recipientEmail} onChange={(e) => setForm({ ...form, recipientEmail: e.target.value })} />
+              <span className="mb-1.5 block font-medium text-fg-secondary">Email nhận</span>
+              <input
+                className="input"
+                type="email"
+                disabled={!!selectedUser}
+                value={form.recipientEmail}
+                onChange={(e) => setForm({ ...form, recipientEmail: e.target.value })}
+              />
             </label>
             <label className="block text-sm">
-              <span className="mb-1 block font-medium text-gray-700">Tên người nhận</span>
-              <input className="input" disabled={!!selectedUser} value={form.recipientName} onChange={(e) => setForm({ ...form, recipientName: e.target.value })} />
+              <span className="mb-1.5 block font-medium text-fg-secondary">Tên người nhận</span>
+              <input
+                className="input"
+                disabled={!!selectedUser}
+                value={form.recipientName}
+                onChange={(e) => setForm({ ...form, recipientName: e.target.value })}
+              />
             </label>
           </div>
         </div>
 
         <div className="mt-4 grid gap-4 md:grid-cols-2">
           <label className="block text-sm">
-            <span className="mb-1 block font-medium text-gray-700">Lời nhắn</span>
-            <textarea className="input min-h-20 resize-none" value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })} maxLength={500} />
+            <span className="mb-1.5 block font-medium text-fg-secondary">Lời nhắn</span>
+            <textarea
+              className="input min-h-20 resize-none"
+              value={form.message}
+              onChange={(e) => setForm({ ...form, message: e.target.value })}
+              maxLength={500}
+            />
           </label>
           <label className="block text-sm">
-            <span className="mb-1 block font-medium text-gray-700">Ghi chú nội bộ</span>
-            <textarea className="input min-h-20 resize-none" value={form.internalNote} onChange={(e) => setForm({ ...form, internalNote: e.target.value })} maxLength={500} />
+            <span className="mb-1.5 block font-medium text-fg-secondary">Ghi chú nội bộ *</span>
+            <textarea
+              className="input min-h-20 resize-none"
+              value={form.internalNote}
+              onChange={(e) => setForm({ ...form, internalNote: e.target.value })}
+              maxLength={500}
+            />
           </label>
         </div>
 
-        <div className="mt-4 flex items-center justify-between gap-3">
-          <label className="flex items-center gap-2 text-sm text-gray-600">
-            <input type="checkbox" checked={form.sendEmail} onChange={(e) => setForm({ ...form, sendEmail: e.target.checked })} />
-            Gửi email nếu có email người nhận
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+          <label className="flex min-h-[44px] cursor-pointer items-center gap-2 text-sm text-fg-secondary">
+            <input
+              type="checkbox"
+              checked={form.sendEmail}
+              onChange={(e) => setForm({ ...form, sendEmail: e.target.checked })}
+              className="h-4 w-4 accent-bronze"
+            />
+            <span>Gửi email nếu có email người nhận</span>
           </label>
-          <button type="submit" disabled={saving} className="btn-primary px-5">
+          <Button type="submit" loading={saving}>
             {saving ? "Đang tạo..." : "Tạo gift card"}
-          </button>
+          </Button>
         </div>
       </form>
 
       <div className="flex flex-wrap items-center gap-2">
         {statusOptions.map((option) => (
-          <button key={option.key} onClick={() => setStatus(option.key)} className={cn("rounded-md px-3 py-1.5 text-sm", status === option.key ? "bg-primary-800 text-white" : "border border-gray-200 bg-white")}>{option.label}</button>
+          <button
+            key={option.key}
+            type="button"
+            onClick={() => setStatus(option.key)}
+            className={cn(
+              "min-h-[40px] rounded-[2px] border px-3.5 py-1.5 text-xs font-medium uppercase tracking-[0.12em] transition-colors",
+              status === option.key
+                ? "border-cta bg-cta font-semibold text-cta-fg"
+                : "border-line bg-surface text-fg-secondary hover:border-line-strong hover:text-fg"
+            )}
+          >
+            {option.label}
+          </button>
         ))}
-        <div className="relative ml-auto min-w-64">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
-          <input className="input pl-9" placeholder="Tìm mã, email, user" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <div className="relative ml-auto min-w-[240px]">
+          <Search
+            className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-fg-muted"
+            aria-hidden="true"
+          />
+          <input
+            className="input pl-10"
+            placeholder="Tìm mã, email, user"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
         </div>
       </div>
 
       {loading ? (
-        <div className="flex h-40 items-center justify-center"><Loader2 className="h-6 w-6 animate-spin text-gray-400" /></div>
+        <Skeleton className="h-64 w-full rounded-[2px]" />
       ) : (
-        <div className="overflow-x-auto rounded-lg bg-white shadow-sm">
-          <table className="w-full text-sm">
-            <thead className="border-b border-gray-200 bg-gray-50">
-              <tr>
-                <th className="px-4 py-3 text-left font-medium text-gray-600">Mã</th>
-                <th className="px-4 py-3 text-left font-medium text-gray-600">Mệnh giá</th>
-                <th className="px-4 py-3 text-left font-medium text-gray-600">Số dư</th>
-                <th className="px-4 py-3 text-left font-medium text-gray-600">Thụ hưởng</th>
-                <th className="px-4 py-3 text-left font-medium text-gray-600">Trạng thái</th>
-                <th className="px-4 py-3 text-left font-medium text-gray-600">HSD</th>
-                <th className="px-4 py-3" />
-              </tr>
-            </thead>
-            <tbody>
-              {items.map((card) => (
-                <tr key={card.id} className="border-b border-gray-100">
-                  <td className="px-4 py-3 font-mono text-xs">{card.code}</td>
-                  <td className="px-4 py-3">{formatPrice(Number(card.amount))}</td>
-                  <td className="px-4 py-3 font-medium">{formatPrice(Number(card.balance))}</td>
-                  <td className="px-4 py-3">
-                    {card.beneficiary ? <><b>{card.beneficiary.name}</b><br /><span className="text-xs text-gray-500">{card.beneficiary.email}</span></> : <span className="text-gray-500">{card.recipientEmail || "Chưa gắn user"}</span>}
-                  </td>
-                  <td className="px-4 py-3"><span className="rounded-full bg-gray-100 px-2 py-1 text-xs font-medium">{card.status}</span></td>
-                  <td className="px-4 py-3 text-xs">{formatDate(card.expiresAt)}</td>
-                  <td className="px-4 py-3 text-right">
-                    <button onClick={() => fetchLedger(card)} className="mr-2 rounded p-1.5 text-gray-500 hover:bg-gray-100 hover:text-gray-900" title="Xem lịch sử (Ledger)"><History className="h-4 w-4" /></button>
-                    {card.status !== "CANCELLED" && (
-                      <button onClick={() => cancelGiftCard(card.id)} className="rounded p-1.5 text-gray-500 hover:bg-red-50 hover:text-red-600" title="Hủy gift card"><Ban className="h-4 w-4" /></button>
-                    )}
-                  </td>
+        <div className="overflow-hidden rounded-[2px] border border-line bg-surface">
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-line bg-elevated text-left font-mono text-[11px] uppercase tracking-[0.14em] text-fg-muted">
+                  <th className="px-4 py-3">Mã</th>
+                  <th className="px-4 py-3">Mệnh giá</th>
+                  <th className="px-4 py-3">Số dư</th>
+                  <th className="px-4 py-3">Thụ hưởng</th>
+                  <th className="px-4 py-3">Trạng thái</th>
+                  <th className="px-4 py-3">HSD</th>
+                  <th className="px-4 py-3 text-right" />
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      {ledgerCard && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="flex max-h-[90vh] w-full max-w-2xl flex-col rounded-xl bg-white shadow-2xl">
-            <div className="flex items-center justify-between border-b border-gray-100 p-5">
-              <div>
-                <h3 className="text-lg font-bold text-gray-900">Lịch sử giao dịch (Ledger)</h3>
-                <p className="mt-1 text-sm text-gray-500">Mã thẻ: <span className="font-mono font-medium text-gray-900">{ledgerCard.code}</span></p>
-              </div>
-              <button onClick={() => setLedgerCard(null)} className="rounded-full p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-600"><XCircle className="h-5 w-5" /></button>
-            </div>
-            <div className="flex-1 overflow-auto p-5">
-              {ledgerLoading ? (
-                <div className="flex h-32 items-center justify-center"><Loader2 className="h-6 w-6 animate-spin text-gray-400" /></div>
-              ) : ledgerData.length === 0 ? (
-                <div className="flex h-32 items-center justify-center text-sm text-gray-500">Không có giao dịch nào</div>
-              ) : (
-                <div className="space-y-4">
-                  {ledgerData.map((tx) => (
-                    <div key={tx.id} className="flex flex-col gap-2 rounded-lg border border-gray-100 bg-gray-50 p-4 sm:flex-row sm:items-center sm:justify-between">
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <span className={cn("rounded px-2 py-0.5 text-xs font-semibold", tx.type === "ISSUE" ? "bg-green-100 text-green-700" : tx.type === "USE" ? "bg-red-100 text-red-700" : tx.type === "REDEEM" ? "bg-blue-100 text-blue-700" : "bg-gray-200 text-gray-700")}>
-                            {tx.type}
+              </thead>
+              <tbody className="divide-y divide-line">
+                {items.map((card) => (
+                  <tr key={card.id} className="hover:bg-tint">
+                    <td className="px-4 py-3 font-mono text-xs font-semibold text-bronze">
+                      {card.code}
+                    </td>
+                    <td className="px-4 py-3 font-mono tabular-nums text-fg-secondary">
+                      {formatPrice(Number(card.amount))}
+                    </td>
+                    <td className="px-4 py-3 font-mono font-semibold tabular-nums text-fg">
+                      {formatPrice(Number(card.balance))}
+                    </td>
+                    <td className="px-4 py-3">
+                      {card.beneficiary ? (
+                        <>
+                          <b className="text-fg">{card.beneficiary.name}</b>
+                          <br />
+                          <span className="text-xs text-fg-muted">
+                            {card.beneficiary.email}
                           </span>
-                          <span className="text-xs text-gray-500">{new Date(tx.createdAt).toLocaleString("vi-VN")}</span>
-                        </div>
-                        <p className="mt-1 text-sm text-gray-900">
-                          {tx.type === "USE" ? "Sử dụng thanh toán" : tx.type === "ISSUE" ? "Phát hành thẻ" : tx.type === "REDEEM" ? "Gắn thẻ vào tài khoản" : tx.type === "CANCEL" ? "Hủy thẻ" : "Khác"}
-                        </p>
-                        {tx.note && <p className="mt-1 text-xs text-gray-500">Ghi chú: {tx.note}</p>}
-                        {tx.order && <p className="mt-1 text-xs text-gray-500">Đơn hàng: <span className="font-mono font-medium">{tx.order.code}</span></p>}
-                        {tx.user && <p className="mt-1 text-xs text-gray-500">User: {tx.user.name} ({tx.user.email})</p>}
+                        </>
+                      ) : (
+                        <span className="text-fg-muted">
+                          {card.recipientEmail || "Chưa gắn user"}
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3">
+                      <StatusPill tone={cardStatusTone(card.status)}>
+                        {card.status}
+                      </StatusPill>
+                    </td>
+                    <td className="px-4 py-3 font-mono text-xs tabular-nums text-fg-muted">
+                      {formatDate(card.expiresAt)}
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      <div className="flex justify-end gap-1">
+                        <button
+                          type="button"
+                          onClick={() => fetchLedger(card)}
+                          className="flex min-h-[40px] min-w-[40px] items-center justify-center rounded-[2px] text-fg-secondary hover:bg-tint hover:text-fg"
+                          title="Xem lịch sử (Ledger)"
+                        >
+                          <History className="h-4 w-4" aria-hidden="true" />
+                        </button>
+                        {card.status !== "CANCELLED" && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setCancelCardTarget(card);
+                              setCancelReason("Admin cancelled");
+                            }}
+                            className="flex min-h-[40px] min-w-[40px] items-center justify-center rounded-[2px] text-fg-secondary hover:bg-error-light hover:text-error"
+                            title="Hủy gift card"
+                          >
+                            <Ban className="h-4 w-4" aria-hidden="true" />
+                          </button>
+                        )}
                       </div>
-                      <div className="text-right">
-                        <div className={cn("font-medium", tx.type === "USE" ? "text-red-600" : tx.type === "ISSUE" ? "text-green-600" : "text-gray-900")}>
-                          {tx.type === "USE" ? "-" : tx.type === "ISSUE" ? "+" : ""}{formatPrice(Number(tx.amount))}
-                        </div>
-                        <div className="mt-1 text-xs text-gray-500">
-                          Số dư: <span className="line-through">{formatPrice(Number(tx.balanceBefore))}</span> → <span className="font-medium text-gray-900">{formatPrice(Number(tx.balanceAfter))}</span>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         </div>
       )}
+
+      {/* Ledger Modal */}
+      <AdminModal
+        open={Boolean(ledgerCard)}
+        onClose={() => setLedgerCard(null)}
+        title="Lịch sử giao dịch (Ledger)"
+        subtitle={ledgerCard ? `Mã thẻ: ${ledgerCard.code}` : undefined}
+        maxWidth="max-w-2xl"
+      >
+        {ledgerLoading ? (
+          <Skeleton className="h-40 w-full rounded-[2px]" />
+        ) : ledgerData.length === 0 ? (
+          <p className="py-10 text-center text-sm text-fg-muted">Không có giao dịch nào</p>
+        ) : (
+          <div className="space-y-3">
+            {ledgerData.map((tx) => (
+              <div
+                key={tx.id}
+                className="flex flex-col justify-between gap-3 rounded-[2px] border border-line bg-elevated p-4 sm:flex-row sm:items-center"
+              >
+                <div>
+                  <div className="flex items-center gap-2">
+                    <StatusPill
+                      tone={
+                        tx.type === "ISSUE"
+                          ? "emerald"
+                          : tx.type === "USE"
+                          ? "rose"
+                          : tx.type === "REDEEM"
+                          ? "ice"
+                          : "muted"
+                      }
+                    >
+                      {tx.type}
+                    </StatusPill>
+                    <span className="font-mono text-xs tabular-nums text-fg-muted">
+                      {new Date(tx.createdAt).toLocaleString("vi-VN")}
+                    </span>
+                  </div>
+                  <p className="mt-1.5 text-sm text-fg">
+                    {tx.type === "USE"
+                      ? "Sử dụng thanh toán"
+                      : tx.type === "ISSUE"
+                      ? "Phát hành thẻ"
+                      : tx.type === "REDEEM"
+                      ? "Gắn thẻ vào tài khoản"
+                      : tx.type === "CANCEL"
+                      ? "Hủy thẻ"
+                      : "Khác"}
+                  </p>
+                  {tx.note && (
+                    <p className="mt-1 text-xs text-fg-secondary">Ghi chú: {tx.note}</p>
+                  )}
+                  {tx.order && (
+                    <p className="mt-1 text-xs text-fg-secondary">
+                      Đơn hàng: <span className="font-mono text-bronze">{tx.order.code}</span>
+                    </p>
+                  )}
+                  {tx.user && (
+                    <p className="mt-1 text-xs text-fg-muted">
+                      User: {tx.user.name} ({tx.user.email})
+                    </p>
+                  )}
+                </div>
+                <div className="text-right font-mono tabular-nums">
+                  <div
+                    className={cn(
+                      "font-semibold",
+                      tx.type === "USE"
+                        ? "text-error"
+                        : tx.type === "ISSUE"
+                        ? "text-success"
+                        : "text-fg"
+                    )}
+                  >
+                    {tx.type === "USE" ? "-" : tx.type === "ISSUE" ? "+" : ""}
+                    {formatPrice(Number(tx.amount))}
+                  </div>
+                  <div className="mt-1 text-xs text-fg-muted">
+                    Số dư:{" "}
+                    <span className="line-through">
+                      {formatPrice(Number(tx.balanceBefore))}
+                    </span>{" "}
+                    →{" "}
+                    <span className="font-semibold text-fg">
+                      {formatPrice(Number(tx.balanceAfter))}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </AdminModal>
+
+      {/* Cancel Gift Card Modal */}
+      <AdminModal
+        open={Boolean(cancelCardTarget)}
+        onClose={() => setCancelCardTarget(null)}
+        title="Hủy Gift Card"
+        subtitle={cancelCardTarget?.code}
+        maxWidth="max-w-md"
+      >
+        <div className="space-y-4">
+          <label className="block text-sm">
+            <span className="mb-1.5 block font-medium text-fg-secondary">
+              Lý do hủy gift card
+            </span>
+            <input
+              className="input"
+              value={cancelReason}
+              onChange={(e) => setCancelReason(e.target.value)}
+            />
+          </label>
+          <div className="flex justify-end gap-2 border-t border-line pt-4">
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => setCancelCardTarget(null)}
+            >
+              Đóng
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={confirmCancelCard}
+              loading={cancelling}
+            >
+              Xác nhận hủy
+            </Button>
+          </div>
+        </div>
+      </AdminModal>
     </div>
   );
 }

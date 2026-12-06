@@ -1,15 +1,18 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Gift, Loader2 } from "lucide-react";
+import { CreditCard, Gift } from "lucide-react";
 import { toast } from "sonner";
 import { useLocale, useTranslations } from "next-intl";
 import { giftCardApi } from "@/lib/api";
-import { formatPrice } from "@/lib/utils";
+import { cn, formatPrice } from "@/lib/utils";
 import { formatDate } from "@/lib/customer-utils";
+import { Button, EmptyState, PageHeader, Skeleton } from "@/components/ui";
+import { TiltCard } from "@/components/motion/tilt-card";
 
 export default function MyGiftCardsPage() {
   const t = useTranslations("giftCard");
+  const tAccount = useTranslations("account");
   const locale = useLocale();
   const [cards, setCards] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -17,16 +20,21 @@ export default function MyGiftCardsPage() {
   const [redeeming, setRedeeming] = useState(false);
 
   const fetchCards = () => {
-    giftCardApi.myCards().then(({ data }) => setCards(data.data || [])).catch(() => {}).finally(() => setLoading(false));
+    giftCardApi
+      .myCards()
+      .then(({ data }) => setCards(data.data || []))
+      .catch(() => {})
+      .finally(() => setLoading(false));
   };
 
   useEffect(fetchCards, []);
 
   const handleRedeem = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!code.trim()) return;
     setRedeeming(true);
     try {
-      await giftCardApi.redeem(code);
+      await giftCardApi.redeem(code.trim());
       toast.success(t("redeemSuccess"));
       setCode("");
       fetchCards();
@@ -39,35 +47,89 @@ export default function MyGiftCardsPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold text-gray-900">{t("myTitle")}</h1>
+      <PageHeader
+        compact
+        overline={tAccount("giftCardsOverline")}
+        title={t("myTitle")}
+      />
 
-      <form onSubmit={handleRedeem} className="bg-white rounded-lg border border-gray-100 p-4">
-        <label className="block text-sm font-medium text-gray-700 mb-2">{t("redeemLabel")}</label>
-        <div className="flex gap-2">
-          <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="GC-XXXX-XXXX-XXXX" className="input flex-1 font-mono" />
-          <button type="submit" disabled={redeeming} className="btn-primary px-4 cursor-pointer">
-            {redeeming ? "..." : t("redeem")}
-          </button>
+      <form onSubmit={handleRedeem} className="card p-5 md:p-6">
+        <label
+          htmlFor="gift-card-code"
+          className="mb-2 block text-sm font-medium text-fg-secondary"
+        >
+          {t("redeemLabel")}
+        </label>
+        <div className="flex flex-col gap-2.5 sm:flex-row">
+          <input
+            id="gift-card-code"
+            value={code}
+            onChange={(e) => setCode(e.target.value.toUpperCase())}
+            placeholder="GC-XXXX-XXXX-XXXX"
+            className="input flex-1 font-mono"
+          />
+          <Button type="submit" loading={redeeming}>
+            {t("redeem")}
+          </Button>
         </div>
       </form>
 
       {loading ? (
-        <div className="flex items-center justify-center h-32">
-          <Loader2 className="w-6 h-6 animate-spin text-gray-400" />
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          {[1, 2].map((i) => (
+            <Skeleton key={i} className="h-44 w-full rounded-[2px]" />
+          ))}
         </div>
       ) : cards.length === 0 ? (
-        <p className="text-center text-gray-400 py-8">{t("noCards")}</p>
+        <EmptyState
+          icon={<CreditCard className="h-6 w-6" aria-hidden="true" />}
+          title={t("noCards")}
+        />
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {cards.map((c) => (
-            <div key={c.id} className={`rounded-xl p-5 text-white ${c.isActive ? "bg-gradient-to-r from-primary-800 to-primary-900" : "bg-gray-400"}`}>
-              <Gift className="w-6 h-6 mb-2" />
-              <p className="font-mono text-sm">{c.code}</p>
-              <p className="text-2xl font-bold mt-1">{formatPrice(c.balance)}</p>
-              <p className="text-xs text-white/70 mt-1">
-                {c.isActive ? t("expiry", { date: formatDate(c.expiresAt, locale) }) : t("inactive")}
-              </p>
-            </div>
+            <TiltCard key={c.id} maxTilt={6}>
+              <div
+                className={cn(
+                  "relative overflow-hidden rounded-[2px] border p-6",
+                  c.isActive
+                    ? "border-bronze/45 bg-gradient-to-br from-elevated via-surface to-subtle"
+                    : "border-line bg-elevated opacity-65"
+                )}
+              >
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-2 border border-bronze/20"
+                />
+                <div className="relative flex items-center justify-between">
+                  <Gift
+                    className={cn(
+                      "h-6 w-6",
+                      c.isActive ? "text-bronze" : "text-fg-muted"
+                    )}
+                    aria-hidden="true"
+                  />
+                  <span
+                    className={cn(
+                      "rounded-[2px] border px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-[0.14em]",
+                      c.isActive
+                        ? "border-bronze/40 bg-bronze/10 text-bronze"
+                        : "border-line bg-surface text-fg-muted"
+                    )}
+                  >
+                    {c.isActive
+                      ? t("expiry", { date: formatDate(c.expiresAt, locale) })
+                      : t("inactive")}
+                  </span>
+                </div>
+                <p className="relative mt-5 font-mono text-xs tracking-wider text-fg-secondary">
+                  {c.code}
+                </p>
+                <p className="relative mt-1 font-mono text-3xl font-semibold tabular-nums text-fg">
+                  {formatPrice(c.balance)}
+                </p>
+              </div>
+            </TiltCard>
           ))}
         </div>
       )}

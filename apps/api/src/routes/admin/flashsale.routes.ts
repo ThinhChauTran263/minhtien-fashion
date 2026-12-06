@@ -55,12 +55,25 @@ router.post("/", async (req, res, next) => {
   }
 });
 
+// PATCH /api/admin/flash-sales/:id — chỉ các field scalar của flash sale.
+const updateSchema = z.object({
+  name: z.string().min(2).optional(),
+  startsAt: z.string().optional(),
+  endsAt: z.string().optional(),
+  isActive: z.boolean().optional(),
+});
+
 // PATCH /api/admin/flash-sales/:id
 router.patch("/:id", async (req, res, next) => {
   try {
-    const flashSale = await flashSaleService.update(req.params.id, req.body);
+    // F22-pattern: whitelist field update (trước đây req.body thô → mass assignment).
+    const data = updateSchema.parse(req.body);
+    const flashSale = await flashSaleService.update(req.params.id, data);
     res.json({ success: true, data: flashSale });
   } catch (err) {
+    if (err instanceof z.ZodError) {
+      return next(new AppError(err.errors[0].message, 400));
+    }
     next(err);
   }
 });

@@ -2,6 +2,7 @@
 import { prisma } from "../config/database";
 import { AppError } from "../middlewares/error.middleware";
 import { cacheService } from "./cache.service";
+import { logger } from "../config/logger";
 import { productSearchService } from "../search/product-search.service";
 
 interface ProductFilter {
@@ -16,6 +17,34 @@ interface ProductFilter {
   page?: number;
   limit?: number;
   search?: string;
+}
+
+const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
+
+const productListInclude = {
+  category: { select: { id: true, slug: true, name: true } },
+  variants: {
+    where: { isActive: true },
+    select: {
+      id: true,
+      size: true,
+      color: true,
+      colorHex: true,
+      stock: true,
+      price: true,
+    },
+  },
+} satisfies Prisma.ProductInclude;
+
+function withIsNew<T extends { createdAt: Date | string }>(product: T): T & { isNew: boolean } {
+  const createdMs =
+    product.createdAt instanceof Date
+      ? product.createdAt.getTime()
+      : new Date(product.createdAt).getTime();
+  return {
+    ...product,
+    isNew: Date.now() - createdMs <= THIRTY_DAYS_MS,
+  };
 }
 
 export const productService = {
@@ -90,26 +119,13 @@ export const productService = {
         orderBy,
         skip,
         take: limit,
-        include: {
-          category: { select: { id: true, slug: true, name: true } },
-          variants: {
-            where: { isActive: true },
-            select: {
-              id: true,
-              size: true,
-              color: true,
-              colorHex: true,
-              stock: true,
-              price: true,
-            },
-          },
-        },
+        include: productListInclude,
       }),
       prisma.product.count({ where }),
     ]);
 
     return {
-      items,
+      items: items.map(withIsNew),
       total,
       page,
       limit,
@@ -134,48 +150,54 @@ export const productService = {
     });
 
     if (!product || !product.isActive || product.deletedAt) {
-      throw new AppError("Sáº£n pháº©m khÃ´ng tá»“n táº¡i", 404);
+      throw new AppError("Sản phẩm không tồn tại", 404);
     }
 
-    // TÄƒng view count (fire-and-forget)
+    // Tăng view count (fire-and-forget)
+    // F40: giữ fire-and-forget nhưng log có ngữ cảnh thay vì nuốt lặng.
     prisma.product.update({
       where: { id: product.id },
       data: { viewCount: { increment: 1 } },
-    }).catch(() => undefined);
+    }).catch((err: unknown) => logger.error(`[Product] viewCount++ failed for ${product.id}:`, err));
 
     await cacheService.set(cacheKey, product, 600);
     return product;
   },
 
   async getFeatured(limit = 8) {
-    const cached = await cacheService.get(cacheService.keys.featuredProducts);
-    if (cached) return cached;
+    const cached = await cacheService.get<Array<Record<string, unknown> & { createdAt: Date | string }>>(
+      cacheService.keys.featuredProducts
+    );
+    if (cached) {
+      return cached.map(withIsNew);
+    }
 
     const products = await prisma.product.findMany({
       where: { isActive: true, isFeatured: true, deletedAt: null },
       take: limit,
       orderBy: { soldCount: "desc" },
-      include: {
-        category: { select: { id: true, slug: true, name: true } },
-      },
+      include: productListInclude,
     });
 
-    await cacheService.set(cacheService.keys.featuredProducts, products, 300);
-    return products;
+    const enriched = products.map(withIsNew);
+    await cacheService.set(cacheService.keys.featuredProducts, enriched, 300);
+    return enriched;
   },
 
   async getNewArrivals(limit = 8) {
-    return prisma.product.findMany({
+    const products = await prisma.product.findMany({
       where: { isActive: true, deletedAt: null },
       take: limit,
       orderBy: { createdAt: "desc" },
-      include: {
-        category: { select: { id: true, slug: true, name: true } },
-      },
+      include: productListInclude,
     });
+
+    return products.map(withIsNew);
   },
 
   async search(query: string, limit = 10) {
+    // F15: searchProducts trả null khi Meili chưa cấu hình HOẶC sập/timeout
+    // (fallback bên trong service) → luôn có DB search dự phòng, không 500.
     const meiliResult = await productSearchService.searchProducts(query, { limit });
     if (meiliResult) return meiliResult.items;
 

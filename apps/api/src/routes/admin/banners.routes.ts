@@ -46,16 +46,23 @@ router.post("/", async (req, res, next) => {
 // PATCH /api/admin/banners/:id
 router.patch("/:id", async (req, res, next) => {
   try {
-    const data = req.body;
-    if (data.startsAt) data.startsAt = new Date(data.startsAt);
-    if (data.expiresAt) data.expiresAt = new Date(data.expiresAt);
-
+    // Review-then-fix: trước đây req.body pass-through thô (order/string
+    // tùy ý, date invalid → 500). Validate whitelist + P2025 → 404.
+    const data = bannerSchema.partial().parse(req.body);
     const banner = await prisma.banner.update({
       where: { id: req.params.id },
-      data,
+      data: {
+        ...data,
+        startsAt: data.startsAt ? new Date(data.startsAt) : undefined,
+        expiresAt: data.expiresAt ? new Date(data.expiresAt) : undefined,
+      },
     });
     res.json({ success: true, data: banner });
-  } catch (err) {
+  } catch (err: any) {
+    if (err?.code === "P2025") return next(new AppError("Banner không tồn tại", 404));
+    if (err instanceof z.ZodError) {
+      return next(new AppError(err.errors[0].message, 400));
+    }
     next(err);
   }
 });
@@ -65,7 +72,8 @@ router.delete("/:id", async (req, res, next) => {
   try {
     await prisma.banner.delete({ where: { id: req.params.id } });
     res.json({ success: true, message: "ÄÃ£ xoÃ¡ banner" });
-  } catch (err) {
+  } catch (err: any) {
+    if (err?.code === "P2025") return next(new AppError("Banner không tồn tại", 404));
     next(err);
   }
 });

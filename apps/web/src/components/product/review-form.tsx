@@ -37,25 +37,37 @@ export function ReviewForm({ productId, onSuccess }: ReviewFormProps) {
       setContent("");
       setRating(5);
       onSuccess?.();
-    } catch (err: any) {
-      toast.error(err.response?.data?.message || t("submitError"));
+    } catch (err: unknown) {
+      const msg =
+        typeof err === "object" && err && "response" in err
+          ? (err as { response?: { data?: { message?: string } } }).response?.data?.message
+          : undefined;
+      toast.error(msg || t("submitError"));
     } finally {
       setSubmitting(false);
     }
   };
 
   return (
-    <form onSubmit={handleSubmit} className="bg-primary-50 rounded-lg p-5 space-y-4">
-      <h3 className="font-semibold text-primary-800">{t("formTitle")}</h3>
+    <form
+      onSubmit={handleSubmit}
+      className="space-y-4 rounded-[2px] border border-line bg-surface p-6"
+    >
+      <h3 className="font-display text-xl font-medium text-fg">{t("formTitle")}</h3>
 
       <div>
-        <label className="block text-sm font-medium text-gray-700 mb-2">{t("ratingLabel")}</label>
+        <label className="mb-1 block text-sm font-medium text-fg-secondary">
+          {t("ratingLabel")}
+        </label>
         <StarRating value={rating} onChange={setRating} size="lg" />
       </div>
 
       <div>
-        <label className="block text-sm font-medium text-gray-700 mb-1">{t("titleLabel")}</label>
+        <label htmlFor="review-title" className="mb-1.5 block text-sm font-medium text-fg-secondary">
+          {t("titleLabel")}
+        </label>
         <input
+          id="review-title"
           type="text"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
@@ -66,8 +78,11 @@ export function ReviewForm({ productId, onSuccess }: ReviewFormProps) {
       </div>
 
       <div>
-        <label className="block text-sm font-medium text-gray-700 mb-1">{t("contentLabel")}</label>
+        <label htmlFor="review-content" className="mb-1.5 block text-sm font-medium text-fg-secondary">
+          {t("contentLabel")}
+        </label>
         <textarea
+          id="review-content"
           value={content}
           onChange={(e) => setContent(e.target.value)}
           rows={4}
@@ -77,13 +92,12 @@ export function ReviewForm({ productId, onSuccess }: ReviewFormProps) {
           className="input resize-none"
           placeholder={t("contentPlaceholder")}
         />
-        <p className="mt-1 text-xs text-gray-400">{content.length}/2000</p>
+        <p className="mt-1 font-mono text-xs tabular-nums text-fg-muted">{content.length}/2000</p>
       </div>
 
-      <button type="submit" disabled={submitting} className="btn-primary cursor-pointer">
+      <button type="submit" disabled={submitting} className="btn-primary">
         {submitting ? t("submitting") : t("submit")}
       </button>
     </form>
   );
 }
-

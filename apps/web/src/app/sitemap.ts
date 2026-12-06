@@ -39,7 +39,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // Dynamic blog routes
   let blogRoutes: MetadataRoute.Sitemap = [];
   try {
-    const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
+    const API_URL =
+      process.env.INTERNAL_API_URL ||
+      process.env.NEXT_PUBLIC_API_URL ||
+      "http://localhost:4000";
     const res = await fetch(`${API_URL}/api/blog/posts?limit=200`, { next: { revalidate: 3600 } });
     if (res.ok) {
       const json = await res.json();

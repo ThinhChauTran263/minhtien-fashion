@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Home, Grid, ShoppingBag, User } from "lucide-react";
 import { useCartStore } from "@/stores/cart-store";
@@ -10,28 +10,70 @@ import { cn } from "@/lib/utils";
 
 const tabs = [
   { href: "/", key: "home", icon: Home, match: (p: string) => p === "/" },
-  { href: "/products", key: "categories", icon: Grid, match: (p: string) => p.startsWith("/products") || p.startsWith("/ao-co") || p.startsWith("/san-pham") },
-  { href: "/cart", key: "cart", icon: ShoppingBag, match: (p: string) => p.startsWith("/cart") || p.startsWith("/gio-hang") },
-  { href: "/account", key: "account", icon: User, match: (p: string) => p.startsWith("/account") || p.startsWith("/login") || p.startsWith("/dang-nhap") },
+  {
+    href: "/products",
+    key: "categories",
+    icon: Grid,
+    match: (p: string) =>
+      p.startsWith("/products") || p.startsWith("/ao-co") || p.startsWith("/san-pham"),
+  },
+  {
+    href: "/cart",
+    key: "cart",
+    icon: ShoppingBag,
+    match: (p: string) => p.startsWith("/cart") || p.startsWith("/gio-hang"),
+  },
+  {
+    href: "/account",
+    key: "account",
+    icon: User,
+    match: (p: string) =>
+      p.startsWith("/account") || p.startsWith("/login") || p.startsWith("/dang-nhap"),
+  },
 ] as const;
 
+/**
+ * Minimalist Maison bottom bar (`md:hidden`) with razor hairline border,
+ * compact scroll behavior, and >=44px touch targets.
+ */
 export function BottomNav() {
   const t = useTranslations("bottomNav");
   const pathname = usePathname() || "/";
   const itemCount = useCartStore((s) => s.items?.reduce((n, i) => n + i.quantity, 0) ?? 0);
   const [mounted, setMounted] = useState(false);
+  const [compact, setCompact] = useState(false);
+  const lastScrollY = useRef(0);
 
-  useEffect(() => { setMounted(true); }, []);
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
-  // Hide on admin pages
+  useEffect(() => {
+    const onScroll = () => {
+      const current = window.scrollY;
+      const delta = current - lastScrollY.current;
+      if (current < 24) {
+        setCompact(false);
+      } else if (delta > 8) {
+        setCompact(true);
+      } else if (delta < -8) {
+        setCompact(false);
+      }
+      lastScrollY.current = current;
+    };
+
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
   if (pathname.startsWith("/admin")) return null;
 
   return (
     <nav
       aria-label="Mobile navigation"
-      className="md:hidden fixed bottom-0 left-0 right-0 z-40 border-t border-primary-100 bg-white/95 backdrop-blur-lg safe-bottom touch-manipulation"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-canvas/95 backdrop-blur-xl pb-[env(safe-area-inset-bottom)] md:hidden"
     >
-      <ul className="grid grid-cols-4 h-[4.25rem]">
+      <ul className="grid grid-cols-4 items-center">
         {tabs.map((tab) => {
           const Icon = tab.icon;
           const active = tab.match(pathname);
@@ -40,31 +82,39 @@ export function BottomNav() {
             <li key={tab.href}>
               <Link
                 href={tab.href}
+                aria-current={active ? "page" : undefined}
                 className={cn(
-                  "relative flex flex-col items-center justify-center h-full min-w-[44px] min-h-[44px] text-[11px] font-medium cursor-pointer transition-colors duration-150",
-                  active
-                    ? "text-primary-950"
-                    : "text-primary-400 active:text-primary-700"
+                  "relative flex min-h-[52px] min-w-[44px] flex-col items-center justify-center px-1 transition-[color,padding,transform] duration-150 ease-out-ui active:scale-95",
+                  compact ? "py-1.5" : "py-2",
+                  active ? "text-fg" : "text-fg-muted"
                 )}
               >
-                {/* Active indicator dot */}
                 {active && (
-                  <span className="absolute top-1.5 left-1/2 -translate-x-1/2 h-[3px] w-5 rounded-full bg-primary-900" />
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-x-4 top-0 h-[2px] bg-fg"
+                  />
                 )}
-                <span className="relative mt-1">
+                <span className="relative">
                   <Icon
                     className={cn(
-                      "transition-all duration-150",
-                      active ? "w-[22px] h-[22px] stroke-[2.2]" : "w-5 h-5 stroke-[1.8]"
+                      "transition-transform duration-150",
+                      active ? "h-[19px] w-[19px] stroke-[2]" : "h-[18px] w-[18px] stroke-[1.5]"
                     )}
                   />
                   {isCart && mounted && itemCount > 0 && (
-                    <span className="absolute -top-1.5 -right-2.5 min-w-[17px] h-[17px] px-1 rounded-full bg-primary-950 text-white text-[10px] font-bold flex items-center justify-center ring-2 ring-white">
+                    <span className="absolute -right-2.5 -top-1.5 flex h-[16px] min-w-[16px] items-center justify-center rounded-full bg-cta px-1 font-mono text-[9px] font-semibold tabular-nums text-cta-fg">
                       {itemCount > 99 ? "99+" : itemCount}
                     </span>
                   )}
                 </span>
-                <span className={cn("mt-1", active ? "font-semibold" : "")}>
+                <span
+                  className={cn(
+                    "mt-1 truncate text-[10px] uppercase tracking-[0.12em] transition-[opacity,max-height] duration-200",
+                    compact ? "max-h-0 overflow-hidden opacity-0" : "max-h-4 opacity-100",
+                    active && "font-semibold"
+                  )}
+                >
                   {t(tab.key)}
                 </span>
               </Link>

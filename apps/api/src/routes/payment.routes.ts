@@ -9,7 +9,9 @@ import {
 } from "../services/payment.service";
 import { vietqrService } from "../services/vietqr.service";
 import { AppError } from "../middlewares/error.middleware";
+import { optionalAuth, AuthRequest } from "../middlewares/auth.middleware";
 import { env } from "../config/env";
+import { logger } from "../config/logger";
 import { paymentLimiter } from "../middlewares/rate-limit.middleware";
 
 const router = Router();
@@ -22,16 +24,35 @@ function getClientIp(req: any): string {
   return req.socket?.remoteAddress ?? req.ip ?? "127.0.0.1";
 }
 
+/**
+ * C4: đơn của user đã login thì chỉ owner mới được tạo payment URL.
+ * Đơn guest (userId null) cho qua để giữ flow guest checkout.
+ */
+function assertPaymentOwner(req: AuthRequest, order: { userId: string | null }) {
+  if (order.userId && order.userId !== req.user?.id) {
+    throw new AppError("Không có quyền thanh toán đơn này", 403);
+  }
+}
+
+/**
+ * C4: MoMo orderId = `${orderCode}-${timestamp13}`. Strip suffix timestamp
+ * thay vì split("-")[0] (order code chứa dấu "-" nên split sai).
+ */
+function parseMomoOrderCode(orderId: string): string {
+  return orderId.replace(/-\d{13}$/, "");
+}
+
 // ============ VNPAY ============
 
 // POST /api/payment/vnpay/create
-router.post("/vnpay/create", paymentLimiter, async (req, res, next) => {
+router.post("/vnpay/create", paymentLimiter, optionalAuth, async (req: AuthRequest, res, next) => {
   try {
     const { orderCode } = req.body;
     if (!orderCode) throw new AppError("Thiáº¿u orderCode", 400);
 
     const order = await prisma.order.findUnique({ where: { code: orderCode } });
     if (!order) throw new AppError("ÄÆ¡n hÃ ng khÃ´ng tá»“n táº¡i", 404);
+    assertPaymentOwner(req, order);
     if (order.paymentStatus === "PAID") {
       throw new AppError("ÄÆ¡n hÃ ng Ä‘Ã£ thanh toÃ¡n", 400);
     }
@@ -59,15 +80,19 @@ router.get("/vnpay/callback", async (req, res, next) => {
     let orderCode = result.txnRef;
 
     if (result.valid && result.responseCode === "00" && result.transactionStatus === "00") {
-      // Verify sá»‘ tiá»n tá»« DB
+      // Verify sá»‘ tiá»n tá»« DB — so sánh integer (M1: tránh float precision)
       const order = await prisma.order.findUnique({ where: { code: orderCode } });
-      if (order && Number(order.total) === result.amount) {
+      if (order && Math.round(Number(order.total) * 100) === Math.round(result.amount * 100)) {
         await orderService.markOrderPaid(orderCode, `VNPAY-${query.vnp_TransactionNo ?? ""}`);
         status = "success";
       }
     } else if (result.valid) {
-      // Signature Ä‘Ãºng nhÆ°ng giao dá»‹ch lá»—i
-      await orderService.markOrderPaymentFailed(orderCode, `VNPAY-${query.vnp_TransactionNo ?? ""}`).catch(() => {});
+      // Signature Ä‘Ãºng nhÆ°ng giao dá»‹ch lá»—i.
+      // C5: bỏ qua nếu đơn đã PAID (tránh write DB thừa; service cũng đã guard).
+      const failedOrder = await prisma.order.findUnique({ where: { code: orderCode } });
+      if (failedOrder && failedOrder.paymentStatus !== "PAID") {
+        await orderService.markOrderPaymentFailed(orderCode, `VNPAY-${query.vnp_TransactionNo ?? ""}`).catch(() => {});
+      }
     }
 
     // Redirect vá» frontend
@@ -92,7 +117,7 @@ router.get("/vnpay/ipn", async (req, res) => {
     if (!order) {
       return res.json({ RspCode: "01", Message: "Order not found" });
     }
-    if (Number(order.total) !== result.amount) {
+    if (Math.round(Number(order.total) * 100) !== Math.round(result.amount * 100)) {
       return res.json({ RspCode: "04", Message: "Invalid amount" });
     }
     if (order.paymentStatus === "PAID") {
@@ -107,7 +132,7 @@ router.get("/vnpay/ipn", async (req, res) => {
     await orderService.markOrderPaymentFailed(order.code, `VNPAY-${query.vnp_TransactionNo ?? ""}`);
     return res.json({ RspCode: "00", Message: "Confirm Success" });
   } catch (err) {
-    console.error("[VNPay IPN]", err);
+    logger.error("[VNPay IPN]", err);
     return res.json({ RspCode: "99", Message: "Unknown error" });
   }
 });
@@ -115,13 +140,14 @@ router.get("/vnpay/ipn", async (req, res) => {
 // ============ MOMO ============
 
 // POST /api/payment/momo/create
-router.post("/momo/create", paymentLimiter, async (req, res, next) => {
+router.post("/momo/create", paymentLimiter, optionalAuth, async (req: AuthRequest, res, next) => {
   try {
     const { orderCode } = req.body;
     if (!orderCode) throw new AppError("Thiáº¿u orderCode", 400);
 
     const order = await prisma.order.findUnique({ where: { code: orderCode } });
     if (!order) throw new AppError("ÄÆ¡n hÃ ng khÃ´ng tá»“n táº¡i", 404);
+    assertPaymentOwner(req, order);
     if (order.paymentStatus === "PAID") {
       throw new AppError("ÄÆ¡n hÃ ng Ä‘Ã£ thanh toÃ¡n", 400);
     }
@@ -147,13 +173,17 @@ router.post("/momo/callback", async (req, res) => {
     }
 
     // orderId cá»§a Momo lÃ  `${orderCode}-${timestamp}`, tÃ¡ch láº¥y orderCode
-    const orderCode = result.orderId.split("-")[0];
+    const orderCode = parseMomoOrderCode(result.orderId);
     const order = await prisma.order.findUnique({ where: { code: orderCode } });
     if (!order) {
       return res.status(404).json({ message: "Order not found" });
     }
     if (Number(order.total) !== result.amount) {
       return res.status(400).json({ message: "Invalid amount" });
+    }
+    // C5: đơn đã PAID thì ack ngay, không xử lý tiếp (chống replay IPN fail đè PAID)
+    if (order.paymentStatus === "PAID") {
+      return res.json({ message: "OK" });
     }
 
     if (result.resultCode === 0) {
@@ -164,7 +194,7 @@ router.post("/momo/callback", async (req, res) => {
 
     res.json({ message: "OK" });
   } catch (err) {
-    console.error("[Momo IPN]", err);
+    logger.error("[Momo IPN]", err);
     res.status(500).json({ message: "Server error" });
   }
 });
@@ -173,7 +203,7 @@ router.post("/momo/callback", async (req, res) => {
 router.get("/momo/return", async (req, res) => {
   try {
     const query = req.query as Record<string, string>;
-    const orderCode = (query.orderId ?? "").split("-")[0];
+    const orderCode = parseMomoOrderCode(query.orderId ?? "");
     const success = query.resultCode === "0";
 
     // Verify chá»¯ kÃ½ redirect (cÃ¹ng format vá»›i IPN)
@@ -182,7 +212,8 @@ router.get("/momo/return", async (req, res) => {
 
     if (result.valid && success) {
       const order = await prisma.order.findUnique({ where: { code: orderCode } });
-      if (order && Number(order.total) === result.amount) {
+      // C5: bỏ qua nếu đã PAID (tránh publish event thừa)
+      if (order && Number(order.total) === result.amount && order.paymentStatus !== "PAID") {
         await orderService.markOrderPaid(orderCode, `MOMO-${query.transId ?? ""}`);
         status = "success";
       }
@@ -198,7 +229,7 @@ router.get("/momo/return", async (req, res) => {
 // ============ VIETQR (Bank Transfer QR) ============
 
 // POST /api/payment/vietqr/create
-router.post("/vietqr/create", paymentLimiter, async (req, res, next) => {
+router.post("/vietqr/create", paymentLimiter, optionalAuth, async (req: AuthRequest, res, next) => {
   try {
     const { orderCode } = req.body;
     if (!orderCode) throw new AppError("Thiáº¿u orderCode", 400);
@@ -209,6 +240,7 @@ router.post("/vietqr/create", paymentLimiter, async (req, res, next) => {
 
     const order = await prisma.order.findUnique({ where: { code: orderCode } });
     if (!order) throw new AppError("ÄÆ¡n hÃ ng khÃ´ng tá»“n táº¡i", 404);
+    assertPaymentOwner(req, order);
     if (order.paymentStatus === "PAID") {
       throw new AppError("ÄÆ¡n hÃ ng Ä‘Ã£ thanh toÃ¡n", 400);
     }

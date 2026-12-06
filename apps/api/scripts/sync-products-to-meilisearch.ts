@@ -1,7 +1,8 @@
 import dotenv from "dotenv";
 import { PrismaClient } from "@prisma/client";
 
-const { MeiliSearch } = require("meilisearch");
+const meiliPkg = require("meilisearch");
+const MeiliSearch = meiliPkg.Meilisearch ?? meiliPkg.MeiliSearch;
 
 dotenv.config();
 

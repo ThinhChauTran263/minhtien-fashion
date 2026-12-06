@@ -3,7 +3,10 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { adminApi } from "@/lib/api";
-import { formatDate, formatPrice } from "@/lib/utils";
+import { resolveProductImage } from "@/lib/catalog-media";
+import { cn, formatDate, formatPrice } from "@/lib/utils";
+import { AdminModal, AdminPageHeader, StatusPill, type PillTone } from "@/components/admin/admin-ui";
+import { Button } from "@/components/ui";
 
 const statuses = ["", "PENDING", "APPROVED", "REJECTED", "RECEIVED", "REFUNDED", "COMPLETED"];
 const labels: Record<string, string> = {
@@ -15,6 +18,21 @@ const labels: Record<string, string> = {
   COMPLETED: "Hoàn tất",
 };
 
+function returnTone(status: string): PillTone {
+  switch (status) {
+    case "APPROVED":
+    case "RECEIVED":
+      return "ice";
+    case "REFUNDED":
+    case "COMPLETED":
+      return "emerald";
+    case "REJECTED":
+      return "rose";
+    default:
+      return "amber";
+  }
+}
+
 export default function AdminReturnsPage() {
   const [returns, setReturns] = useState<any[]>([]);
   const [status, setStatus] = useState("");
@@ -23,7 +41,9 @@ export default function AdminReturnsPage() {
   const [qcGrades, setQcGrades] = useState<Record<string, string>>({});
 
   const load = () => {
-    adminApi.getReturns(status ? { status } : undefined).then((res) => setReturns(res.data.data));
+    adminApi
+      .getReturns(status ? { status } : undefined)
+      .then((res) => setReturns(res.data.data));
   };
 
   useEffect(() => {
@@ -34,8 +54,12 @@ export default function AdminReturnsPage() {
     setSelected(item);
     const initialGrades: Record<string, string> = {};
     item.items?.forEach((i: any) => {
-      const effectiveId = i.orderItemId || item.order?.items?.find((o: any) => o.productSlug === i.orderItemProductSlug)?.id || i.orderItemProductSlug;
-      initialGrades[effectiveId] = "A"; // Mặc định là Grade A
+      const effectiveId =
+        i.orderItemId ||
+        item.order?.items?.find((o: any) => o.productSlug === i.orderItemProductSlug)
+          ?.id ||
+        i.orderItemProductSlug;
+      initialGrades[effectiveId] = "A";
     });
     setQcGrades(initialGrades);
   };
@@ -45,7 +69,11 @@ export default function AdminReturnsPage() {
       let gradesPayload = undefined;
       if (nextStatus === "REFUNDED" || nextStatus === "COMPLETED") {
         gradesPayload = selected.items?.map((item: any) => {
-          const orderItem = selected.order?.items?.find((o: any) => o.id === item.orderItemId || (item.orderItemProductSlug && o.productSlug === item.orderItemProductSlug));
+          const orderItem = selected.order?.items?.find(
+            (o: any) =>
+              o.id === item.orderItemId ||
+              (item.orderItemProductSlug && o.productSlug === item.orderItemProductSlug)
+          );
           const effectiveItemId = item.orderItemId || orderItem?.id;
           return {
             orderItemId: effectiveItemId,
@@ -60,7 +88,7 @@ export default function AdminReturnsPage() {
       await adminApi.updateReturn(id, {
         status: nextStatus,
         adminNote,
-        qcGrades: gradesPayload
+        qcGrades: gradesPayload,
       });
       toast.success("Đã cập nhật yêu cầu");
       setSelected(null);
@@ -74,88 +102,194 @@ export default function AdminReturnsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-gray-900">Quản lý đổi trả</h1>
-        <p className="mt-1 text-sm text-gray-500">Duyệt, từ chối, đánh dấu đã nhận hàng và hoàn tiền.</p>
-      </div>
+      <AdminPageHeader
+        overline="Reverse Logistics"
+        title="Quản lý đổi trả"
+        subtitle="Duyệt, từ chối, đánh dấu đã nhận hàng, kiểm định QC Grade A/B/C và hoàn tiền."
+      />
 
       <div className="flex flex-wrap gap-2">
         {statuses.map((item) => (
-          <button key={item || "all"} onClick={() => setStatus(item)} className={`rounded px-3 py-2 text-sm ${status === item ? "bg-primary-800 text-white" : "border border-gray-200 bg-white text-gray-600"}`}>
+          <button
+            key={item || "all"}
+            type="button"
+            onClick={() => setStatus(item)}
+            className={cn(
+              "min-h-[40px] rounded-[2px] border px-4 py-1.5 text-xs font-medium uppercase tracking-[0.12em] transition-colors",
+              status === item
+                ? "border-cta bg-cta font-semibold text-cta-fg"
+                : "border-line bg-surface text-fg-secondary hover:border-line-strong hover:text-fg"
+            )}
+          >
             {item ? labels[item] : "Tất cả"}
           </button>
         ))}
       </div>
 
-      <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white">
-        <table className="w-full min-w-[900px] text-sm">
-          <thead className="bg-gray-50 text-left">
-            <tr>
-              {["Mã", "Khách", "Đơn", "Loại", "Lý do", "Status", "Ngày", ""].map((head) => <th key={head} className="p-3 font-semibold">{head}</th>)}
-            </tr>
-          </thead>
-          <tbody>
-            {returns.map((item) => (
-              <tr key={item.id} className="border-t border-gray-100">
-                <td className="p-3 font-medium">{item.code}</td>
-                <td className="p-3">{item.user?.name}<br /><span className="text-xs text-gray-500">{item.user?.email}</span></td>
-                <td className="p-3">{item.order?.code}</td>
-                <td className="p-3">{item.type === "RETURN" ? "Trả" : "Đổi"}</td>
-                <td className="p-3">{item.reason}</td>
-                <td className="p-3"><span className="rounded bg-gray-100 px-2 py-1 text-xs">{labels[item.status] ?? item.status}</span></td>
-                <td className="p-3 text-xs text-gray-500">{formatDate(item.createdAt)}</td>
-                <td className="p-3"><button onClick={() => selectReturn(item)} className="text-primary-800 hover:underline">Chi tiết</button></td>
+      <div className="overflow-hidden rounded-[2px] border border-line bg-surface">
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[900px] text-sm">
+            <thead>
+              <tr className="border-b border-line bg-elevated text-left font-mono text-[11px] uppercase tracking-[0.14em] text-fg-muted">
+                {["Mã", "Khách", "Đơn", "Loại", "Lý do", "Trạng thái", "Ngày", ""].map(
+                  (head) => (
+                    <th key={head} className="px-4 py-3">
+                      {head}
+                    </th>
+                  )
+                )}
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody className="divide-y divide-line">
+              {returns.length === 0 ? (
+                <tr>
+                  <td colSpan={8} className="px-4 py-12 text-center text-fg-muted">
+                    Chưa có yêu cầu đổi trả nào
+                  </td>
+                </tr>
+              ) : (
+                returns.map((item) => (
+                  <tr key={item.id} className="hover:bg-tint">
+                    <td className="px-4 py-3 font-mono font-semibold text-bronze">
+                      {item.code}
+                    </td>
+                    <td className="px-4 py-3">
+                      <span className="text-fg">{item.user?.name}</span>
+                      <br />
+                      <span className="text-xs text-fg-muted">{item.user?.email}</span>
+                    </td>
+                    <td className="px-4 py-3 font-mono text-fg-secondary">
+                      {item.order?.code}
+                    </td>
+                    <td className="px-4 py-3 text-fg-secondary">
+                      {item.type === "RETURN" ? "Trả" : "Đổi"}
+                    </td>
+                    <td className="px-4 py-3 text-fg-secondary">{item.reason}</td>
+                    <td className="px-4 py-3">
+                      <StatusPill tone={returnTone(item.status)}>
+                        {labels[item.status] ?? item.status}
+                      </StatusPill>
+                    </td>
+                    <td className="px-4 py-3 font-mono text-xs tabular-nums text-fg-muted">
+                      {formatDate(item.createdAt)}
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      <button
+                        type="button"
+                        onClick={() => selectReturn(item)}
+                        className="min-h-[36px] text-xs font-medium text-bronze hover:underline"
+                      >
+                        Chi tiết
+                      </button>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
 
-      {selected && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/50" onClick={() => setSelected(null)} />
-          <div className="relative max-h-[86vh] w-full max-w-2xl overflow-y-auto rounded-lg bg-white p-6 shadow-xl">
-            <h2 className="mb-4 text-lg font-semibold">{selected.code}</h2>
-            <div className="grid gap-3 text-sm md:grid-cols-2">
-              <p><span className="text-gray-500">Khách:</span> {selected.user?.name}</p>
-              <p><span className="text-gray-500">Đơn:</span> {selected.order?.code}</p>
-              <p><span className="text-gray-500">Loại:</span> {selected.type === "RETURN" ? "Trả hàng" : "Đổi hàng"}</p>
-              <p><span className="text-gray-500">Hoàn tiền:</span> {selected.refundAmount ? formatPrice(Number(selected.refundAmount)) : "-"}</p>
-              <p className="md:col-span-2"><span className="text-gray-500">Lý do:</span> {selected.reason}</p>
-              <p className="md:col-span-2"><span className="text-gray-500">Mô tả:</span> {selected.description || "-"}</p>
+      <AdminModal
+        open={Boolean(selected)}
+        onClose={() => setSelected(null)}
+        title={selected?.code || ""}
+        maxWidth="max-w-2xl"
+      >
+        {selected && (
+          <div className="space-y-5">
+            <div className="grid gap-3 rounded-[2px] border border-line bg-elevated p-4 text-sm md:grid-cols-2">
+              <p className="text-fg-secondary">
+                <span className="text-fg-muted">Khách:</span>{" "}
+                <span className="text-fg">{selected.user?.name}</span>
+              </p>
+              <p className="text-fg-secondary">
+                <span className="text-fg-muted">Đơn:</span>{" "}
+                <span className="font-mono text-bronze">{selected.order?.code}</span>
+              </p>
+              <p className="text-fg-secondary">
+                <span className="text-fg-muted">Loại:</span>{" "}
+                {selected.type === "RETURN" ? "Trả hàng" : "Đổi hàng"}
+              </p>
+              <p className="text-fg-secondary">
+                <span className="text-fg-muted">Hoàn tiền:</span>{" "}
+                <span className="font-mono tabular-nums text-fg">
+                  {selected.refundAmount
+                    ? formatPrice(Number(selected.refundAmount))
+                    : "—"}
+                </span>
+              </p>
+              <p className="text-fg-secondary md:col-span-2">
+                <span className="text-fg-muted">Lý do:</span> {selected.reason}
+              </p>
+              <p className="text-fg-secondary md:col-span-2">
+                <span className="text-fg-muted">Mô tả:</span> {selected.description || "—"}
+              </p>
             </div>
 
             {selected.items && selected.items.length > 0 && (
-              <div className="mt-4 border-t border-gray-100 pt-4">
-                <h3 className="text-sm font-semibold text-gray-900 mb-2">Sản phẩm yêu cầu đổi trả</h3>
+              <div>
+                <h3 className="mb-2.5 font-display text-lg font-medium text-fg">
+                  Sản phẩm yêu cầu đổi trả
+                </h3>
                 <div className="space-y-2">
                   {selected.items.map((item: any) => {
-                    const orderItem = selected.order?.items?.find((o: any) => o.id === item.orderItemId || (item.orderItemProductSlug && o.productSlug === item.orderItemProductSlug));
-                    const effectiveItemId = item.orderItemId || orderItem?.id || item.orderItemProductSlug;
+                    const orderItem = selected.order?.items?.find(
+                      (o: any) =>
+                        o.id === item.orderItemId ||
+                        (item.orderItemProductSlug &&
+                          o.productSlug === item.orderItemProductSlug)
+                    );
+                    const effectiveItemId =
+                      item.orderItemId || orderItem?.id || item.orderItemProductSlug;
                     return (
-                      <div key={effectiveItemId} className="flex items-center gap-3 rounded-lg border border-gray-100 p-2 text-xs">
-                        {orderItem?.image && (
-                          <img src={orderItem.image} alt={orderItem.productName} className="h-12 w-12 rounded object-cover" />
-                        )}
-                        <div className="flex-1 min-w-0">
-                          <p className="font-medium text-gray-900 truncate">{orderItem?.productName || "Sản phẩm không rõ"}</p>
-                          <p className="text-gray-500">
-                            Phân loại: {orderItem?.variantName} | Số lượng: <span className="font-semibold text-gray-900">{item.quantity}</span>
-                          </p>
-                          {selected.type === "EXCHANGE" && (item.newSize || item.newColor) && (
-                            <p className="text-primary-800 font-medium mt-0.5">
-                              Đổi sang: {item.newSize ? `Size ${item.newSize}` : ""} {item.newColor ? `Màu ${item.newColor}` : ""}
-                            </p>
+                      <div
+                        key={effectiveItemId}
+                        className="flex flex-wrap items-center gap-3 rounded-[2px] border border-line bg-elevated p-3 text-xs"
+                      >
+                        <img
+                          src={resolveProductImage(
+                            orderItem?.image,
+                            orderItem?.productSlug || orderItem?.productName
                           )}
+                          alt={orderItem?.productName || "Item"}
+                          className="h-12 w-10 rounded-[2px] border border-line object-cover"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate font-medium text-fg">
+                            {orderItem?.productName || "Sản phẩm không rõ"}
+                          </p>
+                          <p className="text-fg-muted">
+                            Phân loại: {orderItem?.variantName} | SL:{" "}
+                            <span className="font-mono font-semibold text-fg">
+                              {item.quantity}
+                            </span>
+                          </p>
+                          {selected.type === "EXCHANGE" &&
+                            (item.newSize || item.newColor) && (
+                              <p className="mt-0.5 font-medium text-bronze">
+                                Đổi sang: {item.newSize ? `Size ${item.newSize}` : ""}{" "}
+                                {item.newColor ? `Màu ${item.newColor}` : ""}
+                              </p>
+                            )}
                         </div>
-                        <div className="flex flex-col items-end gap-2 min-w-[150px]">
-                          <p className="font-medium text-gray-900">{orderItem?.price ? formatPrice(Number(orderItem.price)) : "-"}</p>
-                          
+                        <div className="flex min-w-[165px] flex-col items-end gap-2">
+                          <p className="font-mono font-medium tabular-nums text-fg">
+                            {orderItem?.price
+                              ? formatPrice(Number(orderItem.price))
+                              : "—"}
+                          </p>
+
                           {!selected.stockProcessed && (
                             <select
                               value={qcGrades[effectiveItemId] || "A"}
-                              onChange={(e) => setQcGrades({ ...qcGrades, [effectiveItemId]: e.target.value })}
-                              className="rounded border border-gray-200 bg-white px-2 py-1 text-xs text-gray-700 shadow-sm focus:border-primary-500 focus:outline-none w-full"
+                              onChange={(e) =>
+                                setQcGrades({
+                                  ...qcGrades,
+                                  [effectiveItemId]: e.target.value,
+                                })
+                              }
+                              className="input py-1.5 text-xs"
                             >
                               <option value="A">Nhập kho bán (A)</option>
                               <option value="B">Nhập kho Outlet (B)</option>
@@ -164,12 +298,12 @@ export default function AdminReturnsPage() {
                           )}
 
                           {selected.stockProcessed && selected.qcResults && (
-                            <span className="text-xs font-semibold text-gray-500 bg-gray-100 px-2 py-0.5 rounded">
-                              Đã QC: Grade {(() => {
-                                const qcItem = (selected.qcResults as any[])?.find((q: any) => q.orderItemId === effectiveItemId);
-                                return qcItem?.grade || "Chưa rõ";
-                              })()}
-                            </span>
+                            <StatusPill tone="ice">
+                              Đã QC: Grade{" "}
+                              {(selected.qcResults as any[])?.find(
+                                (q: any) => q.orderItemId === effectiveItemId
+                              )?.grade || "?"}
+                            </StatusPill>
                           )}
                         </div>
                       </div>
@@ -179,20 +313,52 @@ export default function AdminReturnsPage() {
               </div>
             )}
 
-            {selected.images?.length > 0 && <div className="mt-4 flex gap-2 overflow-x-auto">{selected.images.map((img: string) => <img key={img} src={img} alt="Return" className="h-20 w-20 rounded object-cover" />)}</div>}
-            <textarea value={adminNote} onChange={(e) => setAdminNote(e.target.value)} placeholder="Ghi chú admin" className="mt-4 min-h-24 w-full rounded border border-gray-200 px-3 py-2 text-sm" />
-            <div className="mt-4 flex flex-wrap gap-2">
-              {["APPROVED", "REJECTED", "RECEIVED", "REFUNDED", "COMPLETED"].map((next) => (
-                <button key={next} onClick={() => updateStatus(selected.id, next)} className="rounded bg-primary-800 px-3 py-2 text-sm text-white">
-                  {labels[next]}
-                </button>
-              ))}
-              <button onClick={() => setSelected(null)} className="rounded border border-gray-200 px-3 py-2 text-sm">Đóng</button>
+            {selected.images?.length > 0 && (
+              <div className="flex gap-2 overflow-x-auto">
+                {selected.images.map((img: string) => (
+                  <img
+                    key={img}
+                    src={resolveProductImage(img)}
+                    alt="Return evidence"
+                    className="h-20 w-20 rounded-[2px] border border-line object-cover"
+                  />
+                ))}
+              </div>
+            )}
+
+            <textarea
+              value={adminNote}
+              onChange={(e) => setAdminNote(e.target.value)}
+              placeholder="Ghi chú admin..."
+              className="input min-h-24"
+            />
+
+            <div className="flex flex-wrap gap-2 border-t border-line pt-4">
+              {["APPROVED", "REJECTED", "RECEIVED", "REFUNDED", "COMPLETED"].map(
+                (next) => (
+                  <Button
+                    key={next}
+                    type="button"
+                    size="sm"
+                    variant={next === "REJECTED" ? "destructive" : "primary"}
+                    onClick={() => updateStatus(selected.id, next)}
+                  >
+                    {labels[next]}
+                  </Button>
+                )
+              )}
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                onClick={() => setSelected(null)}
+              >
+                Đóng
+              </Button>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </AdminModal>
     </div>
   );
 }
-

@@ -1,6 +1,7 @@
 import { Worker } from "bullmq";
 import { bullConnection } from "../config/queue";
 import { einvoiceService } from "../services/einvoice.service";
+import { logger } from "../config/logger";
 
 export interface InvoiceJobData {
   order: {
@@ -27,7 +28,7 @@ const invoiceWorker = new Worker<InvoiceJobData>(
 );
 
 invoiceWorker.on("failed", (job, err) => {
-  console.error(`[InvoiceWorker] Job ${job?.id} failed:`, err.message);
+  logger.error(`[InvoiceWorker] Job ${job?.id} failed:`, err.message);
 });
 
 export { invoiceWorker };

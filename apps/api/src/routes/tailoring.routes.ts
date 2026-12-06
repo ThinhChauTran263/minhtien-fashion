@@ -1,10 +1,32 @@
 import { Router } from "express";
+import rateLimit from "express-rate-limit";
 import { z } from "zod";
 import { prisma } from "../config/database";
 import { AppError } from "../middlewares/error.middleware";
 import { emailQueueService } from "../services/email-queue.service";
+import { logger } from "../config/logger";
 
 const router = Router();
+
+// M4: route public không captcha — rate-limit 3 req/h/IP chống spam DB + email admin.
+const tailoringLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 3,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { success: false, error: "Bạn đã gửi quá nhiều yêu cầu, vui lòng thử lại sau" },
+});
+
+// M4: escape toàn bộ biến user-controlled trước khi nhúng HTML email
+// (trước đây chỉ escape requirements, còn name/phone/email/company thì không).
+function escapeHtml(value: unknown): string {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
 
 const ADMIN_EMAIL = process.env.ADMIN_EMAIL || "admin@minhtien.vn";
 
@@ -19,7 +41,7 @@ const createSchema = z.object({
 });
 
 // POST /api/tailoring — khách gửi yêu cầu đặt may
-router.post("/", async (req, res, next) => {
+router.post("/", tailoringLimiter, async (req, res, next) => {
   try {
     const data = createSchema.parse(req.body);
 
@@ -41,22 +63,22 @@ router.post("/", async (req, res, next) => {
     // Gửi email thông báo cho admin (qua hàng đợi để không block response)
     const html = `
       <div style="font-family:sans-serif;max-width:600px;margin:0 auto;padding:24px;">
-        <h2 style="color:#1a1a1a;">${typeLabel}</h2>
+        <h2 style="color:#1a1a1a;">${escapeHtml(typeLabel)}</h2>
         <table style="width:100%;border-collapse:collapse;font-size:14px;">
-          <tr><td style="padding:8px 0;color:#737373;width:140px;">Họ tên</td><td style="padding:8px 0;font-weight:600;">${data.name}</td></tr>
-          <tr><td style="padding:8px 0;color:#737373;">Số điện thoại</td><td style="padding:8px 0;font-weight:600;">${data.phone}</td></tr>
-          ${data.email ? `<tr><td style="padding:8px 0;color:#737373;">Email</td><td style="padding:8px 0;">${data.email}</td></tr>` : ""}
-          ${data.company ? `<tr><td style="padding:8px 0;color:#737373;">Công ty/Đội nhóm</td><td style="padding:8px 0;font-weight:600;">${data.company}</td></tr>` : ""}
-          ${data.quantity ? `<tr><td style="padding:8px 0;color:#737373;">Số lượng dự kiến</td><td style="padding:8px 0;font-weight:600;">${data.quantity} áo</td></tr>` : ""}
-          <tr><td style="padding:8px 0;color:#737373;vertical-align:top;">Yêu cầu</td><td style="padding:8px 0;white-space:pre-line;">${data.requirements.replace(/</g, "&lt;")}</td></tr>
+          <tr><td style="padding:8px 0;color:#737373;width:140px;">Họ tên</td><td style="padding:8px 0;font-weight:600;">${escapeHtml(data.name)}</td></tr>
+          <tr><td style="padding:8px 0;color:#737373;">Số điện thoại</td><td style="padding:8px 0;font-weight:600;">${escapeHtml(data.phone)}</td></tr>
+          ${data.email ? `<tr><td style="padding:8px 0;color:#737373;">Email</td><td style="padding:8px 0;">${escapeHtml(data.email)}</td></tr>` : ""}
+          ${data.company ? `<tr><td style="padding:8px 0;color:#737373;">Công ty/Đội nhóm</td><td style="padding:8px 0;font-weight:600;">${escapeHtml(data.company)}</td></tr>` : ""}
+          ${data.quantity ? `<tr><td style="padding:8px 0;color:#737373;">Số lượng dự kiến</td><td style="padding:8px 0;font-weight:600;">${escapeHtml(data.quantity)} áo</td></tr>` : ""}
+          <tr><td style="padding:8px 0;color:#737373;vertical-align:top;">Yêu cầu</td><td style="padding:8px 0;white-space:pre-line;">${escapeHtml(data.requirements)}</td></tr>
         </table>
         <p style="margin-top:16px;color:#737373;font-size:13px;">Mã yêu cầu: ${request.id}</p>
         <p style="color:#737373;font-size:13px;">Vui lòng đăng nhập trang quản trị để liên hệ và tư vấn khách hàng.</p>
       </div>
     `;
     await emailQueueService
-      .sendGeneric(ADMIN_EMAIL, `[${isBulk ? "Số lượng lớn" : "Đặt may"}] Yêu cầu mới từ ${data.name} - ${data.phone}`, html)
-      .catch((err) => console.error("[Tailoring email]", err));
+      .sendGeneric(ADMIN_EMAIL, `[Đặt may] Yêu cầu mới từ khách hàng`, html)
+      .catch((err) => logger.error("[Tailoring email]", err));
 
     res.status(201).json({ success: true, data: { id: request.id } });
   } catch (err) {

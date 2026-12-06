@@ -5,6 +5,7 @@ import { initSentry } from "./config/sentry";
 import { redis } from "./config/redis";
 import { closeQueues } from "./config/queue";
 import { closeWorkers } from "./workers";
+import { logger } from "./config/logger";
 import "./jobs/inventory-check";
 import "./jobs/reservation-release";
 import "./jobs/abandoned-cart";
@@ -13,15 +14,15 @@ initSentry();
 
 async function main() {
   await prisma.$connect();
-  console.log("[DB] Connected to PostgreSQL");
+  logger.info("[DB] Connected to PostgreSQL");
 
   const server = app.listen(env.port, () => {
-    console.log(`[Server] Minh Tien Fashion API running on port ${env.port}`);
-    console.log(`[Server] Environment: ${env.nodeEnv}`);
+    logger.info(`[Server] Minh Tien Fashion API running on port ${env.port}`);
+    logger.info(`[Server] Environment: ${env.nodeEnv}`);
   });
 
   async function shutdown(signal: string) {
-    console.log(`[Server] ${signal} received, shutting down...`);
+    logger.info(`[Server] ${signal} received, shutting down...`);
     server.close(async () => {
       await closeWorkers();
       await closeQueues();
@@ -33,9 +34,16 @@ async function main() {
 
   process.on("SIGTERM", () => void shutdown("SIGTERM"));
   process.on("SIGINT", () => void shutdown("SIGINT"));
+
+  // F40: promise bị reject mà không ai catch trước đây crash process trong im
+  // lặng. Log có ngữ cảnh rồi shutdown graceful để không phục vụ nửa vời.
+  process.on("unhandledRejection", (reason) => {
+    logger.error("[Server] Unhandled rejection, shutting down:", reason);
+    void shutdown("UNHANDLED_REJECTION");
+  });
 }
 
 main().catch((err) => {
-  console.error("[Server] Failed to start:", err);
+  logger.error("[Server] Failed to start:", err);
   process.exit(1);
 });

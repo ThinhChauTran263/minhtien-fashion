@@ -1,10 +1,11 @@
-import { Router } from "express";
+import { Request, Response, NextFunction, Router } from "express";
 import { ReturnStatus } from "@prisma/client";
 import { z } from "zod";
-import { authMiddleware, AuthRequest } from "../middlewares/auth.middleware";
+import { authMiddleware, AuthRequest, requireRole } from "../middlewares/auth.middleware";
 import { validate } from "../middlewares/validate.middleware";
 import { returnService } from "../services/return.service";
 import { AppError } from "../middlewares/error.middleware";
+import { safeImageUrlSchema } from "../utils/safe-url";
 
 const router = Router();
 
@@ -14,7 +15,7 @@ const createReturnValidator = z.object({
     type: z.enum(["RETURN", "EXCHANGE"]),
     reason: z.string().min(2).max(200),
     description: z.string().max(1000).optional(),
-    images: z.array(z.string().url()).max(5).optional(),
+    images: z.array(safeImageUrlSchema).max(5).optional(),
     items: z.array(z.object({
       orderItemId: z.string().min(1),
       quantity: z.coerce.number().int().min(1).max(99),
@@ -63,15 +64,44 @@ export const adminReturnRoutes = Router();
 
 adminReturnRoutes.get("/", async (req, res, next) => {
   try {
-    const status = req.query.status as ReturnStatus | undefined;
-    const requests = await returnService.getAllReturns(status);
+    // F26: enum status sai → 400; page/limit (nếu gửi) coerce + cap 100
+    // (query xấu → 400 thay vì 500/DoS). Không gửi page/limit → trả tất cả
+    // như cũ để tương thích FE admin hiện tại (page.tsx chờ array đầy đủ).
+    const rawStatus = req.query.status;
+    const statuses: ReturnStatus[] = ["PENDING", "APPROVED", "REJECTED", "RECEIVED", "INSPECTING", "REFUNDED", "COMPLETED"];
+    const status = rawStatus === undefined || rawStatus === ""
+      ? undefined
+      : statuses.includes(rawStatus as ReturnStatus)
+        ? (rawStatus as ReturnStatus)
+        : (() => { throw new AppError(`Trạng thái không hợp lệ: ${rawStatus}`, 400); })();
+    const hasPage = req.query.page !== undefined && req.query.page !== "";
+    const hasLimit = req.query.limit !== undefined && req.query.limit !== "";
+    let page: number | undefined;
+    let limit: number | undefined;
+    if (hasPage) {
+      page = Number(req.query.page);
+      if (!Number.isInteger(page) || page < 1) throw new AppError("page phải là số nguyên >= 1", 400);
+    }
+    if (hasLimit) {
+      limit = Number(req.query.limit);
+      if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw new AppError("limit phải là số nguyên 1-100", 400);
+    }
+    const requests = await returnService.getAllReturns(status, page, limit);
     res.json({ success: true, data: requests });
   } catch (err) {
     next(err);
   }
 });
 
-adminReturnRoutes.patch("/:id", async (req, res, next) => {
+adminReturnRoutes.patch("/:id",
+  (req: Request, res: Response, next: NextFunction) => {
+    // C8: duyệt hoàn tiền (REFUNDED) chỉ ADMIN; STAFF chỉ cập nhật trạng thái khác.
+    if (req.body?.status === "REFUNDED") {
+      return requireRole("ADMIN")(req as AuthRequest, res, next);
+    }
+    return next();
+  },
+  async (req, res, next) => {
   try {
     const status = req.body.status as ReturnStatus;
     const adminNote = req.body.adminNote as string | undefined;

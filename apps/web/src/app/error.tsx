@@ -13,25 +13,28 @@ export default function ErrorBoundary({
   reset: () => void;
 }) {
   const t = useTranslations();
+
   useEffect(() => {
     console.error("[App error]", error);
   }, [error]);
 
   return (
-    <div className="min-h-[60vh] flex items-center justify-center px-4">
-      <div className="max-w-md w-full text-center">
-        <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-red-100 flex items-center justify-center">
-          <AlertCircle className="w-10 h-10 text-red-600" />
+    <div className="flex min-h-[65vh] items-center justify-center bg-canvas px-4 py-16">
+      <div className="liquid-glass-card w-full max-w-md p-8 text-center">
+        <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-full border border-error/30 bg-error-light text-error">
+          <AlertCircle className="h-8 w-8" aria-hidden="true" />
         </div>
-        <h1 className="text-2xl font-bold text-gray-900">{t("errorPage.title")}</h1>
-        <p className="mt-2 text-sm text-gray-500">
+        <h1 className="font-display text-3xl font-semibold text-fg">
+          {t("errorPage.title")}
+        </h1>
+        <p className="mt-2.5 text-sm leading-6 text-fg-secondary">
           {t("errorPage.text")}
         </p>
-        <div className="mt-6 flex items-center justify-center gap-3">
-          <button onClick={reset} className="btn-primary cursor-pointer">
+        <div className="mt-7 flex flex-col items-center justify-center gap-3 sm:flex-row">
+          <button type="button" onClick={reset} className="btn-primary w-full sm:w-auto">
             {t("errorPage.retry")}
           </button>
-          <Link href="/" className="btn-outline cursor-pointer">
+          <Link href="/" className="btn-outline w-full sm:w-auto">
             {t("common.backHome")}
           </Link>
         </div>
@@ -39,4 +42,3 @@ export default function ErrorBoundary({
     </div>
   );
 }
-

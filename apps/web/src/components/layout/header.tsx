@@ -1,27 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import Image from "next/image";
+import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { useTranslations } from "next-intl";
-import { useRouter } from "next/navigation";
-import { Menu, Search, ShoppingBag, User, X } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
+import { ChevronRight, Menu, Search, ShoppingBag, User } from "lucide-react";
 import { useCartStore } from "@/stores/cart-store";
 import { useAuthStore } from "@/stores/auth-store";
+import { useUiStore } from "@/stores/ui-store";
 import { LanguageSwitcher } from "@/components/layout/language-switcher";
-import { productApi } from "@/lib/api";
-import { formatPrice } from "@/lib/utils";
+import { ThemeToggle } from "@/components/layout/theme-toggle";
+import { Sheet } from "@/components/ui/sheet";
+import { cn } from "@/lib/utils";
 
-interface SearchProduct {
-  id: string;
-  slug: string;
-  name: string;
-  thumbnail: string;
-  basePrice: string | number;
-  salePrice?: string | number | null;
-}
-
-const navItems = [
+const atelierChapters = [
   { href: "/ao-co-co", key: "collared" },
   { href: "/ao-co-tron", key: "roundneck" },
   { href: "/products", key: "allProducts" },
@@ -30,175 +22,285 @@ const navItems = [
   { href: "/blog", key: "blog" },
 ] as const;
 
+const topLinks = [
+  { href: "/ao-co-co", key: "collared" },
+  { href: "/ao-co-tron", key: "roundneck" },
+  { href: "/products", key: "allProducts" },
+] as const;
+
+function useScrolled(threshold = 16) {
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > threshold);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [threshold]);
+  return scrolled;
+}
+
 export function Header() {
   const t = useTranslations("nav");
-  const router = useRouter();
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [searchOpen, setSearchOpen] = useState(false);
-  const [query, setQuery] = useState("");
-  const [results, setResults] = useState<SearchProduct[]>([]);
-  const [searching, setSearching] = useState(false);
-  const cartCount = useCartStore((s) => s.getCount());
-  const { isAuthenticated, user } = useAuthStore();
+  const tf = useTranslations("footer");
+  const tc = useTranslations("chrome");
+  const tCombo = useTranslations("combo");
+  const tGift = useTranslations("giftCard");
+  const locale = useLocale();
+  const pathname = usePathname() || "/";
+  const scrolled = useScrolled();
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
 
-  useEffect(() => { setMounted(true); }, []);
+  const cartCount = useCartStore((s) => s.getCount());
+  const { isAuthenticated, user } = useAuthStore();
+  const openCartDrawer = useUiStore((s) => s.openCartDrawer);
+  const setCommandPaletteOpen = useUiStore((s) => s.setCommandPaletteOpen);
 
   useEffect(() => {
-    if (!searchOpen) return;
-    const trimmed = query.trim();
-    if (trimmed.length < 2) {
-      setResults([]);
-      return;
-    }
+    setMounted(true);
+  }, []);
 
-    const timer = window.setTimeout(async () => {
-      setSearching(true);
-      try {
-        const { data } = await productApi.search(trimmed);
-        setResults(data.data ?? []);
-      } catch {
-        setResults([]);
-      } finally {
-        setSearching(false);
-      }
-    }, 250);
+  useEffect(() => {
+    setDrawerOpen(false);
+  }, [pathname]);
 
-    return () => window.clearTimeout(timer);
-  }, [query, searchOpen]);
-
-  const closeSearch = () => {
-    setSearchOpen(false);
-    setQuery("");
-    setResults([]);
-  };
-
-  const goToSearch = () => {
-    const trimmed = query.trim();
-    if (!trimmed) return;
-    closeSearch();
-    router.push(`/search?q=${encodeURIComponent(trimmed)}`);
-  };
+  const isHome = pathname === "/";
 
   return (
-    <header className="sticky top-0 z-[100] border-b border-primary-100/80 bg-white/90 backdrop-blur-xl">
-      <div className="container-page">
-        <div className="flex h-16 items-center justify-between gap-4 md:h-20">
-          <Link href="/" className="group flex flex-col leading-none" aria-label="Minh Tien Fashion home">
-            <span className="font-display text-xl font-bold text-primary-950 md:text-2xl">MINH TIEN</span>
-            <span className="mt-1 hidden text-[10px] font-semibold uppercase tracking-[0.22em] text-primary-400 sm:block">Menswear</span>
-          </Link>
-
-          <nav className="hidden items-center gap-8 md:flex">
-            {navItems.map((item) => (
-              <Link key={item.href} href={item.href} className="luxury-link">
-                {t(item.key)}
-              </Link>
-            ))}
-          </nav>
-
+    <>
+      <header
+        className={cn(
+          "fixed inset-x-0 top-0 z-[100] transition-[background-color,border-color,backdrop-filter] duration-300 ease-out-ui",
+          scrolled
+            ? "border-b border-line bg-canvas/95 backdrop-blur-xl"
+            : isHome
+              ? "border-b border-transparent bg-transparent"
+              : "border-b border-line/60 bg-canvas/90 backdrop-blur-lg"
+        )}
+      >
+        <div className="mx-auto grid h-16 max-w-wide grid-cols-[1fr_auto_1fr] items-center gap-1.5 px-2.5 sm:gap-2 sm:px-6 md:h-20">
+          {/* Left column: Atelier Menu + Search + subtle XL category links */}
           <div className="flex items-center gap-1 sm:gap-2">
-            <button type="button" className="rounded-full p-2 transition-colors hover:bg-primary-100" aria-label={t("search")} onClick={() => setSearchOpen(true)}>
-              <Search className="h-5 w-5" />
+            <button
+              type="button"
+              onClick={() => setDrawerOpen(true)}
+              aria-label={tc("openMenu")}
+              aria-expanded={drawerOpen}
+              className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-2 rounded-[2px] px-2 text-fg transition-[color,opacity,transform] duration-150 ease-out-ui active:scale-95 [@media(hover:hover)_and_(pointer:fine)]:hover:opacity-65"
+            >
+              <Menu className="h-[18px] w-[18px] stroke-[1.6]" aria-hidden="true" />
+              <span className="hidden font-mono text-[11px] uppercase tracking-[0.18em] md:inline">
+                {locale === "en" ? "Menu" : "Danh mục"}
+              </span>
             </button>
 
-            <LanguageSwitcher />
+            <button
+              type="button"
+              onClick={() => setCommandPaletteOpen(true)}
+              aria-label={t("search")}
+              title={t("search")}
+              className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-[2px] text-fg transition-[color,opacity,transform] duration-150 ease-out-ui active:scale-95 [@media(hover:hover)_and_(pointer:fine)]:hover:opacity-65"
+            >
+              <Search className="h-[18px] w-[18px] stroke-[1.6]" aria-hidden="true" />
+            </button>
 
-            <Link href="/cart" className="relative rounded-full p-2 transition-colors hover:bg-primary-100" aria-label={t("cart")}>
-              <ShoppingBag className="h-5 w-5" />
-              {mounted && cartCount > 0 && (
-                <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-primary-950 px-1 text-xs font-semibold text-white">
-                  {cartCount}
-                </span>
-              )}
-            </Link>
+            <nav
+              className="hidden items-center gap-1 pl-2 xl:flex"
+              aria-label={tc("mainNav")}
+            >
+              {topLinks.map((item) => {
+                const active =
+                  pathname === item.href ||
+                  (item.href === "/products" && pathname.startsWith("/products/"));
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    aria-current={active ? "page" : undefined}
+                    className={cn(
+                      "inline-flex min-h-[44px] shrink-0 items-center whitespace-nowrap px-2.5 text-[11px] font-medium uppercase tracking-[0.14em] transition-colors duration-150",
+                      active
+                        ? "text-fg underline decoration-bronze underline-offset-[6px]"
+                        : "text-fg-secondary [@media(hover:hover)_and_(pointer:fine)]:hover:text-fg"
+                    )}
+                  >
+                    {t(item.key)}
+                  </Link>
+                );
+              })}
+            </nav>
+          </div>
+
+          {/* Dead-Center Iconic Parisian Maison Wordmark */}
+          <Link
+            href="/"
+            className="flex min-h-[44px] shrink-0 items-center justify-center px-1 sm:px-2"
+            aria-label="Minh Tiến Fashion home"
+          >
+            <span className="mr-[-0.18em] whitespace-nowrap font-display text-base font-medium uppercase tracking-[0.18em] text-fg sm:mr-[-0.28em] sm:text-xl sm:tracking-[0.28em] md:mr-[-0.3em] md:text-[26px] md:tracking-[0.3em]">
+              MINH&nbsp;TIẾN
+            </span>
+          </Link>
+
+          {/* Right column: ThemeToggle + Language (sm+) + Account (sm+) + Bag */}
+          <div className="flex items-center justify-end gap-0.5 sm:gap-1.5">
+            <ThemeToggle />
+
+            <div className="hidden sm:block">
+              <LanguageSwitcher />
+            </div>
 
             {mounted && isAuthenticated ? (
-              <Link href="/account" className="rounded-full p-2 transition-colors hover:bg-primary-100" title={user?.name} aria-label={t("account")}>
+              <Link
+                href="/account"
+                title={user?.name || t("account")}
+                aria-label={t("account")}
+                className="relative flex min-h-[44px] min-w-[40px] shrink-0 items-center justify-center rounded-[2px] text-fg transition-[opacity,transform] duration-150 ease-out-ui active:scale-95 sm:min-w-[44px] [@media(hover:hover)_and_(pointer:fine)]:hover:opacity-65"
+              >
                 {user?.avatar ? (
+                  // eslint-disable-next-line @next/next/no-img-element -- external avatar thumbnail
                   <img
                     src={user.avatar}
                     alt={user.name}
-                    className="h-5 w-5 rounded-full object-cover"
+                    className="h-6 w-6 rounded-full border border-line-strong object-cover"
                   />
                 ) : (
-                  <User className="h-5 w-5" />
+                  <User className="h-[18px] w-[18px] stroke-[1.6]" aria-hidden="true" />
                 )}
+                <span
+                  aria-hidden="true"
+                  className="absolute right-2 top-2.5 h-1.5 w-1.5 rounded-full bg-bronze"
+                />
               </Link>
             ) : (
-              <Link href="/login" className="hidden rounded-button border border-primary-200 px-4 py-2 text-sm font-medium transition-colors hover:border-primary-900 hover:bg-primary-900 hover:text-white sm:inline-flex">
-                {t("login")}
+              <Link
+                href="/login"
+                title={t("login")}
+                aria-label={t("login")}
+                className="flex min-h-[44px] min-w-[40px] shrink-0 items-center justify-center rounded-[2px] text-fg transition-[opacity,transform] duration-150 ease-out-ui active:scale-95 sm:min-w-[44px] [@media(hover:hover)_and_(pointer:fine)]:hover:opacity-65"
+              >
+                <User className="h-[18px] w-[18px] stroke-[1.6]" aria-hidden="true" />
               </Link>
             )}
 
-            <button type="button" className="rounded-full p-2 transition-colors hover:bg-primary-100 md:hidden" onClick={() => setMobileMenuOpen((open) => !open)} aria-label="Menu">
-              {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            <button
+              type="button"
+              onClick={openCartDrawer}
+              aria-label={t("cart")}
+              className="relative flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-[2px] text-fg transition-[opacity,transform] duration-150 ease-out-ui active:scale-95 [@media(hover:hover)_and_(pointer:fine)]:hover:opacity-65"
+            >
+              <ShoppingBag className="h-[18px] w-[18px] stroke-[1.6]" aria-hidden="true" />
+              {mounted && cartCount > 0 && (
+                <span className="absolute right-0.5 top-0.5 flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-cta px-1 font-mono text-[10px] font-semibold tabular-nums text-cta-fg">
+                  {cartCount > 99 ? "99+" : cartCount}
+                </span>
+              )}
             </button>
           </div>
         </div>
+      </header>
 
-        {mobileMenuOpen && (
-          <nav className="animate-slide-up border-t border-primary-100 py-4 md:hidden">
-            <div className="flex flex-col gap-1">
-              {navItems.map((item) => (
-                <Link key={item.href} href={item.href} className="rounded-md px-2 py-3 text-sm font-medium hover:bg-primary-50" onClick={() => setMobileMenuOpen(false)}>
-                  {t(item.key)}
-                </Link>
-              ))}
-            </div>
-          </nav>
-        )}
-      </div>
-
-      {searchOpen && (
-        <div className="fixed inset-0 z-[120] animate-fade-in bg-black/45 p-4 backdrop-blur-sm" role="dialog" aria-modal="true">
-          <div className="mx-auto mt-20 w-full max-w-2xl animate-scale-in overflow-hidden rounded-card bg-white shadow-elevated">
-            <div className="flex items-center gap-3 border-b border-primary-100 p-4">
-              <Search className="h-5 w-5 text-primary-400" />
-              <input
-                autoFocus
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") goToSearch();
-                  if (event.key === "Escape") closeSearch();
-                }}
-                placeholder={t("searchPlaceholder")}
-                className="flex-1 border-none bg-transparent text-base outline-none focus:ring-0"
-              />
-              <button type="button" onClick={closeSearch} className="rounded-full p-2 transition-colors hover:bg-primary-100" aria-label={t("closeSearch")}>
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
-            <div className="max-h-[440px] overflow-y-auto p-3">
-              {query.trim().length < 2 && <p className="px-2 py-6 text-sm text-primary-400">{t("searchHint")}</p>}
-              {query.trim().length >= 2 && searching && <p className="px-2 py-6 text-sm text-primary-400">{t("searching")}</p>}
-              {query.trim().length >= 2 && !searching && results.length === 0 && <p className="px-2 py-6 text-sm text-primary-400">{t("noResults")}</p>}
-              <div className="space-y-2">
-                {results.map((product) => (
-                  <button key={product.id} onClick={() => { closeSearch(); router.push(`/products/${product.slug}`); }} className="flex w-full items-center gap-3 rounded-card p-2 text-left transition-colors hover:bg-primary-50">
-                    <span className="relative h-16 w-12 shrink-0 overflow-hidden rounded bg-primary-50">
-                      <Image src={product.thumbnail} alt={product.name} fill className="object-cover" sizes="48px" />
+      {/* Full-height Parisian Atelier Drawer */}
+      <Sheet
+        open={drawerOpen}
+        onOpenChange={setDrawerOpen}
+        side="left"
+        title="MINH TIẾN"
+        description={tc("tagline")}
+        closeLabel={tc("closeMenu")}
+      >
+        <div className="flex min-h-full flex-col justify-between p-6">
+          <div className="space-y-6">
+            <nav aria-label={tc("mainNav")} className="divide-y divide-line">
+              {atelierChapters.map((item, index) => {
+                const active = pathname === item.href;
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    aria-current={active ? "page" : undefined}
+                    onClick={() => setDrawerOpen(false)}
+                    className={cn(
+                      "group flex min-h-[52px] items-center justify-between py-3 transition-colors duration-150",
+                      active
+                        ? "text-fg"
+                        : "text-fg-secondary [@media(hover:hover)_and_(pointer:fine)]:hover:text-fg"
+                    )}
+                  >
+                    <span className="flex items-baseline gap-4">
+                      <span className="font-mono text-[11px] tabular-nums text-bronze">
+                        {String(index + 1).padStart(2, "0")}
+                      </span>
+                      <span className="font-display text-2xl font-medium tracking-wide">
+                        {t(item.key)}
+                      </span>
                     </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-medium">{product.name}</span>
-                      <span className="text-sm text-primary-500">{formatPrice(Number(product.salePrice ?? product.basePrice))}</span>
-                    </span>
-                  </button>
-                ))}
+                    <ChevronRight className="h-4 w-4 text-fg-muted transition-transform group-hover:translate-x-1" />
+                  </Link>
+                );
+              })}
+            </nav>
+
+            <div className="space-y-1 border-t border-line pt-4">
+              <Link
+                href="/flash-sale"
+                onClick={() => setDrawerOpen(false)}
+                className="flex min-h-[44px] items-center justify-between font-mono text-xs uppercase tracking-[0.16em] text-fg-secondary transition-colors hover:text-fg"
+              >
+                <span>{tf("flashSale")}</span>
+                <ChevronRight className="h-3.5 w-3.5 text-fg-muted" />
+              </Link>
+              <Link
+                href="/combo"
+                onClick={() => setDrawerOpen(false)}
+                className="flex min-h-[44px] items-center justify-between font-mono text-xs uppercase tracking-[0.16em] text-fg-secondary transition-colors hover:text-fg"
+              >
+                <span>{tCombo("title")}</span>
+                <ChevronRight className="h-3.5 w-3.5 text-fg-muted" />
+              </Link>
+              <Link
+                href="/the-qua-tang"
+                onClick={() => setDrawerOpen(false)}
+                className="flex min-h-[44px] items-center justify-between font-mono text-xs uppercase tracking-[0.16em] text-fg-secondary transition-colors hover:text-fg"
+              >
+                <span>{tGift("pageTitle")}</span>
+                <ChevronRight className="h-3.5 w-3.5 text-fg-muted" />
+              </Link>
+            </div>
+          </div>
+
+          <div className="mt-8 border-t border-line pt-5">
+            <div className="mb-3 flex items-center justify-end sm:hidden">
+              <div className="rounded-[2px] border border-line">
+                <LanguageSwitcher />
               </div>
             </div>
 
-            <div className="border-t border-primary-100 p-3">
-              <button type="button" onClick={goToSearch} disabled={!query.trim()} className="btn-primary w-full py-2.5">
-                {t("viewAllResults")}
-              </button>
-            </div>
+            {!mounted || !isAuthenticated ? (
+              <Link
+                href="/login"
+                onClick={() => setDrawerOpen(false)}
+                className="btn-primary w-full gap-2"
+              >
+                <User className="h-4 w-4" aria-hidden="true" />
+                <span>{t("login")}</span>
+              </Link>
+            ) : (
+              <Link
+                href="/account"
+                onClick={() => setDrawerOpen(false)}
+                className="btn-secondary w-full gap-2"
+              >
+                <User className="h-4 w-4 text-bronze" aria-hidden="true" />
+                <span>{t("account")}</span>
+              </Link>
+            )}
+            <p className="pt-1 text-center font-mono text-[11px] uppercase tracking-[0.14em] text-fg-muted">
+              {tc("drawerHint")}
+            </p>
           </div>
         </div>
-      )}
-    </header>
+      </Sheet>
+    </>
   );
 }
-

@@ -4,6 +4,7 @@ import { authMiddleware, AuthRequest } from "../middlewares/auth.middleware";
 import { hashPassword, comparePassword } from "../utils/hash";
 import { AppError } from "../middlewares/error.middleware";
 import { validate } from "../middlewares/validate.middleware";
+import { authService } from "../services/auth.service";
 import { addressValidator, changePasswordValidator, updateAddressValidator, updateProfileValidator } from "../validators/user.validator";
 
 const router = Router();
@@ -25,9 +26,11 @@ router.get("/profile", async (req: AuthRequest, res, next) => {
 // PATCH /api/users/profile
 router.patch("/profile", validate(updateProfileValidator), async (req: AuthRequest, res, next) => {
   try {
+    // H7: whitelist tường minh - không truyền thẳng req.body vào Prisma.
+    const { name, phone, avatar } = req.body as { name?: string; phone?: string; avatar?: string | null };
     const user = await prisma.user.update({
       where: { id: req.user!.id },
-      data: req.body,
+      data: { name, phone, avatar },
       select: { id: true, email: true, name: true, phone: true, avatar: true, role: true, createdAt: true },
     });
     res.json({ success: true, data: user });
@@ -49,6 +52,8 @@ router.patch("/password", validate(changePasswordValidator), async (req: AuthReq
 
     const passwordHash = await hashPassword(newPassword);
     await prisma.user.update({ where: { id: user.id }, data: { passwordHash } });
+    // C3: đổi pass => revoke toàn bộ session còn lại (refresh + access cũ fail ngay).
+    await authService.revokeAllSessions(user.id);
     res.json({ success: true, message: "Đổi mật khẩu thành công" });
   } catch (err) {
     next(err);
@@ -68,12 +73,12 @@ router.get("/addresses", async (req: AuthRequest, res, next) => {
   }
 });
 
-// POST /api/users/addresses
+// POST /api/users/addresses (H7: whitelist field, không spread req.body vào Prisma)
 router.post("/addresses", validate(addressValidator), async (req: AuthRequest, res, next) => {
   try {
-    const data = req.body;
+    const { fullName, phone, province, district, ward, street, isDefault } = req.body;
 
-    if (data.isDefault) {
+    if (isDefault) {
       await prisma.address.updateMany({
         where: { userId: req.user!.id },
         data: { isDefault: false },
@@ -81,7 +86,7 @@ router.post("/addresses", validate(addressValidator), async (req: AuthRequest, r
     }
 
     const address = await prisma.address.create({
-      data: { ...data, userId: req.user!.id },
+      data: { fullName, phone, province, district, ward, street, isDefault, userId: req.user!.id },
     });
     res.status(201).json({ success: true, data: address });
   } catch (err) {
@@ -89,17 +94,17 @@ router.post("/addresses", validate(addressValidator), async (req: AuthRequest, r
   }
 });
 
-// PATCH /api/users/addresses/:id
+// PATCH /api/users/addresses/:id (H7: whitelist field)
 router.patch("/addresses/:id", validate(updateAddressValidator), async (req: AuthRequest, res, next) => {
   try {
-    const data = req.body;
+    const { fullName, phone, province, district, ward, street, isDefault } = req.body;
 
     const address = await prisma.address.findFirst({
       where: { id: req.params.id, userId: req.user!.id },
     });
     if (!address) throw new AppError("Địa chỉ không tồn tại", 404);
 
-    if (data.isDefault) {
+    if (isDefault) {
       await prisma.address.updateMany({
         where: { userId: req.user!.id },
         data: { isDefault: false },
@@ -108,7 +113,7 @@ router.patch("/addresses/:id", validate(updateAddressValidator), async (req: Aut
 
     const updated = await prisma.address.update({
       where: { id: req.params.id },
-      data,
+      data: { fullName, phone, province, district, ward, street, isDefault },
     });
     res.json({ success: true, data: updated });
   } catch (err) {
@@ -116,12 +121,13 @@ router.patch("/addresses/:id", validate(updateAddressValidator), async (req: Aut
   }
 });
 
-// DELETE /api/users/addresses/:id
+// DELETE /api/users/addresses/:id (L3: trả 404 khi không có gì bị xoá)
 router.delete("/addresses/:id", async (req: AuthRequest, res, next) => {
   try {
-    await prisma.address.deleteMany({
+    const deleted = await prisma.address.deleteMany({
       where: { id: req.params.id, userId: req.user!.id },
     });
+    if (deleted.count === 0) throw new AppError("Địa chỉ không tồn tại", 404);
     res.json({ success: true, message: "Đã xoá địa chỉ" });
   } catch (err) {
     next(err);
@@ -149,6 +155,12 @@ router.get("/wishlist", async (req: AuthRequest, res, next) => {
 // POST /api/users/wishlist/:productId
 router.post("/wishlist/:productId", async (req: AuthRequest, res, next) => {
   try {
+    // Supplement: verify product tồn tại trước upsert — tránh P2003 thành 500.
+    const product = await prisma.product.findUnique({
+      where: { id: req.params.productId },
+      select: { id: true },
+    });
+    if (!product) throw new AppError("Sản phẩm không tồn tại", 404);
     await prisma.wishlist.upsert({
       where: { userId_productId: { userId: req.user!.id, productId: req.params.productId } },
       create: { userId: req.user!.id, productId: req.params.productId },

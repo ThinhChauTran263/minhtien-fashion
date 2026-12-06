@@ -32,10 +32,17 @@ jobs:
       - name: Generate Prisma client
         run: npx prisma generate
         working-directory: apps/api
+        env:
+          # Prisma generate chỉ cần DATABASE_URL dummy (không kết nối DB thật)
+          DATABASE_URL: postgresql://dummy:dummy@localhost:5432/dummy
+          DIRECT_DATABASE_URL: postgresql://dummy:dummy@localhost:5432/dummy
 
       - name: Type check
         run: npx tsc --noEmit
         working-directory: apps/api
+        env:
+          DATABASE_URL: postgresql://dummy:dummy@localhost:5432/dummy
+          DIRECT_DATABASE_URL: postgresql://dummy:dummy@localhost:5432/dummy
 
   deploy:
     needs: test
@@ -69,8 +76,10 @@ jobs:
       - name: Run database migrations
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          DIRECT_DATABASE_URL: ${{ secrets.DIRECT_DATABASE_URL }}
+          SHADOW_DATABASE_URL: ${{ secrets.SHADOW_DATABASE_URL }}
         run: |
-          npm ci --workspace=apps/api
+          npm ci
           cd apps/api
           npx prisma migrate deploy
 

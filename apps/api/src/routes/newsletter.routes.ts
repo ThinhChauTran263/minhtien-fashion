@@ -2,6 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../config/database";
 import { AppError } from "../middlewares/error.middleware";
+import { logger } from "../config/logger";
 
 const router = Router();
 
@@ -29,7 +30,10 @@ router.post("/subscribe", async (req, res, next) => {
 router.post("/unsubscribe", async (req, res, next) => {
   try {
     const { email } = subscribeSchema.parse(req.body);
-    await prisma.newsletter.update({ where: { email }, data: { isActive: false } }).catch(() => {});
+    // F40: email chưa subscribe → P2025 → vẫn trả thành công (idempotent),
+    // nhưng log để còn dấu vết thay vì nuốt lặng.
+    await prisma.newsletter.update({ where: { email }, data: { isActive: false } })
+      .catch((err: unknown) => logger.warn(`[Newsletter] unsubscribe missing email ${email}:`, err instanceof Error ? err.message : err));
     res.json({ success: true, message: "Đã huỷ đăng ký" });
   } catch (err) {
     if (err instanceof z.ZodError) return next(new AppError(err.errors[0].message, 400));

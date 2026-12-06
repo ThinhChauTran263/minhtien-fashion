@@ -12,6 +12,8 @@ build/
 .env
 .env.local
 .env*.local
+.env.production
+!.env.production.example
 
 # Prisma
 apps/api/prisma/migrations/dev.db*
@@ -30,3 +32,12 @@ Thumbs.db
 
 # Vercel
 .vercel
+
+# Local artifacts
+.jest-localstorage*
+*.tsbuildinfo
+cookies.txt
+.codex-run/
+tsc-check.txt
+coverage/
+docs/agent-output/

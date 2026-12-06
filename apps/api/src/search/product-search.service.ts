@@ -1,5 +1,6 @@
 import { env } from "../config/env";
 import { prisma } from "../config/database";
+import { logger } from "../config/logger";
 
 export interface ProductSearchDocument {
   id: string;
@@ -29,8 +30,9 @@ export interface ProductSearchDocument {
 const PRODUCTS_INDEX = "products";
 function createMeiliClient() {
   if (!env.meilisearch.host) return null;
-  const { MeiliSearch } = require("meilisearch");
-  return new MeiliSearch({ host: env.meilisearch.host, apiKey: env.meilisearch.apiKey });
+  const meiliPkg = require("meilisearch");
+  const MeiliCtor = meiliPkg.Meilisearch ?? meiliPkg.MeiliSearch;
+  return new MeiliCtor({ host: env.meilisearch.host, apiKey: env.meilisearch.apiKey });
 }
 
 const meiliClient = createMeiliClient();
@@ -138,7 +140,9 @@ export const productSearchService = {
     if (!productsIndex) return;
     const document = await buildProductSearchDocument(productId);
     if (!document) {
-      await productsIndex.deleteDocument(productId).catch(() => undefined);
+      // F40: log có ngữ cảnh thay vì nuốt lặng.
+      await productsIndex.deleteDocument(productId)
+        .catch((err: unknown) => logger.warn(`[Search] delete missing doc ${productId}:`, err instanceof Error ? err.message : err));
       return;
     }
     await productsIndex.addDocuments([document], { primaryKey: "id" });
@@ -146,7 +150,8 @@ export const productSearchService = {
 
   async deleteProduct(productId: string) {
     if (!productsIndex) return;
-    await productsIndex.deleteDocument(productId).catch(() => undefined);
+    await productsIndex.deleteDocument(productId)
+      .catch((err: unknown) => logger.warn(`[Search] delete doc ${productId} failed:`, err instanceof Error ? err.message : err));
   },
 
   async rebuildProductsIndex() {
@@ -172,21 +177,28 @@ export const productSearchService = {
 
     const limit = options.limit ?? 10;
     const page = options.page ?? 1;
-    const offset = (page - 1) * limit;
-    const result = await productsIndex.search(query, {
-      limit,
-      offset,
-      filter: buildMeiliFilter(options),
-      sort: buildMeiliSort(options.sort),
-    });
+    // F15: Meili đã cấu hình nhưng sập/timeout trước đây throw → 500 trang tìm
+    // kiếm. Bọc try/catch → trả null để caller fallback DB search.
+    try {
+      const offset = (page - 1) * limit;
+      const result = await productsIndex.search(query, {
+        limit,
+        offset,
+        filter: buildMeiliFilter(options),
+        sort: buildMeiliSort(options.sort),
+      });
 
-    return {
-      items: result.hits,
-      total: result.estimatedTotalHits ?? result.hits.length,
-      page,
-      limit,
-      totalPages: Math.ceil((result.estimatedTotalHits ?? result.hits.length) / limit),
-    };
+      return {
+        items: result.hits,
+        total: result.estimatedTotalHits ?? result.hits.length,
+        page,
+        limit,
+        totalPages: Math.ceil((result.estimatedTotalHits ?? result.hits.length) / limit),
+      };
+    } catch (err) {
+      logger.error("[Search] Meilisearch failed, falling back to DB:", err instanceof Error ? err.message : err);
+      return null;
+    }
   },
 
   async bootstrap() {

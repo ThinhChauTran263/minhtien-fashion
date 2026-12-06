@@ -1,54 +1,64 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { ShoppingBag } from "lucide-react";
+import { Check, ShoppingBag } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { formatPrice } from "@/lib/utils";
 
 interface StickyAddCartProps {
+  visible: boolean;
+  productName: string;
+  variantSummary?: string;
   price: number;
   onAdd: () => void;
   disabled?: boolean;
+  added?: boolean;
 }
 
-export function StickyAddCart({ price, onAdd, disabled }: StickyAddCartProps) {
+export function StickyAddCart({
+  visible,
+  productName,
+  variantSummary,
+  price,
+  onAdd,
+  disabled,
+  added,
+}: StickyAddCartProps) {
   const t = useTranslations("productDetail");
-  const [visible, setVisible] = useState(false);
-  const [lastY, setLastY] = useState(0);
 
-  useEffect(() => {
-    function onScroll() {
-      const y = window.scrollY;
-      // Hiá»‡n khi scroll xuá»‘ng vÃ  Ä‘Ã£ qua 300px, áº©n khi scroll lÃªn
-      if (y > 300 && y > lastY) setVisible(true);
-      else if (y < lastY - 50) setVisible(false);
-      setLastY(y);
-    }
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, [lastY]);
+  if (!visible) return null;
 
   return (
-    <div
-      className={`md:hidden fixed bottom-16 left-0 right-0 z-30 bg-white border-t border-gray-200 px-4 py-3 safe-bottom transition-transform duration-200 ${
-        visible ? "translate-y-0" : "translate-y-full"
-      }`}
-    >
-      <div className="flex items-center gap-3">
-        <div>
-          <p className="text-xs text-gray-500">{t("priceLabel")}</p>
-          <p className="text-base font-bold text-red-500">{formatPrice(price)}</p>
+    <div className="pointer-events-none fixed inset-x-0 bottom-[84px] z-[42] px-3 md:bottom-5 md:px-6">
+      <div className="liquid-glass pointer-events-auto mx-auto flex max-w-2xl items-center justify-between gap-3 rounded-[2px] px-4 py-2.5 animate-slideUp">
+        <div className="min-w-0 flex-1 pl-1">
+          <p className="truncate font-display text-base font-medium text-fg sm:text-lg">
+            {productName}
+          </p>
+          <div className="flex items-center gap-2 font-mono text-xs tabular-nums">
+            <span className="font-semibold text-fg">{formatPrice(price)}</span>
+            {variantSummary && <span className="truncate text-fg-muted">· {variantSummary}</span>}
+          </div>
         </div>
+
         <button
+          type="button"
           onClick={onAdd}
           disabled={disabled}
-          className="ml-auto btn-primary !py-3 cursor-pointer flex-1 max-w-[60%] disabled:opacity-50"
+          className="btn-primary min-h-[44px] shrink-0 gap-2 px-5 py-2.5 text-[11px]"
         >
-          <ShoppingBag className="w-4 h-4 mr-2 inline" />
-          {t("addToCartShort")}
+          {added ? (
+            <>
+              <Check className="h-4 w-4" aria-hidden="true" />
+              <span>{t("added")}</span>
+            </>
+          ) : (
+            <>
+              <ShoppingBag className="h-4 w-4" aria-hidden="true" />
+              <span>{t("addToCartShort")}</span>
+            </>
+          )}
         </button>
       </div>
     </div>
   );
 }
-

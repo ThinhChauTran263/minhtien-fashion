@@ -8,10 +8,24 @@ const router = Router();
 // GET /api/admin/tailoring — danh sách yêu cầu đặt may (phân trang + lọc status)
 router.get("/", async (req, res, next) => {
   try {
-    const page = Number(req.query.page ?? 1);
-    const limit = Math.min(Number(req.query.limit ?? 20), 100);
+    // F26: clamp page/limit (trước đây NaN/âm → Prisma 500, limit không cap
+    // ở một số route khác gây full scan); validate enum status/requestType.
+    const rawPage = Number(req.query.page ?? 1);
+    const rawLimit = Number(req.query.limit ?? 20);
+    const page = Number.isFinite(rawPage) ? Math.max(1, Math.floor(rawPage)) : 1;
+    const limit = Number.isFinite(rawLimit)
+      ? Math.min(100, Math.max(1, Math.floor(rawLimit)))
+      : 20;
     const status = req.query.status as string | undefined;
     const requestType = req.query.requestType as string | undefined;
+    const validStatuses = ["NEW", "CONTACTED", "DONE", "CANCELLED"];
+    const validTypes = ["CUSTOM", "BULK"];
+    if (status && !validStatuses.includes(status)) {
+      throw new AppError("Trạng thái không hợp lệ", 400);
+    }
+    if (requestType && !validTypes.includes(requestType)) {
+      throw new AppError("Loại yêu cầu không hợp lệ", 400);
+    }
 
     const where: { status?: string; requestType?: string } = {};
     if (status) where.status = status;
@@ -51,7 +65,9 @@ router.patch("/:id", async (req, res, next) => {
       data,
     });
     res.json({ success: true, data: request });
-  } catch (err) {
+  } catch (err: any) {
+    // F25: id không tồn tại → 404 rõ ràng thay vì 500 Prisma P2025.
+    if (err?.code === "P2025") return next(new AppError("Yêu cầu đặt may không tồn tại", 404));
     if (err instanceof z.ZodError) return next(new AppError(err.errors[0].message, 400));
     next(err);
   }
@@ -62,7 +78,8 @@ router.delete("/:id", async (req, res, next) => {
   try {
     await prisma.tailoringRequest.delete({ where: { id: req.params.id } });
     res.json({ success: true });
-  } catch (err) {
+  } catch (err: any) {
+    if (err?.code === "P2025") return next(new AppError("Yêu cầu đặt may không tồn tại", 404));
     next(err);
   }
 });

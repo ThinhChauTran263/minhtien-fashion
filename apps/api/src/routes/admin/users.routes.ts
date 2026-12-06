@@ -2,17 +2,21 @@ import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../../config/database";
 import { AppError } from "../../middlewares/error.middleware";
-import { AuthRequest } from "../../middlewares/auth.middleware";
+import { AuthRequest, requireRole } from "../../middlewares/auth.middleware";
 import { hashPassword } from "../../utils/hash";
 import { redis } from "../../config/redis";
+import { logger } from "../../config/logger";
 
 const router = Router();
 
 // GET /api/admin/users
 router.get("/", async (req, res, next) => {
   try {
-    const page = Number(req.query.page ?? 1);
-    const limit = Math.min(Number(req.query.limit ?? 20), 100);
+    // F26-sweep: NaN/âm trước đây truyền thẳng vào skip/take → Prisma 500.
+    const rawPage = Number(req.query.page ?? 1);
+    const rawLimit = Number(req.query.limit ?? 20);
+    const page = Number.isFinite(rawPage) ? Math.max(1, Math.floor(rawPage)) : 1;
+    const limit = Number.isFinite(rawLimit) ? Math.min(100, Math.max(1, Math.floor(rawLimit))) : 20;
     const search = req.query.q as string;
 
     const includeDeleted = req.query.includeDeleted === "true";
@@ -93,7 +97,7 @@ router.get("/:id", async (req, res, next) => {
     });
 
     if (!user) {
-      throw new AppError("KhÃ´ng tÃ¬m tháº¥y ngÆ°á»i dÃ¹ng", 404);
+      throw new AppError("Không tìm thấy người dùng", 404);
     }
 
     res.json({ success: true, data: user });
@@ -188,8 +192,8 @@ router.patch("/:id", async (req, res, next) => {
   }
 });
 
-// PATCH /api/admin/users/:id/lock
-router.patch("/:id/lock", async (req: AuthRequest, res, next) => {
+// PATCH /api/admin/users/:id/lock - chỉ ADMIN (C8).
+router.patch("/:id/lock", requireRole("ADMIN"), async (req: AuthRequest, res, next) => {
   try {
     const reason = typeof req.body?.reason === "string" ? req.body.reason.slice(0, 500) : null;
     const user = await prisma.user.update({
@@ -204,8 +208,8 @@ router.patch("/:id/lock", async (req: AuthRequest, res, next) => {
   }
 });
 
-// PATCH /api/admin/users/:id/unlock
-router.patch("/:id/unlock", async (req, res, next) => {
+// PATCH /api/admin/users/:id/unlock - chỉ ADMIN (C8).
+router.patch("/:id/unlock", requireRole("ADMIN"), async (req, res, next) => {
   try {
     const user = await prisma.user.update({
       where: { id: req.params.id, role: "CUSTOMER" },
@@ -220,7 +224,7 @@ router.patch("/:id/unlock", async (req, res, next) => {
 });
 
 // DELETE /api/admin/users/:id
-router.delete("/:id", async (req: AuthRequest, res, next) => {
+router.delete("/:id", requireRole("ADMIN"), async (req: AuthRequest, res, next) => {
   try {
     const user = await prisma.user.update({
       where: { id: req.params.id, role: "CUSTOMER" },
@@ -234,19 +238,44 @@ router.delete("/:id", async (req: AuthRequest, res, next) => {
   }
 });
 
-// PATCH /api/admin/users/:id/role
-router.patch("/:id/role", async (req, res, next) => {
+// PATCH /api/admin/users/:id/role - chỉ ADMIN, cấm tự hạ quyền admin cuối cùng.
+router.patch("/:id/role", requireRole("ADMIN"), async (req: AuthRequest, res, next) => {
   try {
     const { role } = req.body;
     const validRoles = ["CUSTOMER", "ADMIN", "STAFF"];
     if (!validRoles.includes(role)) {
-      throw new AppError("Role khÃ´ng há»£p lá»‡", 400);
+      throw new AppError("Role không hợp lệ", 400);
+    }
+
+    const target = await prisma.user.findUnique({
+      where: { id: req.params.id },
+      select: { id: true, role: true },
+    });
+    if (!target) {
+      throw new AppError("Không tìm thấy người dùng", 404);
+    }
+
+    // Cấm hạ quyền admin cuối cùng còn hoạt động.
+    if (target.role === "ADMIN" && role !== "ADMIN") {
+      const activeAdmins = await prisma.user.count({
+        where: { role: "ADMIN", deletedAt: null, isLocked: false },
+      });
+      if (activeAdmins <= 1) {
+        throw new AppError("Không thể hạ quyền admin cuối cùng", 400);
+      }
     }
 
     const user = await prisma.user.update({
       where: { id: req.params.id },
       data: { role },
       select: { id: true, name: true, email: true, role: true },
+    });
+
+    logger.info("admin_role_change", {
+      actorId: req.user?.id,
+      targetId: user.id,
+      oldRole: target.role,
+      newRole: user.role,
     });
 
     res.json({ success: true, data: user });

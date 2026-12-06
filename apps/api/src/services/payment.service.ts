@@ -21,6 +21,22 @@ function buildQuery(obj: Record<string, string>): string {
     .join("&");
 }
 
+/**
+ * So sánh chữ ký constant-time để tránh timing side-channel (C7).
+ * Trả về false khi input không phải hex hợp lệ hoặc độ dài khác nhau.
+ */
+function timingSafeHexEqual(a: string | undefined, b: string | undefined): boolean {
+  if (typeof a !== "string" || typeof b !== "string") return false;
+  try {
+    const bufA = Buffer.from(a, "hex");
+    const bufB = Buffer.from(b, "hex");
+    if (bufA.length !== bufB.length || bufA.length === 0) return false;
+    return crypto.timingSafeEqual(bufA, bufB);
+  } catch {
+    return false;
+  }
+}
+
 interface VnpayOrderInput {
   code: string;
   total: number;
@@ -96,10 +112,14 @@ export function verifyVnpayReturn(query: Record<string, string>): {
   const hmac = crypto.createHmac("sha512", env.vnpay.hashSecret);
   const computed = hmac.update(Buffer.from(signData, "utf-8")).digest("hex");
 
+  // M1: validate vnp_Amount là số nguyên không âm trước khi dùng
+  const rawAmount = Number(rest.vnp_Amount);
+  const amountValid = Number.isInteger(rawAmount) && rawAmount >= 0;
+
   return {
-    valid: computed === vnp_SecureHash,
+    valid: amountValid && timingSafeHexEqual(computed, vnp_SecureHash),
     txnRef: rest.vnp_TxnRef ?? "",
-    amount: Number(rest.vnp_Amount ?? 0) / 100,
+    amount: amountValid ? rawAmount / 100 : NaN,
     responseCode: rest.vnp_ResponseCode ?? "",
     transactionStatus: rest.vnp_TransactionStatus ?? "",
   };
@@ -214,7 +234,7 @@ export function verifyMomoCallback(body: Record<string, any>): {
     .digest("hex");
 
   return {
-    valid: computed === signature,
+    valid: timingSafeHexEqual(computed, signature),
     orderId: String(fields.orderId ?? ""),
     amount: Number(fields.amount ?? 0),
     resultCode: Number(fields.resultCode ?? -1),

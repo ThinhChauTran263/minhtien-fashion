@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from "express";
 import { captureException } from "../config/sentry";
+import { logger } from "../config/logger";
 
 export class AppError extends Error {
   statusCode: number;
@@ -28,7 +29,7 @@ export const errorMiddleware = (
 
   // Lỗi không lường trước → gửi Sentry
   captureException(err);
-  console.error("[Error]", err);
+  logger.error("[Error]", err);
 
   return res.status(500).json({
     success: false,

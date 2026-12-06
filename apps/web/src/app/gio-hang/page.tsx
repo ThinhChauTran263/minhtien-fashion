@@ -1,36 +1,44 @@
 ﻿"use client";
 
 import Link from "next/link";
-import Image from "next/image";
 import { useEffect, useState } from "react";
-import { Trash2, Plus, Minus } from "lucide-react";
+import { ArrowLeft, ArrowRight, ShoppingBag } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useCartStore } from "@/stores/cart-store";
-import { formatPrice } from "@/lib/utils";
+import { getCartItemKey, useCartStore } from "@/stores/cart-store";
+import { cartApi } from "@/lib/api";
 import { RecentlyViewed } from "@/components/product/recently-viewed";
 import { CrossSellProducts } from "@/components/product/cross-sell-products";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Reveal, StaggerGroup, RevealItem } from "@/components/motion/reveal";
 import { useCartMutations } from "@/hooks/use-cart-mutations";
+import { CartItemCard } from "@/components/cart/cart-item-card";
+import { OrderSummary } from "@/components/cart/order-summary";
+import { CheckoutSteps } from "@/components/cart/checkout-steps";
+import { toast } from "sonner";
 
 function CartPageSkeleton() {
   return (
-    <div className="container-page py-8" role="status" aria-label="Loading cart">
-      <Skeleton className="mb-8 h-8 w-56" />
+    <div className="container-page py-8 md:py-12" role="status" aria-label="Loading cart">
+      <Skeleton className="mb-4 h-5 w-64" />
+      <Skeleton className="mb-8 h-10 w-72" />
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
         <div className="space-y-4 lg:col-span-2">
           {Array.from({ length: 3 }).map((_, index) => (
-            <div key={index} className="flex gap-4 rounded-lg border border-primary-100 bg-white p-4">
-              <Skeleton className="h-32 w-24 shrink-0 rounded" />
+            <div
+              key={index}
+              className="flex gap-4 rounded-[2px] border border-line bg-surface p-4"
+            >
+              <Skeleton className="aspect-[3/4] w-24 shrink-0 sm:w-28" />
               <div className="flex-1 space-y-3">
                 <Skeleton className="h-5 w-3/4" />
                 <Skeleton className="h-4 w-32" />
                 <Skeleton className="h-4 w-24" />
-                <Skeleton className="h-9 w-28" />
+                <Skeleton className="h-10 w-28" />
               </div>
             </div>
           ))}
         </div>
-        <div className="rounded-lg bg-primary-50 p-6">
+        <div className="h-fit rounded-[2px] border border-line bg-surface p-6">
           <Skeleton className="mb-5 h-6 w-32" />
           <Skeleton className="mb-3 h-4 w-full" />
           <Skeleton className="mb-6 h-4 w-5/6" />
@@ -48,146 +56,164 @@ export default function CartPage() {
   const { items, updateQuantity, getTotal } = useCartStore();
   const { removeCartItem } = useCartMutations();
   const [mounted, setMounted] = useState(false);
-  const [pendingVariantId, setPendingVariantId] = useState<string | null>(null);
+  const [pendingItemKey, setPendingItemKey] = useState<string | null>(null);
   const [liveMessage, setLiveMessage] = useState("");
 
-  useEffect(() => { setMounted(true); }, []);
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   const total = getTotal();
-  const shippingFee = total >= 500000 ? 0 : 30000;
-  const finalTotal = total + shippingFee;
+  const shippingFee = total >= 500_000 ? 0 : 30_000;
 
-  const markOptimisticChange = (variantId: string, message: string) => {
-    setPendingVariantId(variantId);
+  const markOptimisticChange = (itemKey: string, message: string) => {
+    setPendingItemKey(itemKey);
     setLiveMessage(message);
-    window.setTimeout(() => setPendingVariantId(null), 300);
+    window.setTimeout(() => setPendingItemKey(null), 280);
+  };
+
+  const handleQtyChange = async (
+    itemKey: string,
+    cartItemId: string | undefined,
+    nextQty: number,
+    productName: string,
+    maxStock: number
+  ) => {
+    if (nextQty <= 0) {
+      const target = items.find((i) => getCartItemKey(i) === itemKey);
+      if (target) {
+        markOptimisticChange(itemKey, t("removed", { name: productName }));
+        if (cartItemId) {
+          removeCartItem.mutate(target);
+        } else {
+          useCartStore.getState().removeItem(itemKey);
+        }
+      }
+      return;
+    }
+
+    const clamped = Math.min(nextQty, Math.max(1, maxStock || 99));
+    updateQuantity(itemKey, clamped);
+    markOptimisticChange(itemKey, t("qtyUpdated", { name: productName }));
+
+    if (cartItemId) {
+      try {
+        await cartApi.updateItem(cartItemId, clamped);
+      } catch {
+        toast.error(t("maxStock"));
+      }
+    }
   };
 
   if (!mounted) return <CartPageSkeleton />;
 
   if (items.length === 0) {
     return (
-      <div className="container-page py-20 text-center">
-        <svg className="mx-auto mb-6 h-32 w-32 text-primary-200" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.2">
-          <path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z" />
-          <line x1="3" y1="6" x2="21" y2="6" />
-          <path d="M16 10a4 4 0 01-8 0" />
-        </svg>
-        <h1 className="text-2xl font-bold mb-4">{t("empty")}</h1>
-        <p className="text-primary-500 mb-6">{t("emptyText")}</p>
-        <Link href="/san-pham" className="btn-primary inline-flex items-center gap-2">
-          {t("continueShopping")}
-        </Link>
+      <div className="container-page py-14 md:py-24">
+        <Reveal className="mx-auto max-w-xl rounded-[2px] border border-line bg-surface px-6 py-14 text-center">
+          <div className="mx-auto mb-6 flex h-16 w-16 items-center justify-center rounded-full border border-bronze/35 bg-bronze/10 text-bronze">
+            <ShoppingBag className="h-7 w-7" strokeWidth={1.5} aria-hidden="true" />
+          </div>
+          <p className="overline-text">{t("overline")}</p>
+          <h1 className="mt-2 font-display text-3xl font-medium text-fg md:text-4xl">
+            {t("empty")}
+          </h1>
+          <p className="mt-3 text-body-md text-fg-secondary">{t("emptyText")}</p>
+          <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
+            <Link href="/san-pham" className="btn-primary w-full gap-2 sm:w-auto">
+              {t("continueShopping")}
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
+            <Link href="/ao-co-co" className="btn-outline w-full sm:w-auto">
+              {t("shopCollared")}
+            </Link>
+          </div>
+        </Reveal>
+        <RecentlyViewed title={tHome("recentlyViewed")} />
       </div>
     );
   }
 
   return (
-    <div className="container-page py-8">
-      <h1 className="text-2xl font-bold mb-8">{t("titleWithCount", { count: items.length })}</h1>
+    <div className="container-page py-8 md:py-12">
+      <CheckoutSteps current={1} />
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        <div className="lg:col-span-2 space-y-4">
-          {items.map((item, index) => (
-            <div
-              key={item.variantId}
-              className={`flex gap-4 bg-white border border-primary-100 rounded-lg p-4 transition-all ${pendingVariantId === item.variantId ? "scale-[0.99] bg-primary-50 shadow-sm" : ""}`}
-            >
-              <div className="relative w-24 h-32 bg-primary-50 rounded shrink-0 overflow-hidden">
-                <Image src={item.thumbnail} alt={item.productName} fill className="object-cover" sizes="96px" priority={index === 0} />
-              </div>
-
-              <div className="flex-1">
-                <Link href={`/san-pham/${item.productSlug}`} className="font-medium hover:text-accent">
-                  {item.productName}
-                </Link>
-                <p className="text-sm text-primary-400 mt-1">
-                  {item.color} / {item.size}
-                </p>
-                <p className="text-sm font-semibold mt-2">{formatPrice(item.price)}</p>
-
-                <div className="flex items-center justify-between mt-3">
-                  <div className="flex items-center border border-primary-200 rounded">
-                    <button
-                      type="button"
-                      aria-label={t("decrease")}
-                      onClick={() => {
-                        updateQuantity(item.variantId, item.quantity - 1);
-                        markOptimisticChange(item.variantId, `${item.productName} quantity updated`);
-                      }}
-                      className="p-1.5 hover:bg-primary-50"
-                    >
-                      <Minus className="w-4 h-4" />
-                    </button>
-                    <span className="px-3 text-sm">{item.quantity}</span>
-                    <button
-                      type="button"
-                      aria-label={t("increase")}
-                      onClick={() => {
-                        updateQuantity(item.variantId, item.quantity + 1);
-                        markOptimisticChange(item.variantId, `${item.productName} quantity updated`);
-                      }}
-                      disabled={item.quantity >= item.maxStock}
-                      className="p-1.5 hover:bg-primary-50 disabled:opacity-30"
-                    >
-                      <Plus className="w-4 h-4" />
-                    </button>
-                  </div>
-
-                  <button
-                    type="button"
-                    aria-label={t("remove")}
-                    onClick={() => {
-                      markOptimisticChange(item.variantId, `${item.productName} removed from cart`);
-                      window.setTimeout(() => removeCartItem.mutate(item), 120);
-                    }}
-                    className="text-primary-400 hover:text-red-500"
-                  >
-                    <Trash2 className="w-5 h-5" />
-                  </button>
-                </div>
-              </div>
-            </div>
-          ))}
+      <Reveal className="mb-8 mt-6 flex flex-wrap items-end justify-between gap-4 border-b border-line pb-6">
+        <div>
+          <p className="overline-text">{t("overline")}</p>
+          <h1 className="mt-2 font-display text-3xl font-medium text-fg md:text-4xl">
+            {t("titleWithCount", { count: items.length })}
+          </h1>
         </div>
+        <Link href="/san-pham" className="luxury-link min-h-[44px] gap-2">
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          {t("continueShopping")}
+        </Link>
+      </Reveal>
 
-        <aside className="lg:sticky lg:top-24 lg:self-start">
-          <div className="bg-primary-50 rounded-lg p-6">
-            <h2 className="font-semibold mb-4">{t("summary")}</h2>
+      <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-3">
+        <StaggerGroup className="space-y-4 lg:col-span-2">
+          {items.map((item, index) => {
+            const itemKey = getCartItemKey(item);
+            return (
+              <RevealItem key={itemKey}>
+                <CartItemCard
+                  item={item}
+                  index={index}
+                  pending={pendingItemKey === itemKey}
+                  onDecrease={() =>
+                    void handleQtyChange(
+                      itemKey,
+                      item.cartItemId,
+                      item.quantity - 1,
+                      item.productName,
+                      item.maxStock
+                    )
+                  }
+                  onIncrease={() =>
+                    void handleQtyChange(
+                      itemKey,
+                      item.cartItemId,
+                      item.quantity + 1,
+                      item.productName,
+                      item.maxStock
+                    )
+                  }
+                  onRemove={() => {
+                    markOptimisticChange(
+                      itemKey,
+                      t("removed", { name: item.productName })
+                    );
+                    window.setTimeout(() => {
+                      if (item.cartItemId) {
+                        removeCartItem.mutate(item);
+                      } else {
+                        useCartStore.getState().removeItem(itemKey);
+                      }
+                    }, 100);
+                  }}
+                />
+              </RevealItem>
+            );
+          })}
+        </StaggerGroup>
 
-            <div className="space-y-2 text-sm">
-              <div className="flex justify-between">
-                <span className="text-primary-500">{t("subtotal")}</span>
-                <span>{formatPrice(total)}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-primary-500">{t("shipping")}</span>
-                <span>{shippingFee === 0 ? t("shippingFree") : formatPrice(shippingFee)}</span>
-              </div>
-              {total < 500000 && (
-                <p className="text-xs text-accent">
-                  {t("freeshipHint", { amount: formatPrice(500000 - total) })}
-                </p>
-              )}
-            </div>
-
-            <div className="border-t border-primary-200 my-4 pt-4 flex justify-between font-semibold">
-              <span>{t("total")}</span>
-              <span>{formatPrice(finalTotal)}</span>
-            </div>
-
-            <Link href="/thanh-toan" className="btn-primary w-full">
-              {t("checkout")}
-            </Link>
-          </div>
-        </aside>
+        <Reveal direction="left" delay={0.08} className="lg:sticky lg:top-24">
+          <OrderSummary
+            items={items}
+            subtotal={total}
+            shippingFee={shippingFee}
+            showFreeshipProgress
+            mode="cart"
+          />
+        </Reveal>
       </div>
 
       <CrossSellProducts productIds={items.map((item) => item.productId)} />
       <RecentlyViewed title={tHome("recentlyViewed")} />
-      <p className="sr-only" aria-live="polite">{liveMessage}</p>
+      <p className="sr-only" aria-live="polite">
+        {liveMessage}
+      </p>
     </div>
   );
 }
-
-

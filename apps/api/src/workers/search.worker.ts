@@ -1,6 +1,8 @@
 ﻿import { Worker } from "bullmq";
-import { bullConnection } from "../config/queue";
+import cron from "node-cron";
+import { bullConnection, searchQueue } from "../config/queue";
 import { productSearchService } from "../search/product-search.service";
+import { logger } from "../config/logger";
 
 export interface SearchJobData {
   type: "upsert_product" | "delete_product" | "rebuild_products_index" | "configure_products_index";
@@ -38,12 +40,26 @@ const searchWorker = new Worker<SearchJobData>(
 );
 
 searchWorker.on("failed", (job, err) => {
-  console.error(`[SearchWorker] Job ${job?.id} failed:`, err.message);
+  logger.error(`[SearchWorker] Job ${job?.id} failed:`, err.message);
 });
 
 searchWorker.on("completed", (job) => {
-  console.log(`[SearchWorker] Job ${job.id} completed`);
+  logger.info(`[SearchWorker] Job ${job.id} completed`);
 });
+
+// F15: job upsert retry hết 5 lần (removeOnFail) trước đây mất đồng bộ lặng lẽ.
+// QueueEvents "failed" đã gắn sẵn trong config/queue.ts (log lỗi). Cron này
+// rebuild toàn bộ index mỗi đêm để vá mọi lệch lạc còn sót.
+cron.schedule(
+  "0 3 * * *",
+  () => {
+    searchQueue
+      .add("reconcile", { type: "rebuild_products_index" }, { jobId: `reconcile-${new Date().toISOString().slice(0, 10)}` })
+      .catch((err) => logger.error("[SearchWorker] Failed to enqueue nightly reconcile:", err));
+  },
+  { timezone: "Asia/Ho_Chi_Minh" }
+);
+logger.info("[SearchWorker] Nightly index reconcile scheduled (3AM Asia/Ho_Chi_Minh)");
 
 export { searchWorker };
 

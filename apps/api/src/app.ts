@@ -16,6 +16,7 @@ import { bannerRoutes } from "./routes/banners.routes";
 import { uploadRoutes } from "./routes/upload.routes";
 import { paymentRoutes } from "./routes/payment.routes";
 import { sanitizeMiddleware } from "./middlewares/sanitize.middleware";
+import { csrfOriginMiddleware } from "./middlewares/csrf.middleware";
 import { generalLimiter, loginLimiter, registerLimiter, uploadLimiter } from "./middlewares/rate-limit.middleware";
 import { reviewRoutes } from "./routes/reviews.routes";
 import { flashSaleRoutes } from "./routes/flashsale.routes";
@@ -54,8 +55,9 @@ app.use(
 app.use(cors({
   origin: env.corsOrigin.split(",").map((origin) => origin.trim()),
   credentials: true,
-  methods: ["GET", "POST", "PATCH", "DELETE"],
+  methods: ["GET", "POST", "PUT", "PATCH", "DELETE"],
   allowedHeaders: ["Content-Type", "Authorization", "x-idempotency-key"],
+  maxAge: 600,
 }));
 
 // Body parsing
@@ -63,6 +65,7 @@ app.use(express.json({ limit: "10mb" }));
 app.use(express.urlencoded({ extended: true }));
 app.use(sanitizeMiddleware);
 app.use(requestLogger);
+app.use(csrfOriginMiddleware);
 app.use("/api", generalLimiter);
 app.use("/api/auth/login", loginLimiter);
 app.use("/api/auth/register", registerLimiter);
@@ -100,10 +103,10 @@ app.use("/api/referral", referralRoutes);
 app.use("/api/products", restockRoutes);
 app.use("/api/admin", adminRoutes);
 
-// Serve uploaded files (local storage fallback khi khÃƒÂ´ng cÃƒÂ³ S3)
+// Serve uploaded files (local storage fallback khi không có S3)
 app.use("/uploads", express.static(path.join(process.cwd(), "public", "uploads")));
 
-// Error handler (phÃ¡ÂºÂ£i Ã¡Â»Å¸ cuÃ¡Â»â€˜i)
+// Error handler (phải ở cuối)
 app.use(errorMiddleware);
 
 export { app };
