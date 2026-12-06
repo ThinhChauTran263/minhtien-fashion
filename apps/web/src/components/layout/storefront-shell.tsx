@@ -2,6 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import { Header } from "@/components/layout/header";
+import { MaisonCurtainEntrance } from "@/components/home/maison-curtain-entrance";
 import { Footer } from "@/components/layout/footer";
 import { BottomNav } from "@/components/layout/bottom-nav";
 import { CompareBar } from "@/components/compare/compare-bar";
@@ -30,6 +31,7 @@ export function StorefrontShell({ children }: { children: React.ReactNode }) {
 
   return (
     <SmoothScrollProvider>
+      {isHome && <MaisonCurtainEntrance />}
       <Header />
       <main
         data-glisse-backdrop=""

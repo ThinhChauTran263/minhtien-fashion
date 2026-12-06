@@ -30,7 +30,7 @@ export function Footer() {
 
   return (
     <footer
-      className="relative mt-10 overflow-hidden border-t border-line bg-elevated text-fg-secondary"
+      className="relative mt-0 overflow-hidden border-t border-line bg-elevated text-fg-secondary"
     >
       {/* Dual-theme monochrome silk satin backdrop */}
       <SilkShaderCanvas intensity={0.72} className="opacity-85" />
@@ -39,9 +39,9 @@ export function Footer() {
         className="pointer-events-none absolute inset-0 bg-gradient-to-b from-canvas/70 via-canvas/45 to-canvas/85"
       />
 
-      <div className="container-page relative z-10 pt-16 pb-10">
+      <div className="container-page relative z-10 pt-12 pb-8">
         {/* Scrolltide Drop-a-Line Nocturne closing band */}
-        <div className="grid grid-cols-1 gap-8 border border-line bg-surface/75 p-6 backdrop-blur-md sm:p-8 md:grid-cols-[1.2fr_1fr] md:items-center md:p-10">
+        <div className="grid grid-cols-1 gap-6 border border-line bg-surface/75 p-5 backdrop-blur-md sm:p-7 md:grid-cols-[1.2fr_1fr] md:items-center md:p-8">
           <div>
             <p className="font-mono text-overline uppercase text-bronze">
               {t("newsletterOverline")}
@@ -57,7 +57,7 @@ export function Footer() {
         </div>
 
         {/* 4 clean columns */}
-        <div className="grid grid-cols-2 gap-x-6 gap-y-10 py-14 md:grid-cols-[1.4fr_1fr_1fr_1.2fr]">
+        <div className="grid grid-cols-2 gap-x-6 gap-y-8 py-10 md:grid-cols-[1.4fr_1fr_1fr_1.2fr]">
           <div className="col-span-2 md:col-span-1">
             <p className="font-display text-2xl font-medium uppercase tracking-[0.22em] text-fg">
               MINH TIẾN

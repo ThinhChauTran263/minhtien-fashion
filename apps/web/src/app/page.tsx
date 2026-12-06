@@ -1,5 +1,4 @@
 import type { ProductCardData } from "@/components/product/product-card";
-import { MaisonCurtainEntrance } from "@/components/home/maison-curtain-entrance";
 import { NoirHero } from "@/components/home/noir-hero";
 import { AtelierGarmentRack } from "@/components/home/atelier-garment-rack";
 import { NaiadeCinemaStage } from "@/components/home/naiade-cinema-stage";
@@ -105,9 +104,10 @@ async function getRecentPosts() {
 }
 
 export default async function HomePage() {
-  const [featured, newArrivals, posts] = await Promise.all([
+  const [featured, newArrivals, catalogRes, posts] = await Promise.all([
     serverApi.getFeaturedProducts(),
     serverApi.getNewArrivals(),
+    serverApi.getProducts({ limit: 16 }),
     getRecentPosts(),
   ]);
 
@@ -121,7 +121,11 @@ export default async function HomePage() {
       ? (newArrivals as ProductCardData[])
       : [];
 
-  const reelProducts = [...featuredList, ...newList].reduce<ProductCardData[]>(
+  const catalogList: ProductCardData[] = Array.isArray(catalogRes?.items)
+    ? (catalogRes.items as ProductCardData[])
+    : [];
+
+  const reelProducts = [...featuredList, ...newList, ...catalogList].reduce<ProductCardData[]>(
     (acc, item) => {
       if (!acc.some((p) => p.id === item.id)) acc.push(item);
       return acc;
@@ -131,14 +135,13 @@ export default async function HomePage() {
 
   return (
     <div className="bg-canvas text-fg">
-      <MaisonCurtainEntrance />
       <NoirHero />
       <AtelierGarmentRack products={reelProducts.length > 0 ? reelProducts : FALLBACK_PRODUCTS} />
-      <NaiadeCinemaStage products={featuredList} />
+      <NaiadeCinemaStage products={reelProducts.length > 0 ? reelProducts : featuredList} />
       <SeleneLookbookReel products={reelProducts.length > 0 ? reelProducts : FALLBACK_PRODUCTS} />
       <AtelierSplit />
       <FlashSaleSpotlight />
-      <BentoCollection featured={featuredList} newArrivals={newList} />
+      <BentoCollection featured={featuredList} newArrivals={newList} catalog={catalogList} />
       <SavoirFaireStage />
       <FabricMacroLab />
       <LookbookJournal posts={posts} />

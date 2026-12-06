@@ -363,6 +363,24 @@ export function NaiadeCinemaStage({ products }: NaiadeCinemaStageProps) {
     return () => window.clearInterval(id);
   }, [isInView, isHovered, reducedMotion]);
 
+  // Keyboard ArrowLeft / ArrowRight gliding when hovered or focused inside the runway stage
+  useEffect(() => {
+    if (!isHovered) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) return;
+      if (e.key === "ArrowRight") {
+        e.preventDefault();
+        setNavState((prev) => ({ step: prev.step + 1, dir: 1 }));
+      } else if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        setNavState((prev) => ({ step: prev.step - 1, dir: -1 }));
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isHovered]);
+
   const productBySlug = useMemo(() => {
     const map = new Map<string, ProductCardData>();
     for (const p of products) {
@@ -570,7 +588,10 @@ export function NaiadeCinemaStage({ products }: NaiadeCinemaStageProps) {
                     >
                       {/* Full-bleed edge-to-edge tonal studio backdrop (ZERO left/right white gap!) */}
                       <div
-                        className="relative w-full flex-1 overflow-hidden"
+                        className={cn(
+                          "relative w-full flex-1 overflow-hidden transition-[filter] duration-300",
+                          isDark && "brightness-[0.9] contrast-[1.03]"
+                        )}
                         style={{ background: piece.studioBg }}
                       >
                         <button

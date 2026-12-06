@@ -3,6 +3,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { ArrowRight, Clock } from "lucide-react";
 import { getLocale, getTranslations } from "next-intl/server";
+import { localizeBlogEntry, localizeCategoryName } from "@/lib/catalog-i18n";
 import { LOOKBOOK_MEDIA, resolveProductImage } from "@/lib/catalog-media";
 import { PageHeader } from "@/components/ui/page-header";
 import { Reveal, ClipReveal } from "@/components/motion/reveal";
@@ -17,7 +18,10 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
+const API_URL =
+  process.env.INTERNAL_API_URL ||
+  process.env.NEXT_PUBLIC_API_URL ||
+  "http://localhost:4000";
 
 async function getPosts(category?: string) {
   try {
@@ -54,7 +58,8 @@ export default async function BlogPage({
 }) {
   const { category } = await searchParams;
   const t = await getTranslations("blog");
-  const isEn = (await getLocale()) === "en";
+  const locale = await getLocale();
+  const isEn = locale === "en";
 
   const [data, categories] = await Promise.all([
     getPosts(category),
@@ -98,7 +103,7 @@ export default async function BlogPage({
                     : "inline-flex min-h-[44px] items-center rounded-[2px] border border-line bg-surface px-5 py-2 text-xs uppercase tracking-[0.16em] text-fg-secondary transition-colors hover:border-line-strong hover:text-fg"
                 }
               >
-                {cat.name}
+                {localizeCategoryName(cat.name, locale)}
               </Link>
             );
           })}
@@ -158,6 +163,15 @@ export default async function BlogPage({
         <div className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
           {posts.map((post: any, idx: number) => {
             const imgSrc = resolveProductImage(post.thumbnail, post.slug);
+            const localizedPost = localizeBlogEntry(
+              post.slug,
+              {
+                title: post.title,
+                excerpt: post.excerpt ?? "",
+                tag: post.category?.name ?? "",
+              },
+              locale
+            );
             return (
               <Reveal key={post.id} delay={(idx % 3) * 0.05}>
                 <Link
@@ -167,25 +181,25 @@ export default async function BlogPage({
                   <div className="relative aspect-[16/10] overflow-hidden bg-elevated">
                     <Image
                       src={imgSrc}
-                      alt={post.title}
+                      alt={localizedPost.title}
                       fill
                       className="object-cover transition-transform duration-500 ease-editorial [@media(hover:hover)_and_(pointer:fine)]:group-hover:scale-[1.03]"
                       sizes="(min-width:1024px) 33vw, 100vw"
                     />
-                    {post.category && (
+                    {localizedPost.tag && (
                       <span className="absolute left-3 top-3 rounded-[2px] border border-line bg-surface/90 px-2.5 py-1 font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-fg backdrop-blur-md">
-                        {post.category.name}
+                        {localizedPost.tag}
                       </span>
                     )}
                   </div>
 
                   <div className="flex flex-1 flex-col p-5">
                     <h2 className="line-clamp-2 font-display text-2xl font-medium leading-snug text-fg transition-colors group-hover:text-bronze">
-                      {post.title}
+                      {localizedPost.title}
                     </h2>
-                    {post.excerpt && (
+                    {localizedPost.excerpt && (
                       <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-fg-secondary">
-                        {post.excerpt}
+                        {localizedPost.excerpt}
                       </p>
                     )}
 

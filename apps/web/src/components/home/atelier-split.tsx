@@ -5,7 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { useLocale } from "next-intl";
-import { LOOKBOOK_MEDIA, MEDIA_DAYLIGHT, PRODUCT_MEDIA_MAP } from "@/lib/catalog-media";
+import { LOOKBOOK_MEDIA, MEDIA_DAYLIGHT } from "@/lib/catalog-media";
 import { useTheme } from "@/components/theme-provider";
 import { ClipReveal } from "@/components/motion/reveal";
 
@@ -45,7 +45,7 @@ export function AtelierSplit() {
           ? "240 GSM double-mercerized compact cotton & sculpted French Terry drape."
           : "Cotton Compact 240 GSM nặng tay không xù lông & French Terry chuẩn phom kiến trúc.",
       image: isDark
-        ? PRODUCT_MEDIA_MAP["ao-thun-heavyweight-den"]
+        ? LOOKBOOK_MEDIA[0].image
         : MEDIA_DAYLIGHT.crewneck,
       href: "/ao-co-tron",
     },
@@ -67,7 +67,7 @@ export function AtelierSplit() {
               href={panel.href}
               className="group relative flex flex-col justify-between overflow-hidden rounded-[2px] bg-surface"
             >
-              <div className="relative aspect-[4/5] w-full overflow-hidden bg-elevated">
+              <div className="relative aspect-[4/3] w-full overflow-hidden bg-elevated lg:aspect-[16/10]">
                 <Image
                   src={panel.image}
                   alt={panel.title}
@@ -81,7 +81,7 @@ export function AtelierSplit() {
                 />
               </div>
 
-              <div className="flex items-end justify-between gap-4 border-t border-line bg-canvas px-6 py-6 md:px-10 md:py-8">
+              <div className="flex items-end justify-between gap-4 border-t border-line bg-canvas px-6 py-5 md:px-10 md:py-6">
                 <div>
                   <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-bronze">
                     {panel.index} · {panel.eyebrow}

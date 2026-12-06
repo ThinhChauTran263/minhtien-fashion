@@ -28,15 +28,43 @@ const topLinks = [
   { href: "/products", key: "allProducts" },
 ] as const;
 
-function useScrolled(threshold = 16) {
+const rightLinks = [
+  { href: "/dat-may", key: "tailoring" },
+  { href: "/size-guide", key: "sizeGuide" },
+  { href: "/blog", key: "blog" },
+] as const;
+
+function useScrollMetrics(threshold = 16) {
   const [scrolled, setScrolled] = useState(false);
+  const [progress, setProgress] = useState(0);
+
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > threshold);
-    onScroll();
+    let rafId: number | null = null;
+    const measure = () => {
+      rafId = null;
+      const y = window.scrollY;
+      setScrolled(y > threshold);
+      const maxScroll = Math.max(
+        1,
+        document.documentElement.scrollHeight - window.innerHeight
+      );
+      setProgress(Math.min(1, Math.max(0, y / maxScroll)));
+    };
+    const onScroll = () => {
+      if (rafId !== null) return;
+      rafId = window.requestAnimationFrame(measure);
+    };
+    measure();
     window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
+    window.addEventListener("resize", onScroll, { passive: true });
+    return () => {
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+    };
   }, [threshold]);
-  return scrolled;
+
+  return { scrolled, progress };
 }
 
 export function Header() {
@@ -47,7 +75,7 @@ export function Header() {
   const tGift = useTranslations("giftCard");
   const locale = useLocale();
   const pathname = usePathname() || "/";
-  const scrolled = useScrolled();
+  const { scrolled, progress } = useScrollMetrics();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
 
@@ -142,8 +170,34 @@ export function Header() {
             </span>
           </Link>
 
-          {/* Right column: ThemeToggle + Language (sm+) + Account (sm+) + Bag */}
+          {/* Right column: Balanced Desktop Links (xl+) + ThemeToggle + Language + Account + Bag */}
           <div className="flex items-center justify-end gap-0.5 sm:gap-1.5">
+            <nav
+              className="hidden items-center gap-1 pr-2 xl:flex"
+              aria-label={locale === "en" ? "Atelier & journal" : "Dịch vụ & tạp chí"}
+            >
+              {rightLinks.map((item) => {
+                const active =
+                  pathname === item.href ||
+                  (item.href === "/blog" && pathname.startsWith("/blog/"));
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    aria-current={active ? "page" : undefined}
+                    className={cn(
+                      "inline-flex min-h-[44px] shrink-0 items-center whitespace-nowrap px-2.5 text-[11px] font-medium uppercase tracking-[0.14em] transition-colors duration-150",
+                      active
+                        ? "text-fg underline decoration-bronze underline-offset-[6px]"
+                        : "text-fg-secondary [@media(hover:hover)_and_(pointer:fine)]:hover:text-fg"
+                    )}
+                  >
+                    {t(item.key)}
+                  </Link>
+                );
+              })}
+            </nav>
+
             <ThemeToggle />
 
             <div className="hidden sm:block">
@@ -197,6 +251,20 @@ export function Header() {
               )}
             </button>
           </div>
+        </div>
+
+        {/* Whisper-thin bronze reading progress hairline (visible once scrolled) */}
+        <div
+          aria-hidden="true"
+          className={cn(
+            "pointer-events-none absolute inset-x-0 bottom-0 h-[1.5px] overflow-hidden transition-opacity duration-300",
+            scrolled ? "opacity-100" : "opacity-0"
+          )}
+        >
+          <div
+            className="h-full w-full origin-left bg-bronze/80 will-change-transform"
+            style={{ transform: `scaleX(${progress.toFixed(4)})` }}
+          />
         </div>
       </header>
 

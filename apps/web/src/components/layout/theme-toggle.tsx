@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Moon, Sun } from "lucide-react";
+import { useLocale } from "next-intl";
 import { useTheme } from "@/components/theme-provider";
 import { cn } from "@/lib/utils";
 
@@ -12,6 +13,7 @@ interface ThemeToggleProps {
 
 export function ThemeToggle({ className, showLabel = false }: ThemeToggleProps) {
   const { theme, toggleTheme } = useTheme();
+  const locale = useLocale();
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
@@ -19,7 +21,14 @@ export function ThemeToggle({ className, showLabel = false }: ThemeToggleProps) 
   }, []);
 
   const isDark = mounted ? theme === "dark" : false;
-  const label = isDark ? "Switch to light gallery mode" : "Switch to dark nocturne mode";
+  const isEn = locale === "en";
+  const label = isDark
+    ? isEn
+      ? "Switch to light gallery mode"
+      : "Chuyển sang chế độ sáng"
+    : isEn
+      ? "Switch to dark nocturne mode"
+      : "Chuyển sang chế độ tối";
 
   return (
     <button
@@ -42,7 +51,13 @@ export function ThemeToggle({ className, showLabel = false }: ThemeToggleProps) 
       )}
       {showLabel && (
         <span className="font-mono text-xs uppercase tracking-wider">
-          {isDark ? "Gallery Light" : "Carbon Dark"}
+          {isDark
+            ? isEn
+              ? "Gallery Light"
+              : "Sáng Gallery"
+            : isEn
+              ? "Carbon Dark"
+              : "Tối Carbon"}
         </span>
       )}
     </button>

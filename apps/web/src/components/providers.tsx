@@ -23,7 +23,13 @@ export function Providers({ children }: { children: React.ReactNode }) {
   );
 
   useEffect(() => {
-    hydrate();
+    try {
+      if (sessionStorage.getItem("mtf-user-cache")) {
+        hydrate();
+      }
+    } catch {
+      // Ignore storage access errors in restricted contexts
+    }
   }, [hydrate]);
 
   return (

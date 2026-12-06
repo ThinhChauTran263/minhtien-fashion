@@ -442,6 +442,66 @@ export function localizeFlashSaleTitle(raw: string | undefined | null, locale: s
   return cleaned;
 }
 
+const REVIEW_TRANSLATIONS: Array<{
+  titleVi: string;
+  titleEn: string;
+  contentVi: string;
+  contentEn: string;
+}> = [
+  {
+    titleVi: "Form rất đẹp",
+    titleEn: "Impeccable Tailored Fit",
+    contentVi: "Vải polo dày vừa, mặc đi làm lịch sự.",
+    contentEn:
+      "Balanced mid-weight piqué fabric with a crisp collar—effortlessly sharp for office wear.",
+  },
+  {
+    titleVi: "Áo dày dặn",
+    titleEn: "Substantial 240 GSM Weight",
+    contentVi: "Màu đen đẹp, cổ hơi ôm nhưng ổn.",
+    contentEn:
+      "Deep matte black tone with weighty jersey handfeel; neckline sits neatly structured.",
+  },
+  {
+    titleVi: "Sơ mi công sở tốt",
+    titleEn: "Refined Workday Oxford",
+    contentVi: "Ít nhăn, đường may sạch.",
+    contentEn: "Minimal creasing through the day with clean, tight single-needle stitching.",
+  },
+  {
+    titleVi: "Bomber chắc chắn",
+    titleEn: "Structured Evening Bomber",
+    contentVi: "Dày, hợp đi tối, giao nhanh.",
+    contentEn:
+      "Solid structured twill weight, ideal for cool evening layering, and prompt delivery.",
+  },
+  {
+    titleVi: "Chờ duyệt",
+    titleEn: "Pending Review",
+    contentVi: "Review mẫu chưa duyệt để test admin.",
+    contentEn: "Sample review awaiting moderation.",
+  },
+];
+
+export function localizeReview(
+  review: { title?: string | null; content: string },
+  locale: string
+): { title?: string | null; content: string } {
+  if (locale !== "en") return review;
+  const normTitle = (review.title ?? "").trim().toLowerCase();
+  const normContent = review.content.trim().toLowerCase();
+  const hit = REVIEW_TRANSLATIONS.find(
+    (entry) =>
+      (normTitle && entry.titleVi.toLowerCase() === normTitle) ||
+      entry.contentVi.toLowerCase() === normContent
+  );
+  if (!hit) return review;
+  return {
+    title: review.title ? hit.titleEn : review.title,
+    content: hit.contentEn,
+  };
+}
+
 const EN_SEARCH_ALIAS_MAP: Array<[RegExp, string]> = [
   [/\boxford\s*shirt\b/i, "oxford"],
   [/\blinen\s*shirt\b/i, "linen"],

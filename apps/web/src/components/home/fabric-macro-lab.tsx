@@ -51,10 +51,10 @@ export function FabricMacroLab() {
   return (
     <section
       aria-labelledby="fabric-macro-lab-heading"
-      className="border-b border-line bg-canvas py-16 text-fg md:py-24"
+      className="border-b border-line bg-canvas py-12 text-fg md:py-16"
     >
       <div className="container-page">
-        <div className="mb-10 flex flex-wrap items-end justify-between gap-4 border-b border-line pb-6">
+        <div className="mb-7 flex flex-wrap items-end justify-between gap-4 border-b border-line pb-5">
           <div>
             <p className="overline-text">
               {locale === "en"
@@ -83,7 +83,7 @@ export function FabricMacroLab() {
               alt={localizedActive.name}
               enabled
               zoom={2.5}
-              aspectClassName="aspect-square"
+              aspectClassName="aspect-[5/4] lg:aspect-[6/5]"
               sizes="(min-width: 1024px) 520px, 100vw"
             >
               <div className="pointer-events-none absolute left-4 top-4 z-10 flex items-center gap-2">

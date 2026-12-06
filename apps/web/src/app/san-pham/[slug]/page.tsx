@@ -4,7 +4,7 @@ import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { getLocale, getTranslations } from "next-intl/server";
 import { serverApi } from "@/lib/server-api";
-import { localizeProductName } from "@/lib/catalog-i18n";
+import { localizeProductName, localizeProductShortDesc } from "@/lib/catalog-i18n";
 import { resolveProductImage } from "@/lib/catalog-media";
 import { toNumber } from "@/lib/customer-utils";
 import { ProductDetailClient } from "@/components/product/product-detail-client";
@@ -23,22 +23,28 @@ export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug } = await params;
-  const product = await serverApi.getProductBySlug(slug);
+  const [product, locale] = await Promise.all([
+    serverApi.getProductBySlug(slug),
+    getLocale(),
+  ]);
   if (!product) {
-    return { title: "Sản phẩm không tồn tại" };
+    return { title: locale === "en" ? "Product Not Found" : "Sản phẩm không tồn tại" };
   }
 
-  const description =
-    product.shortDesc ||
-    product.description?.slice(0, 160) ||
-    `${product.name} - Minh Tiến Fashion`;
+  const localizedName = localizeProductName(product.slug, product.name, locale);
+  const localizedShort = localizeProductShortDesc(
+    product.slug,
+    product.shortDesc || product.description?.slice(0, 160),
+    locale
+  );
+  const description = localizedShort || `${localizedName} - Minh Tiến Fashion`;
   const resolvedThumb = resolveProductImage(product.thumbnail, product.slug);
 
   return {
-    title: product.name,
+    title: localizedName,
     description,
     openGraph: {
-      title: product.name,
+      title: localizedName,
       description,
       type: "website",
       url: `${SITE_URL}/products/${product.slug}`,
@@ -47,13 +53,13 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
           url: resolvedThumb,
           width: 896,
           height: 1200,
-          alt: product.name,
+          alt: localizedName,
         },
       ],
     },
     twitter: {
       card: "summary_large_image",
-      title: product.name,
+      title: localizedName,
       description,
       images: [resolvedThumb],
     },

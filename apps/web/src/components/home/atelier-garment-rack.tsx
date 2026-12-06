@@ -527,6 +527,28 @@ export function AtelierGarmentRack({ products }: AtelierGarmentRackProps) {
     dragRef.current.pointerId = null;
   };
 
+  // Keyboard ArrowLeft / ArrowRight rail gliding when hovered (and spotlight modal is closed)
+  useEffect(() => {
+    if (hoveredIndex === null || selectedIndex !== null) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) return;
+      if (e.key === "ArrowRight") {
+        e.preventDefault();
+        setManualEngaged(true);
+        setBrowseFace("front");
+        focusHanger(activeIndex + 1, 0.45);
+      } else if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        setManualEngaged(true);
+        setBrowseFace("back");
+        focusHanger(activeIndex - 1, 0.45);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [hoveredIndex, selectedIndex, activeIndex, focusHanger]);
+
   return (
     <section
       aria-labelledby="atelier-rack-heading"
@@ -1146,6 +1168,45 @@ export function AtelierGarmentRack({ products }: AtelierGarmentRackProps) {
               );
             })}
           </div>
+        </div>
+
+        {/* Mobile (< lg) Minimal 9-Piece Swipe & Progress Hairline */}
+        <div className="mt-2 flex flex-col items-center gap-2 lg:hidden">
+          <div
+            role="tablist"
+            aria-label={locale === "en" ? "Select garment on rail" : "Chọn thiết kế trên sào"}
+            className="flex items-center justify-center gap-1.5"
+          >
+            {rackItems.map((item, idx) => {
+              const isCurrent = idx === activeIndex;
+              return (
+                <button
+                  key={item.slug}
+                  type="button"
+                  role="tab"
+                  aria-selected={isCurrent}
+                  aria-label={`${item.lookCode} · ${item.title}`}
+                  onClick={() => {
+                    setManualEngaged(true);
+                    focusHanger(idx, 0.35);
+                  }}
+                  className="flex h-6 items-center px-0.5"
+                >
+                  <span
+                    className={cn(
+                      "block h-[2px] rounded-full transition-[width,background-color] duration-300",
+                      isCurrent ? "w-6 bg-bronze" : "w-2 bg-line-strong"
+                    )}
+                  />
+                </button>
+              );
+            })}
+          </div>
+          <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-fg-muted">
+            {locale === "en"
+              ? `← Swipe ${total} Pieces · ${String(activeIndex + 1).padStart(2, "0")}/${String(total).padStart(2, "0")} →`
+              : `← Vuốt xem ${total} thiết kế · ${String(activeIndex + 1).padStart(2, "0")}/${String(total).padStart(2, "0")} →`}
+          </p>
         </div>
 
         {/* Active Garment Editorial Caption Below Rail */}

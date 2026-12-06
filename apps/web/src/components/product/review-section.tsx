@@ -53,7 +53,13 @@ export function ReviewSection({
   const [eligibility, setEligibility] = useState<Eligibility | null>(null);
 
   useEffect(() => {
-    hydrate();
+    try {
+      if (sessionStorage.getItem("mtf-user-cache")) {
+        hydrate();
+      }
+    } catch {
+      // Ignore storage access restriction
+    }
   }, [hydrate]);
 
   const fetchReviews = useCallback(

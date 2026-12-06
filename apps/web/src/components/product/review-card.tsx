@@ -1,6 +1,7 @@
 import { ShieldCheck } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { StarRating } from "./star-rating";
+import { localizeReview } from "@/lib/catalog-i18n";
 import { formatDate } from "@/lib/customer-utils";
 
 interface ReviewCardProps {
@@ -22,6 +23,7 @@ interface ReviewCardProps {
 export function ReviewCard({ review }: ReviewCardProps) {
   const t = useTranslations("review");
   const locale = useLocale();
+  const localized = localizeReview(review, locale);
   const initials = review.user.name
     .split(" ")
     .map((n) => n[0])
@@ -64,11 +66,11 @@ export function ReviewCard({ review }: ReviewCardProps) {
       </header>
 
       <div className="mt-3.5 sm:pl-13">
-        {review.title && (
-          <h4 className="mb-1.5 font-display text-lg font-medium text-fg">{review.title}</h4>
+        {localized.title && (
+          <h4 className="mb-1.5 font-display text-lg font-medium text-fg">{localized.title}</h4>
         )}
         <p className="whitespace-pre-line text-sm leading-relaxed text-fg-secondary">
-          {review.content}
+          {localized.content}
         </p>
         {review.images && review.images.length > 0 && (
           <div className="mt-3 flex flex-wrap gap-2">
