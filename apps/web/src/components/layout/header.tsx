@@ -36,7 +36,7 @@ const rightLinks = [
   { href: "/blog", key: "blog" },
 ] as const;
 
-function useScrollMetrics(threshold = 16) {
+function useScrollMetrics(enterThreshold = 24, exitThreshold = 10) {
   const [scrolled, setScrolled] = useState(false);
   const [progress, setProgress] = useState(0);
 
@@ -45,7 +45,8 @@ function useScrollMetrics(threshold = 16) {
     const measure = () => {
       rafId = null;
       const y = window.scrollY;
-      setScrolled(y > threshold);
+      // Hysteresis eliminates flicker when hovering near the threshold
+      setScrolled((prev) => (prev ? y > exitThreshold : y > enterThreshold));
       const maxScroll = Math.max(
         1,
         document.documentElement.scrollHeight - window.innerHeight
@@ -64,7 +65,7 @@ function useScrollMetrics(threshold = 16) {
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onScroll);
     };
-  }, [threshold]);
+  }, [enterThreshold, exitThreshold]);
 
   return { scrolled, progress };
 }
@@ -113,21 +114,53 @@ export function Header() {
       : "light"
     : undefined;
 
+  const showSolidBackdrop = scrolled || !isHome;
+
   return (
     <>
       <header
+        data-maison-header=""
         data-hero-overlay={heroOverlayTone}
-        className={cn(
-          "fixed inset-x-0 top-0 z-[100] transition-[background-color,border-color,backdrop-filter,color] duration-300 ease-out-ui",
-          scrolled
-            ? "border-b border-line bg-canvas/95 backdrop-blur-xl"
-            : isHome
-              ? "border-b border-transparent bg-transparent"
-              : "border-b border-line bg-canvas/95 backdrop-blur-lg"
-        )}
+        data-scrolled={scrolled ? "true" : "false"}
+        className="fixed inset-x-0 top-0 z-[100] isolate"
       >
-        {!ribbonDismissed && !scrolled && (
-          <CampaignRibbon onDismiss={() => setRibbonDismissed(true)} />
+        {/* GPU-composited frosted glass backdrop — fades smoothly via pure opacity (zero backdrop-filter pop) */}
+        <div
+          aria-hidden="true"
+          className={cn(
+            "pointer-events-none absolute inset-0 -z-10 border-b border-line bg-canvas/95 shadow-[0_8px_30px_rgba(0,0,0,0.06)] backdrop-blur-xl will-change-[opacity]",
+            "transition-opacity duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]",
+            showSolidBackdrop ? "opacity-100" : "opacity-0"
+          )}
+        />
+
+        {/* Subtle dark-hero top gradient veil at scrollY=0 that crossfades gently out as solid backdrop enters */}
+        {isHome && darkCampaignHeroes.has(campaign.themeKey) && (
+          <div
+            aria-hidden="true"
+            className={cn(
+              "pointer-events-none absolute inset-0 -z-20 bg-gradient-to-b from-black/40 via-black/15 to-transparent will-change-[opacity]",
+              "transition-opacity duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]",
+              scrolled ? "opacity-0" : "opacity-100"
+            )}
+          />
+        )}
+
+        {/* Smooth CSS Grid collapse/expand for Top Campaign Ribbon (eliminates sudden 36px vertical snap) */}
+        {!ribbonDismissed && (
+          <div
+            aria-hidden={scrolled}
+            className={cn(
+              "grid transition-[grid-template-rows,opacity] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]",
+              scrolled
+                ? "pointer-events-none grid-rows-[0fr] opacity-0"
+                : "grid-rows-[1fr] opacity-100"
+            )}
+          >
+            <div className="overflow-hidden">
+              <CampaignRibbon onDismiss={() => setRibbonDismissed(true)} />
+            </div>
+          </div>
         )}
         <div className="mx-auto grid h-16 max-w-wide grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1 px-2 sm:gap-2 sm:px-6 md:h-20">
           {/* Left column: Atelier Menu + Search + subtle XL category links */}
@@ -188,7 +221,7 @@ export function Header() {
             className="flex min-h-[44px] shrink-0 items-center justify-center px-1 sm:px-2"
             aria-label="Minh Tiến Fashion home"
           >
-            <span className="mr-[-0.18em] whitespace-nowrap font-display text-base font-medium uppercase tracking-[0.18em] text-fg sm:mr-[-0.28em] sm:text-xl sm:tracking-[0.28em] md:mr-[-0.3em] md:text-[26px] md:tracking-[0.3em]">
+            <span className="mr-[-0.18em] whitespace-nowrap font-display text-base font-medium uppercase tracking-[0.18em] text-fg transition-colors duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] sm:mr-[-0.28em] sm:text-xl sm:tracking-[0.28em] md:mr-[-0.3em] md:text-[26px] md:tracking-[0.3em]">
               MINH&nbsp;TIẾN
             </span>
           </Link>
@@ -280,7 +313,7 @@ export function Header() {
         <div
           aria-hidden="true"
           className={cn(
-            "pointer-events-none absolute inset-x-0 bottom-0 h-[1.5px] overflow-hidden transition-opacity duration-300",
+            "pointer-events-none absolute inset-x-0 bottom-0 h-[1.5px] overflow-hidden transition-opacity duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]",
             scrolled ? "opacity-100" : "opacity-0"
           )}
         >

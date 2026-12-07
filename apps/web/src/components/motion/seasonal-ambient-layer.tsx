@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useLocale } from "next-intl";
-import { Check, Copy, Music, Sparkles, Volume2, EyeOff } from "lucide-react";
+import { Check, Copy, Sparkles, Volume2, VolumeX, EyeOff } from "lucide-react";
 import { toast } from "sonner";
 import { useCampaign, type CampaignThemeKey } from "@/components/campaign-provider";
 import { festiveAudio } from "@/lib/festive-audio";
@@ -584,8 +584,8 @@ export function SeasonalAmbientLayer() {
       {/* 3. Flying Santa's Reindeer Sleigh across upper sky (Christmas) */}
       {fxEnabled && theme === "christmas" && <ChristmasReindeerSleigh />}
 
-      {/* 4. Interactive Luxury Festive Corner Dock (cleared above Hero Cinema HUD & mobile BottomNav) */}
-      <div className="fixed bottom-[86px] left-3 z-[65] flex flex-col items-start gap-2 md:bottom-[92px] md:left-6">
+      {/* 4. Compact Bottom-Left Audio & Festive Dock (sits cleanly in bottom-left corner; expands on hover) */}
+      <div className="fixed bottom-[74px] left-3 z-[65] flex flex-col items-start gap-2.5 md:bottom-4 md:left-4">
         {/* Popover Gift Card when clicking Christmas Bear, Tết Bao Lì Xì, April 30th Medal, or Black Friday VIP Card */}
         {mascotOpen &&
           (theme === "christmas" ||
@@ -641,7 +641,7 @@ export function SeasonalAmbientLayer() {
           </div>
         )}
 
-        <div className="flex items-end gap-2">
+        <div className="flex flex-col items-start gap-2">
           {/* Interactive Festive Mascot: Christmas Bear, Tết Envelope, April 30th Star Medal, or VIP Black Card */}
           {fxEnabled &&
             (theme === "christmas" ||
@@ -709,47 +709,75 @@ export function SeasonalAmbientLayer() {
             </button>
           )}
 
-          {/* Sleek Luxury Music + FX Control Pill */}
-          <div className="flex items-center gap-1 rounded-full border border-line bg-surface/90 px-2 py-1 text-fg shadow-lg backdrop-blur-md">
+          {/* Compact Circular Speaker Control — collapses to a single speaker icon at rest, expands gently on hover */}
+          <div
+            data-testid="festive-audio-dock"
+            className="group/audio flex h-10 items-center rounded-full border border-line/80 bg-surface/90 text-fg shadow-[0_6px_22px_rgba(0,0,0,0.2)] backdrop-blur-xl transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-bronze/50 hover:bg-surface/95"
+          >
             <button
               type="button"
               onClick={toggleMusic}
-              className="inline-flex items-center gap-1.5 rounded-full px-2 py-1 font-mono text-[10px] uppercase tracking-[0.14em] transition hover:text-bronze"
-              title={
+              aria-label={
                 musicPlaying
                   ? isEn
                     ? "Mute festive music"
-                    : "Tắt nhạc lễ hội"
+                    : "Tắt âm thanh lễ hội"
                   : isEn
                     ? "Play festive music"
-                    : "Bật nhạc lễ hội"
+                    : "Bật âm thanh lễ hội"
               }
+              title={
+                musicPlaying
+                  ? isEn
+                    ? `Mute · ${getThemeAudioLabel(theme, isEn)}`
+                    : `Tắt · ${getThemeAudioLabel(theme, isEn)}`
+                  : isEn
+                    ? `Play · ${getThemeAudioLabel(theme, isEn)}`
+                    : `Bật · ${getThemeAudioLabel(theme, isEn)}`
+              }
+              className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-fg transition-colors duration-200 hover:text-bronze active:scale-95"
             >
               {musicPlaying ? (
-                <Volume2 className="h-3.5 w-3.5 text-bronze animate-pulse" />
+                <>
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-1.5 rounded-full border border-bronze/45 animate-ping opacity-40"
+                  />
+                  <Volume2 className="h-[17px] w-[17px] text-bronze" />
+                </>
               ) : (
-                <Music className="h-3.5 w-3.5 text-bronze" />
+                <VolumeX className="h-[17px] w-[17px] text-fg-secondary transition-colors group-hover/audio:text-bronze" />
               )}
-              <span className="hidden sm:inline">{getThemeAudioLabel(theme, isEn)}</span>
             </button>
-            <span className="h-3 w-px bg-line" aria-hidden="true" />
-            <button
-              type="button"
-              onClick={toggleFx}
-              aria-label={fxEnabled ? "Tắt hiệu ứng lễ hội" : "Bật hiệu ứng lễ hội"}
-              title={
-                fxEnabled
-                  ? isEn
-                    ? "Hide festive visuals"
-                    : "Ẩn hiệu ứng lễ hội"
-                  : isEn
-                    ? "Show festive visuals"
-                    : "Hiện hiệu ứng lễ hội"
-              }
-              className="inline-flex h-6 w-6 items-center justify-center rounded-full text-fg-muted transition hover:text-fg"
-            >
-              {fxEnabled ? <Sparkles className="h-3.5 w-3.5 text-bronze" /> : <EyeOff className="h-3.5 w-3.5" />}
-            </button>
+
+            {/* Hover-revealed compact label & visual FX toggle (zero width at rest) */}
+            <div className="flex max-w-0 items-center overflow-hidden opacity-0 transition-[max-width,opacity,padding] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/audio:max-w-[220px] group-hover/audio:pr-2 group-hover/audio:opacity-100 group-focus-within/audio:max-w-[220px] group-focus-within/audio:pr-2 group-focus-within/audio:opacity-100">
+              <button
+                type="button"
+                onClick={toggleMusic}
+                className="whitespace-nowrap pr-2 font-mono text-[10px] uppercase tracking-[0.14em] text-fg transition-colors hover:text-bronze"
+              >
+                {getThemeAudioLabel(theme, isEn)}
+              </button>
+              <span className="mr-1.5 h-3.5 w-px shrink-0 bg-line" aria-hidden="true" />
+              <button
+                type="button"
+                onClick={toggleFx}
+                aria-label={fxEnabled ? "Tắt hiệu ứng lễ hội" : "Bật hiệu ứng lễ hội"}
+                title={
+                  fxEnabled
+                    ? isEn
+                      ? "Hide festive visuals"
+                      : "Ẩn hiệu ứng lễ hội"
+                    : isEn
+                      ? "Show festive visuals"
+                      : "Hiện hiệu ứng lễ hội"
+                }
+                className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-fg-muted transition-colors hover:text-bronze"
+              >
+                {fxEnabled ? <Sparkles className="h-3.5 w-3.5 text-bronze" /> : <EyeOff className="h-3.5 w-3.5" />}
+              </button>
+            </div>
           </div>
         </div>
       </div>
