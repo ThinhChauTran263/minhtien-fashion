@@ -1,5 +1,8 @@
 ﻿import { Router } from "express";
 import multer from "multer";
+import crypto from "crypto";
+import fs from "fs/promises";
+import path from "path";
 import { uploadService } from "../services/upload.service";
 import { uploadController } from "../controllers/upload.controller";
 import { authMiddleware, adminMiddleware, AuthRequest } from "../middlewares/auth.middleware";
@@ -9,6 +12,48 @@ import { logger } from "../config/logger";
 const router = Router();
 
 const allowedImageTypes = new Set(["image/jpeg", "image/png", "image/webp"]);
+const AUDIO_UPLOAD_DIR = path.join(process.cwd(), "public", "uploads", "audio");
+
+type AllowedAudioExt = "mp3" | "ogg" | "m4a" | "wav";
+
+function detectAudioExt(file: Express.Multer.File): AllowedAudioExt | null {
+  const nameExt = path.extname(file.originalname || "").toLowerCase().replace(".", "");
+  const mime = (file.mimetype || "").toLowerCase();
+  if (nameExt === "mp3" || mime === "audio/mpeg" || mime === "audio/mp3") return "mp3";
+  if (nameExt === "ogg" || nameExt === "oga" || mime === "audio/ogg" || mime === "application/ogg") return "ogg";
+  if (nameExt === "m4a" || mime === "audio/mp4" || mime === "audio/x-m4a" || mime === "audio/aac") return "m4a";
+  if (nameExt === "wav" || mime === "audio/wav" || mime === "audio/x-wav" || mime === "audio/wave") return "wav";
+  return null;
+}
+
+function hasValidAudioMagicBytes(bytes: Buffer, ext: AllowedAudioExt): boolean {
+  if (bytes.length < 16) return false;
+  if (ext === "mp3") {
+    if (bytes.subarray(0, 3).toString("ascii") === "ID3") return true;
+    return bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0;
+  }
+  if (ext === "ogg") {
+    return bytes.subarray(0, 4).toString("ascii") === "OggS";
+  }
+  if (ext === "wav") {
+    return bytes.subarray(0, 4).toString("ascii") === "RIFF" && bytes.subarray(8, 12).toString("ascii") === "WAVE";
+  }
+  if (ext === "m4a") {
+    return bytes.subarray(4, 8).toString("ascii") === "ftyp";
+  }
+  return false;
+}
+
+const audioUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 20 * 1024 * 1024 }, // 20 MB max for studio MP3/OGG/M4A/WAV
+  fileFilter: (_req, file, cb) => {
+    if (!detectAudioExt(file)) {
+      return cb(new AppError("Chỉ chấp nhận file nhạc MP3, OGG, M4A hoặc WAV", 400));
+    }
+    cb(null, true);
+  },
+});
 
 function hasValidMagicBytes(file: Express.Multer.File): boolean {
   const bytes = file.buffer;
@@ -100,7 +145,55 @@ router.post("/presigned", async (_req, res, next) => {
   }
 });
 
-// DELETE /api/upload/:key - xoÃ¡ file trÃªn Cloudinary
+// POST /api/upload/audio - upload 1 file nhạc nền lễ hội (admin, lưu local persistent volume)
+router.post("/audio", audioUpload.single("file"), async (req: AuthRequest, res, next) => {
+  try {
+    if (!req.file) throw new AppError("Thiếu file nhạc", 400);
+    const ext = detectAudioExt(req.file);
+    if (!ext || !hasValidAudioMagicBytes(req.file.buffer, ext)) {
+      throw new AppError("Nội dung file nhạc không hợp lệ (hỗ trợ MP3, OGG, M4A, WAV)", 400);
+    }
+    const rawTheme = String(req.body?.themeKey || "custom").toLowerCase().replace(/[^a-z0-9-]/g, "");
+    const themePrefix = (rawTheme || "custom").slice(0, 24);
+    const filename = `${themePrefix}-${Date.now()}-${crypto.randomBytes(4).toString("hex")}.${ext}`;
+
+    await fs.mkdir(AUDIO_UPLOAD_DIR, { recursive: true });
+    await fs.writeFile(path.join(AUDIO_UPLOAD_DIR, filename), req.file.buffer);
+
+    logger.info("[Upload audio]", { adminId: req.user?.id, filename, size: req.file.size });
+    res.json({
+      success: true,
+      data: {
+        url: `/uploads/audio/${filename}`,
+        filename,
+        size: req.file.size,
+        originalName: req.file.originalname,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// DELETE /api/upload/audio/:filename - xoá file nhạc đã tải lên (admin)
+router.delete("/audio/:filename", async (req: AuthRequest, res, next) => {
+  try {
+    const filename = String(req.params.filename || "");
+    if (!/^[a-z0-9-]+-\d+-[a-f0-9]{8}\.(mp3|ogg|m4a|wav)$/.test(filename)) {
+      throw new AppError("Tên file nhạc không hợp lệ", 400);
+    }
+    const target = path.join(AUDIO_UPLOAD_DIR, filename);
+    await fs.unlink(target).catch((e: any) => {
+      if (e?.code !== "ENOENT") throw e;
+    });
+    logger.info("[Upload audio delete]", { adminId: req.user?.id, filename });
+    res.json({ success: true, message: "Đã xoá file nhạc" });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// DELETE /api/upload/:key - xoá file trên Cloudinary
 router.delete("/:key(*)", async (req: AuthRequest, res, next) => {
   try {
     const key = req.params.key as string;

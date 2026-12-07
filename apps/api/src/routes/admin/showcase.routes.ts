@@ -16,7 +16,7 @@ const router = Router();
 router.get("/overview", async (_req, res, next) => {
   try {
     await showcaseService.ensureDefaultsSeeded();
-    const [rackSlots, runwayLooks, fabrics, campaigns, campaignState, products] =
+    const [rackSlots, runwayLooks, fabrics, campaigns, campaignState, products, audioPlaylists] =
       await Promise.all([
         prisma.showcaseRackSlot.findMany({
           orderBy: [{ order: "asc" }, { createdAt: "asc" }],
@@ -45,6 +45,7 @@ router.get("/overview", async (_req, res, next) => {
           orderBy: { name: "asc" },
           select: { id: true, slug: true, name: true, thumbnail: true, basePrice: true, salePrice: true, material: true },
         }),
+        showcaseService.getAudioPlaylists(),
       ]);
 
     res.json({
@@ -54,6 +55,7 @@ router.get("/overview", async (_req, res, next) => {
         runwayLooks,
         fabrics,
         campaigns,
+        audioPlaylists,
         activeCampaign: campaignState.campaign,
         campaignMode: campaignState.mode,
         campaignOverrideSlug: campaignState.overrideSlug,
@@ -333,6 +335,40 @@ router.post("/campaigns/mode", requireRole("ADMIN"), async (req, res, next) => {
     await showcaseService.setCampaignMode(parsed.mode, parsed.overrideSlug);
     const resolved = await showcaseService.resolveActiveCampaign();
     res.json({ success: true, data: resolved });
+  } catch (err) {
+    if (err instanceof z.ZodError) return next(new AppError(err.errors[0].message, 400));
+    next(err);
+  }
+});
+
+// PUT /api/admin/showcase/campaigns/:themeKey/audio - Lưu playlist nhạc tự tải lên cho từng giao diện
+const audioPlaylistSchema = z.object({
+  mode: z.enum(["append", "prepend", "replace"]).default("append"),
+  tracks: z
+    .array(
+      z.object({
+        id: z.string().min(1).max(64),
+        title: z.string().min(1).max(120),
+        url: z
+          .string()
+          .regex(/^\/(uploads\/audio|media\/audio)\/[a-zA-Z0-9._-]+$/, "URL file nhạc không hợp lệ"),
+        filename: z.string().max(160).optional(),
+        size: z.number().int().nonnegative().optional(),
+        uploadedAt: z.string().optional(),
+      })
+    )
+    .max(15),
+});
+
+router.put("/campaigns/:themeKey/audio", requireRole("ADMIN"), async (req, res, next) => {
+  try {
+    const themeKey = req.params.themeKey as (typeof VALID_THEME_KEYS)[number];
+    if (!VALID_THEME_KEYS.includes(themeKey)) {
+      throw new AppError("Chủ đề giao diện không hợp lệ", 400);
+    }
+    const parsed = audioPlaylistSchema.parse(req.body);
+    const saved = await showcaseService.setThemeAudioPlaylist(themeKey, parsed);
+    res.json({ success: true, data: saved });
   } catch (err) {
     if (err instanceof z.ZodError) return next(new AppError(err.errors[0].message, 400));
     next(err);

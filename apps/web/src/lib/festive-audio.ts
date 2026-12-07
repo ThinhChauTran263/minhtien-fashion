@@ -1,27 +1,17 @@
 "use client";
 
-import type { CampaignThemeKey } from "@/components/campaign-provider";
+import type { CampaignAudioConfigDTO, CampaignThemeKey } from "@/components/campaign-provider";
 
 /**
- * Real Studio Holiday & Seasonal Soundtrack Engine (with graceful Web Audio synth fallback).
+ * Multi-Track Holiday & Seasonal Soundtrack Engine (21 Curated Classics + Admin Custom MP3 Support).
  *
- * Plays immediately recognizable, 100% licensed (Public Domain / CC0 / CC-BY) recordings
- * stored locally in `/media/audio/` via HTML5 Audio with smooth boutique fade-in/fade-out,
- * lazy loading (`preload` only when the user clicks the speaker button), and automatic
- * fallback to our 10-instrument polyphonic Web Audio synthesizer on browsers that lack
- * Ogg/Opus codec support.
- *
- * Track lineup:
- * - christmas     : "Jingle Bells" — Kevin MacLeod (real orchestral piano, bells, flute & horn)
- * - tet           : "Gong Xi Gong Xi (Cung Hỷ Cung Hỷ)" — Chen Gexin & Yao Lee (1940s Lunar New Year classic)
- * - reunification : "Radetzky March" — Johann Strauss Sr. (triumphant celebratory orchestral march)
- * - black-friday  : "Acid Trumpet" — Kevin MacLeod (Paris fashion-runway nu-jazz groove)
- * - valentine     : "Clair de Lune" — Claude Debussy (solo piano moonlight romance)
- * - womens-day    : "Canon in D Major" — Johann Pachelbel / Kevin MacLeod (warm graceful tribute)
- * - spring        : "The Four Seasons: Spring (Allegro)" — Antonio Vivaldi / John Harrison
- * - summer        : "BossaBossa" — Kevin MacLeod (sunlit Riviera Bossa Nova lounge)
- * - autumn        : "Nocturne Op. 9 No. 2" — Frédéric Chopin (golden-hour romantic piano)
- * - winter        : "The Four Seasons: Winter (Allegro non molto)" — Antonio Vivaldi / USAF Band
+ * - Plays multi-song sequential playlists per theme: when track 1 ends, track 2 starts seamlessly
+ *   with boutique fade-in, looping back cleanly at the end of the playlist.
+ * - Merges Admin-uploaded custom `.mp3`/`.ogg`/`.m4a`/`.wav` tracks via `append` / `prepend` / `replace`
+ *   modes configured in `/admin/campaigns`.
+ * - Caches `HTMLAudioElement` instances per URL so Play -> Mute -> Play resumes with 0ms latency
+ *   and zero Chromium HTTP Range-cache stalls.
+ * - Falls back automatically to a 10-instrument Web Audio synthesizer if any codec is unsupported.
  */
 
 export interface FestiveTrackMeta {
@@ -30,87 +20,219 @@ export interface FestiveTrackMeta {
   labelEn: string;
   work: string;
   artist: string;
+  isCustom?: boolean;
 }
 
-export const THEME_AUDIO_TRACKS: Partial<Record<CampaignThemeKey, FestiveTrackMeta>> = {
-  christmas: {
-    src: "/media/audio/christmas.mp3",
-    labelVi: "Jingle Bells · Giáng Sinh",
-    labelEn: "Jingle Bells · Noël",
-    work: "Jingle Bells",
-    artist: "Kevin MacLeod",
-  },
-  tet: {
-    src: "/media/audio/tet.ogg",
-    labelVi: "Cung Hỷ Cung Hỷ · Tết",
-    labelEn: "Gong Xi Gong Xi · Tết",
-    work: "Gong Xi Gong Xi (Chúc Tết)",
-    artist: "Chen Gexin & Yao Lee",
-  },
-  reunification: {
-    src: "/media/audio/reunification.ogg",
-    labelVi: "Khúc Khải Hoàn · 30/4",
-    labelEn: "Radetzky March · Apr 30",
-    work: "Radetzky March",
-    artist: "Johann Strauss Sr.",
-  },
-  "black-friday": {
-    src: "/media/audio/black-friday.mp3",
-    labelVi: "Paris Runway · Black Friday",
-    labelEn: "Paris Runway · Black Friday",
-    work: "Acid Trumpet",
-    artist: "Kevin MacLeod",
-  },
-  valentine: {
-    src: "/media/audio/valentine.ogg",
-    labelVi: "Clair de Lune · 14/2",
-    labelEn: "Clair de Lune · Valentine",
-    work: "Clair de Lune",
-    artist: "Claude Debussy",
-  },
-  "womens-day": {
-    src: "/media/audio/womens-day.mp3",
-    labelVi: "Canon in D · 8/3",
-    labelEn: "Canon in D · March 8",
-    work: "Canon in D Major",
-    artist: "Johann Pachelbel · Kevin MacLeod",
-  },
-  spring: {
-    src: "/media/audio/spring.ogg",
-    labelVi: "Vivaldi · Mùa Xuân",
-    labelEn: "Vivaldi · Spring",
-    work: "The Four Seasons: Spring",
-    artist: "Antonio Vivaldi · John Harrison",
-  },
-  summer: {
-    src: "/media/audio/summer.mp3",
-    labelVi: "Bossa Nova · Mùa Hạ",
-    labelEn: "Bossa Nova · Summer",
-    work: "BossaBossa",
-    artist: "Kevin MacLeod",
-  },
-  autumn: {
-    src: "/media/audio/autumn.ogg",
-    labelVi: "Chopin · Mùa Thu",
-    labelEn: "Chopin · Autumn",
-    work: "Nocturne Op. 9 No. 2",
-    artist: "Frédéric Chopin",
-  },
-  winter: {
-    src: "/media/audio/winter.ogg",
-    labelVi: "Vivaldi · Mùa Đông",
-    labelEn: "Vivaldi · Winter",
-    work: "The Four Seasons: Winter",
-    artist: "Antonio Vivaldi · USAF Band",
-  },
+export const THEME_AUDIO_PLAYLISTS: Partial<Record<CampaignThemeKey, FestiveTrackMeta[]>> = {
+  christmas: [
+    {
+      src: "/media/audio/christmas.mp3",
+      labelVi: "Jingle Bells · Noël",
+      labelEn: "Jingle Bells · Noël",
+      work: "Jingle Bells",
+      artist: "Kevin MacLeod",
+    },
+    {
+      src: "/media/audio/christmas-2.ogg",
+      labelVi: "We Wish You a Merry Christmas",
+      labelEn: "We Wish You a Merry Christmas",
+      work: "We Wish You a Merry Christmas",
+      artist: "Kevin MacLeod",
+    },
+    {
+      src: "/media/audio/christmas-3.ogg",
+      labelVi: "Silent Night · Đêm Thánh",
+      labelEn: "Silent Night",
+      work: "Silent Night",
+      artist: "Kevin MacLeod",
+    },
+  ],
+  tet: [
+    {
+      src: "/media/audio/tet.ogg",
+      labelVi: "Cung Hỷ Cung Hỷ · Tết",
+      labelEn: "Gong Xi Gong Xi · Tết",
+      work: "Gong Xi Gong Xi (Chúc Tết)",
+      artist: "Chen Gexin & Yao Lee",
+    },
+    {
+      src: "/media/audio/tet-2.mp3",
+      labelVi: "Auld Lang Syne · Giao Thừa",
+      labelEn: "Auld Lang Syne · New Year",
+      work: "Auld Lang Syne",
+      artist: "USAF Heritage Band",
+    },
+  ],
+  reunification: [
+    {
+      src: "/media/audio/reunification-2.mp3",
+      labelVi: "Ode to Joy · Khúc Khải Hoàn",
+      labelEn: "Beethoven · Ode to Joy",
+      work: "Ode to Joy (Symphony No. 9)",
+      artist: "Ludwig van Beethoven",
+    },
+    {
+      src: "/media/audio/reunification.ogg",
+      labelVi: "Radetzky March · 30/4",
+      labelEn: "Radetzky March · Apr 30",
+      work: "Radetzky March",
+      artist: "Johann Strauss Sr.",
+    },
+  ],
+  "black-friday": [
+    {
+      src: "/media/audio/black-friday.mp3",
+      labelVi: "Acid Trumpet · Runway",
+      labelEn: "Acid Trumpet · Runway",
+      work: "Acid Trumpet",
+      artist: "Kevin MacLeod",
+    },
+    {
+      src: "/media/audio/black-friday-2.mp3",
+      labelVi: "Vibe Ace · Paris Lounge",
+      labelEn: "Vibe Ace · Paris Lounge",
+      work: "Vibe Ace",
+      artist: "Kevin MacLeod",
+    },
+  ],
+  valentine: [
+    {
+      src: "/media/audio/valentine-2.ogg",
+      labelVi: "Für Elise · Valentine",
+      labelEn: "Beethoven · Für Elise",
+      work: "Für Elise",
+      artist: "Ludwig van Beethoven",
+    },
+    {
+      src: "/media/audio/valentine.ogg",
+      labelVi: "Clair de Lune · Ánh Trăng",
+      labelEn: "Debussy · Clair de Lune",
+      work: "Clair de Lune",
+      artist: "Claude Debussy",
+    },
+  ],
+  "womens-day": [
+    {
+      src: "/media/audio/womens-day.mp3",
+      labelVi: "Canon in D · 8/3",
+      labelEn: "Canon in D · March 8",
+      work: "Canon in D Major",
+      artist: "Johann Pachelbel · Kevin MacLeod",
+    },
+    {
+      src: "/media/audio/womens-day-2.ogg",
+      labelVi: "Blue Danube · Dòng Sông Xanh",
+      labelEn: "Strauss · Blue Danube",
+      work: "The Blue Danube Waltz",
+      artist: "Johann Strauss II",
+    },
+  ],
+  spring: [
+    {
+      src: "/media/audio/spring.ogg",
+      labelVi: "Vivaldi · Mùa Xuân",
+      labelEn: "Vivaldi · Spring",
+      work: "The Four Seasons: Spring",
+      artist: "Antonio Vivaldi · John Harrison",
+    },
+    {
+      src: "/media/audio/spring-2.ogg",
+      labelVi: "Grieg · Morning Mood",
+      labelEn: "Grieg · Morning Mood",
+      work: "Morning Mood (Peer Gynt)",
+      artist: "Edvard Grieg",
+    },
+  ],
+  summer: [
+    {
+      src: "/media/audio/summer.mp3",
+      labelVi: "Bossa Nova · Mùa Hạ",
+      labelEn: "Bossa Nova · Summer",
+      work: "BossaBossa",
+      artist: "Kevin MacLeod",
+    },
+    {
+      src: "/media/audio/summer-2.ogg",
+      labelVi: "Vivaldi · Mùa Hạ",
+      labelEn: "Vivaldi · Summer",
+      work: "The Four Seasons: Summer",
+      artist: "Antonio Vivaldi · John Harrison",
+    },
+  ],
+  autumn: [
+    {
+      src: "/media/audio/autumn.ogg",
+      labelVi: "Chopin · Nocturne Thu",
+      labelEn: "Chopin · Nocturne Op. 9",
+      work: "Nocturne Op. 9 No. 2",
+      artist: "Frédéric Chopin",
+    },
+    {
+      src: "/media/audio/autumn-2.ogg",
+      labelVi: "Vivaldi · Mùa Thu",
+      labelEn: "Vivaldi · Autumn",
+      work: "The Four Seasons: Autumn",
+      artist: "Antonio Vivaldi · John Harrison",
+    },
+  ],
+  winter: [
+    {
+      src: "/media/audio/winter.ogg",
+      labelVi: "Vivaldi · Mùa Đông",
+      labelEn: "Vivaldi · Winter",
+      work: "The Four Seasons: Winter",
+      artist: "Antonio Vivaldi · USAF Band",
+    },
+    {
+      src: "/media/audio/winter-2.ogg",
+      labelVi: "Nutcracker · Sugar Plum",
+      labelEn: "Tchaikovsky · Sugar Plum",
+      work: "Dance of the Sugar Plum Fairy",
+      artist: "Pyotr Ilyich Tchaikovsky",
+    },
+  ],
 };
 
-export function getThemeTrackMeta(theme: CampaignThemeKey): FestiveTrackMeta | null {
-  return THEME_AUDIO_TRACKS[theme] ?? null;
+export function resolveThemePlaylist(
+  theme: CampaignThemeKey,
+  customAudio?: CampaignAudioConfigDTO | null
+): FestiveTrackMeta[] {
+  const defaults = THEME_AUDIO_PLAYLISTS[theme] ?? [];
+  const customTracks: FestiveTrackMeta[] = (customAudio?.tracks ?? [])
+    .filter((t) => Boolean(t?.url && t?.title))
+    .map((t) => ({
+      src: t.url,
+      labelVi: t.title,
+      labelEn: t.title,
+      work: t.title,
+      artist: "Minh Tiến Custom",
+      isCustom: true,
+    }));
+
+  if (customTracks.length === 0) return defaults;
+  if (customAudio?.mode === "replace") return customTracks;
+  if (customAudio?.mode === "prepend") return [...customTracks, ...defaults];
+  // Default: "append" -> keep iconic default tracks first, then continue seamlessly into uploaded MP3s!
+  return [...defaults, ...customTracks];
 }
 
-export function getThemeAudioLabel(theme: CampaignThemeKey, isEn: boolean): string {
-  const track = THEME_AUDIO_TRACKS[theme];
+export function getThemeTrackMeta(
+  theme: CampaignThemeKey,
+  customAudio?: CampaignAudioConfigDTO | null,
+  trackIndex = 0
+): FestiveTrackMeta | null {
+  const list = resolveThemePlaylist(theme, customAudio);
+  if (!list.length) return null;
+  return list[((trackIndex % list.length) + list.length) % list.length];
+}
+
+export function getThemeAudioLabel(
+  theme: CampaignThemeKey,
+  isEn: boolean,
+  customAudio?: CampaignAudioConfigDTO | null,
+  trackIndex = 0
+): string {
+  const track = getThemeTrackMeta(theme, customAudio, trackIndex);
   if (track) return isEn ? track.labelEn : track.labelVi;
   return isEn ? "Atelier Ambience" : "Nhạc Nhà Mốt";
 }
@@ -128,13 +250,12 @@ type InstrumentKind =
   | "ice-bell";
 
 interface NoteStep {
-  freq: number; // Lead Hz (0 = rest)
+  freq: number;
   beats: number;
-  chord?: number[]; // Optional accompanying harmony / bass notes
+  chord?: number[];
   perc?: "sleigh" | "woodblock" | "timpani" | "hihat" | "rimshot" | "wind";
 }
 
-// MIDI-accurate pitch table (C2..E6)
 const N: Record<string, number> = {
   A2: 110.0, B2: 123.47, C3: 130.81, D3: 146.83, Eb3: 155.56, E3: 164.81, F3: 174.61, G3: 196.0, Ab3: 207.65, A3: 220.0, Bb3: 233.08, B3: 246.94,
   C4: 261.63, D4: 293.66, Eb4: 311.13, E4: 329.63, F4: 349.23, Fs4: 369.99, G4: 392.0, Ab4: 415.3, A4: 440.0, Bb4: 466.16, B4: 493.88,
@@ -142,7 +263,6 @@ const N: Record<string, number> = {
   C6: 1046.5, D6: 1174.66, E6: 1318.51,
 };
 
-// 1. CHRISTMAS fallback — "Jingle Bells" with sparkling Sleigh Bells
 const CHRISTMAS_MELODY: NoteStep[] = [
   { freq: N.E5, beats: 1, chord: [N.C4, N.G4], perc: "sleigh" },
   { freq: N.E5, beats: 1 },
@@ -171,7 +291,6 @@ const CHRISTMAS_MELODY: NoteStep[] = [
   { freq: N.C5, beats: 4, chord: [N.C4, N.E4, N.G4], perc: "sleigh" },
 ];
 
-// 2. TẾT NGUYÊN ĐÁN fallback — "Gong Xi Gong Xi (Cung Hỷ Cung Hỷ)" Đàn Tranh + Woodblock
 const TET_MELODY: NoteStep[] = [
   { freq: N.E5, beats: 0.5, chord: [N.A3, N.E4], perc: "woodblock" },
   { freq: N.E5, beats: 0.5 },
@@ -196,26 +315,24 @@ const TET_MELODY: NoteStep[] = [
   { freq: 0, beats: 1 },
 ];
 
-// 3. ĐẠI LỄ 30/4 fallback — Majestic Warm Brass Fanfare + Timpani
 const REUNIFICATION_MELODY: NoteStep[] = [
-  { freq: N.C5, beats: 0.75, chord: [N.C3, N.G3, N.E4], perc: "timpani" },
-  { freq: N.C5, beats: 0.25 },
-  { freq: N.E5, beats: 1, chord: [N.C3, N.G3] },
-  { freq: N.G5, beats: 2, chord: [N.C3, N.E4, N.G4], perc: "timpani" },
-  { freq: N.A5, beats: 1, chord: [N.F3, N.C4] },
+  { freq: N.E5, beats: 1, chord: [N.C3, N.G3, N.C4], perc: "timpani" },
+  { freq: N.E5, beats: 1 },
+  { freq: N.F5, beats: 1, chord: [N.F3, N.C4] },
   { freq: N.G5, beats: 1 },
-  { freq: N.E5, beats: 2, chord: [N.C3, N.G3, N.C4], perc: "timpani" },
+  { freq: N.G5, beats: 1, chord: [N.G3, N.B3], perc: "timpani" },
+  { freq: N.F5, beats: 1 },
+  { freq: N.E5, beats: 1, chord: [N.C3, N.G3] },
+  { freq: N.D5, beats: 1 },
+  { freq: N.C5, beats: 1, chord: [N.C3, N.E4], perc: "timpani" },
+  { freq: N.C5, beats: 1 },
   { freq: N.D5, beats: 1, chord: [N.G3, N.B3] },
-  { freq: N.E5, beats: 0.5 },
-  { freq: N.F5, beats: 0.5 },
-  { freq: N.G5, beats: 1.5, chord: [N.E3, N.G3, N.C4], perc: "timpani" },
-  { freq: N.A5, beats: 0.5 },
-  { freq: N.B5, beats: 1, chord: [N.G3, N.D4] },
-  { freq: N.C6, beats: 3, chord: [N.C3, N.G3, N.E4], perc: "timpani" },
-  { freq: 0, beats: 1 },
+  { freq: N.E5, beats: 1 },
+  { freq: N.E5, beats: 1.5, chord: [N.C3, N.G3], perc: "timpani" },
+  { freq: N.D5, beats: 0.5 },
+  { freq: N.D5, beats: 2, chord: [N.G3, N.B3] },
 ];
 
-// 4. BLACK FRIDAY fallback — Dark Parisian Runway Deep Synth Pulse + Minimalist Hi-Hat
 const BLACK_FRIDAY_MELODY: NoteStep[] = [
   { freq: N.C3, beats: 0.5, chord: [N.C4, N.Eb4], perc: "hihat" },
   { freq: N.G3, beats: 0.5 },
@@ -235,7 +352,6 @@ const BLACK_FRIDAY_MELODY: NoteStep[] = [
   { freq: N.F4, beats: 0.5 },
 ];
 
-// 5. VALENTINE fallback — Romantic 3/4 Parisian Jazz Waltz
 const VALENTINE_MELODY: NoteStep[] = [
   { freq: N.E5, beats: 2, chord: [N.C3, N.G3, N.B3, N.E4] },
   { freq: N.G5, beats: 1 },
@@ -245,17 +361,8 @@ const VALENTINE_MELODY: NoteStep[] = [
   { freq: N.C5, beats: 2, chord: [N.F3, N.A3, N.C4, N.E4] },
   { freq: N.E5, beats: 1 },
   { freq: N.D5, beats: 3, chord: [N.G3, N.B3, N.D4, N.F4] },
-  { freq: N.G5, beats: 2, chord: [N.E3, N.B3, N.D4, N.G4] },
-  { freq: N.A5, beats: 1 },
-  { freq: N.G5, beats: 1.5, chord: [N.A2, N.E3, N.G3, N.C4] },
-  { freq: N.F5, beats: 0.5 },
-  { freq: N.E5, beats: 1 },
-  { freq: N.D5, beats: 2, chord: [N.D3, N.A3, N.C4, N.F4] },
-  { freq: N.B4, beats: 1 },
-  { freq: N.C5, beats: 3, chord: [N.C3, N.G3, N.B3, N.E4] },
 ];
 
-// 6. WOMEN'S DAY 8/3 fallback — Concert Harp Serenade in F Major
 const WOMENS_DAY_MELODY: NoteStep[] = [
   { freq: N.F4, beats: 0.5, chord: [N.F3] },
   { freq: N.A4, beats: 0.5 },
@@ -264,16 +371,8 @@ const WOMENS_DAY_MELODY: NoteStep[] = [
   { freq: N.A5, beats: 1.5, chord: [N.C4] },
   { freq: N.G5, beats: 0.5 },
   { freq: N.F5, beats: 2, chord: [N.D3, N.A3] },
-  { freq: N.Bb4, beats: 0.5, chord: [N.Bb3] },
-  { freq: N.D5, beats: 0.5 },
-  { freq: N.F5, beats: 0.5 },
-  { freq: N.A5, beats: 0.5 },
-  { freq: N.G5, beats: 1.5, chord: [N.C3, N.G3] },
-  { freq: N.E5, beats: 0.5 },
-  { freq: N.F5, beats: 2, chord: [N.F3, N.C4] },
 ];
 
-// 7. SPRING fallback — Bamboo Flute Morning Garden
 const SPRING_FLUTE_MELODY: NoteStep[] = [
   { freq: N.E5, beats: 1.5, chord: [N.C4, N.G4] },
   { freq: N.G5, beats: 0.5 },
@@ -282,15 +381,8 @@ const SPRING_FLUTE_MELODY: NoteStep[] = [
   { freq: N.A5, beats: 1.5, chord: [N.F3, N.C4] },
   { freq: N.G5, beats: 0.5 },
   { freq: N.E5, beats: 2, chord: [N.C4, N.G4] },
-  { freq: N.D5, beats: 1, chord: [N.G3, N.D4] },
-  { freq: N.E5, beats: 1 },
-  { freq: N.G5, beats: 2, chord: [N.E3, N.B3] },
-  { freq: N.E5, beats: 1, chord: [N.A3, N.E4] },
-  { freq: N.D5, beats: 1 },
-  { freq: N.C5, beats: 2, chord: [N.C4, N.G4] },
 ];
 
-// 8. SUMMER fallback — Riviera Mediterranean Bossa Nova Lounge
 const SUMMER_BOSSA_MELODY: NoteStep[] = [
   { freq: N.B4, beats: 0.75, chord: [N.C3, N.E3, N.G3, N.B3], perc: "rimshot" },
   { freq: N.D5, beats: 0.75 },
@@ -299,14 +391,8 @@ const SUMMER_BOSSA_MELODY: NoteStep[] = [
   { freq: N.Fs5, beats: 0.75, chord: [N.D3, N.A3, N.C4], perc: "rimshot" },
   { freq: N.E5, beats: 0.75 },
   { freq: N.D5, beats: 1.5, chord: [N.G3, N.B3, N.F4], perc: "rimshot" },
-  { freq: N.B4, beats: 1 },
-  { freq: N.C5, beats: 0.75, chord: [N.F3, N.A3, N.E4], perc: "rimshot" },
-  { freq: N.E5, beats: 0.75 },
-  { freq: N.D5, beats: 1.5, chord: [N.G3, N.B3, N.E4], perc: "rimshot" },
-  { freq: N.C5, beats: 1, chord: [N.C3, N.G3, N.B3] },
 ];
 
-// 9. AUTUMN fallback — Felt Piano Nocturne in A Minor
 const AUTUMN_PIANO_MELODY: NoteStep[] = [
   { freq: N.E5, beats: 2, chord: [N.A2, N.E3, N.C4] },
   { freq: N.C5, beats: 1 },
@@ -314,14 +400,8 @@ const AUTUMN_PIANO_MELODY: NoteStep[] = [
   { freq: N.A4, beats: 2, chord: [N.F3, N.C4, N.E4] },
   { freq: N.G4, beats: 1 },
   { freq: N.A4, beats: 1 },
-  { freq: N.B4, beats: 2, chord: [N.D3, N.A3, N.F4] },
-  { freq: N.D5, beats: 1 },
-  { freq: N.C5, beats: 1, chord: [N.E3, N.G3, N.B3] },
-  { freq: N.B4, beats: 2, chord: [N.E3, N.Ab3, N.E4] },
-  { freq: N.A4, beats: 2, chord: [N.A2, N.E3, N.C4] },
 ];
 
-// 10. WINTER fallback — Crystalline High Ice-Bells + Soft Alpine Snow Breeze
 const WINTER_ICE_MELODY: NoteStep[] = [
   { freq: N.E6, beats: 1.5, chord: [N.A3, N.E4], perc: "wind" },
   { freq: N.D6, beats: 0.5 },
@@ -329,13 +409,20 @@ const WINTER_ICE_MELODY: NoteStep[] = [
   { freq: N.B5, beats: 1, chord: [N.G3, N.D4] },
   { freq: N.C6, beats: 1 },
   { freq: N.E6, beats: 2, chord: [N.C3, N.G3], perc: "wind" },
-  { freq: N.D6, beats: 1.5, chord: [N.D3, N.A3] },
-  { freq: N.C6, beats: 0.5 },
-  { freq: N.B5, beats: 2, chord: [N.E3, N.B3] },
-  { freq: N.A5, beats: 4, chord: [N.A3, N.E4, N.A4], perc: "wind" },
 ];
 
 const TARGET_VOLUME = 0.42;
+
+export interface PlaybackSnapshot {
+  playing: boolean;
+  mode: "idle" | "file" | "synth";
+  theme: CampaignThemeKey;
+  trackIndex: number;
+  playlistLength: number;
+  track: FestiveTrackMeta | null;
+}
+
+type PlaybackListener = (state: PlaybackSnapshot) => void;
 
 class FestiveAudioPlayer {
   private audioCache = new Map<string, HTMLAudioElement>();
@@ -344,12 +431,41 @@ class FestiveAudioPlayer {
   private playToken = 0;
   private playbackMode: "idle" | "file" | "synth" = "idle";
 
+  private currentTheme: CampaignThemeKey = "classic";
+  private currentCustomAudio: CampaignAudioConfigDTO | null = null;
+  private playlist: FestiveTrackMeta[] = [];
+  private trackIndex = 0;
+  private listeners = new Set<PlaybackListener>();
+
   private ctx: AudioContext | null = null;
   private noiseBuffer: AudioBuffer | null = null;
   private timer: number | null = null;
   private playing = false;
-  private currentTheme: CampaignThemeKey = "classic";
   private stepIdx = 0;
+
+  subscribe(listener: PlaybackListener): () => void {
+    this.listeners.add(listener);
+    listener(this.getSnapshot());
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
+  private emit() {
+    const snap = this.getSnapshot();
+    this.listeners.forEach((fn) => fn(snap));
+  }
+
+  getSnapshot(): PlaybackSnapshot {
+    return {
+      playing: this.playing,
+      mode: this.playbackMode,
+      theme: this.currentTheme,
+      trackIndex: this.trackIndex,
+      playlistLength: this.playlist.length,
+      track: this.playlist[this.trackIndex] ?? null,
+    };
+  }
 
   private ensureContext(): AudioContext | null {
     if (typeof window === "undefined") return null;
@@ -421,13 +537,12 @@ class FestiveAudioPlayer {
     const startTs = performance.now();
     const tick = (now: number) => {
       const t = Math.min(1, (now - startTs) / durationMs);
-      // Smooth ease-out curve for boutique fade
       const eased = 1 - Math.pow(1 - t, 2);
       const nextVol = from + (to - from) * eased;
       try {
         el.volume = Math.max(0, Math.min(1, nextVol));
       } catch {
-        // ignore iOS read-only volume quirk
+        // ignore iOS read-only volume
       }
       if (t < 1) {
         this.fadeRaf = window.requestAnimationFrame(tick);
@@ -443,6 +558,8 @@ class FestiveAudioPlayer {
     const el = this.audioEl;
     if (!el) return;
     this.audioEl = null;
+    el.onended = null;
+    el.onerror = null;
     if (immediate || el.paused) {
       this.cancelFade();
       el.pause();
@@ -468,6 +585,7 @@ class FestiveAudioPlayer {
     this.playbackMode = "synth";
     this.currentTheme = theme;
     this.stepIdx = 0;
+    this.emit();
     this.scheduleNext();
   }
 
@@ -730,62 +848,114 @@ class FestiveAudioPlayer {
     });
   }
 
-  start(theme: CampaignThemeKey) {
+  private playTrackAt(index: number, resetTime: boolean, failedCount = 0) {
     const token = ++this.playToken;
     this.teardownAudioEl(true);
     this.clearSynthTimer();
 
-    this.currentTheme = theme;
-    this.playing = true;
-    this.playbackMode = "idle";
-
-    const track = THEME_AUDIO_TRACKS[theme];
-    if (track && typeof window !== "undefined" && typeof Audio !== "undefined") {
-      let audio = this.audioCache.get(track.src);
-      if (!audio) {
-        audio = new Audio(track.src);
-        audio.loop = true;
-        audio.preload = "auto";
-        this.audioCache.set(track.src, audio);
-      }
-      audio.volume = 0;
-      this.audioEl = audio;
-
-      let fellBack = false;
-      const triggerFallback = () => {
-        if (fellBack || token !== this.playToken || !this.playing) return;
-        fellBack = true;
-        this.audioCache.delete(track.src);
-        if (this.audioEl === audio) {
-          this.teardownAudioEl(true);
-        }
-        this.startSynthFallback(theme, token);
-      };
-
-      audio.onerror = triggerFallback;
-
-      const playPromise = audio.play();
-      if (playPromise && typeof playPromise.then === "function") {
-        playPromise
-          .then(() => {
-            if (token !== this.playToken || !this.playing || this.audioEl !== audio) {
-              audio.pause();
-              return;
-            }
-            this.playbackMode = "file";
-            this.fadeVolume(audio, 0, TARGET_VOLUME, 650);
-          })
-          .catch(() => {
-            triggerFallback();
-          });
-      } else {
-        this.playbackMode = "file";
-        this.fadeVolume(audio, 0, TARGET_VOLUME, 650);
-      }
+    const list = this.playlist;
+    if (!list.length || failedCount >= list.length || typeof window === "undefined" || typeof Audio === "undefined") {
+      this.startSynthFallback(this.currentTheme, token);
       return;
     }
 
-    this.startSynthFallback(theme, token);
+    const safeIdx = ((index % list.length) + list.length) % list.length;
+    this.trackIndex = safeIdx;
+    const track = list[safeIdx];
+
+    let audio = this.audioCache.get(track.src);
+    if (!audio) {
+      audio = new Audio(track.src);
+      audio.preload = "auto";
+      this.audioCache.set(track.src, audio);
+    }
+
+    audio.loop = list.length <= 1;
+    if (resetTime) {
+      try {
+        audio.currentTime = 0;
+      } catch {
+        // ignore if metadata not yet loaded
+      }
+    }
+    audio.volume = 0;
+    this.audioEl = audio;
+    this.emit();
+
+    let handledFailure = false;
+    const handleTrackFailure = () => {
+      if (handledFailure || token !== this.playToken || !this.playing) return;
+      handledFailure = true;
+      this.audioCache.delete(track.src);
+      if (this.audioEl === audio) {
+        this.teardownAudioEl(true);
+      }
+      // Try next track in playlist; if all tracks fail, fall back cleanly to Web Audio synth
+      if (list.length > 1 && failedCount + 1 < list.length) {
+        this.playTrackAt(safeIdx + 1, true, failedCount + 1);
+      } else {
+        this.startSynthFallback(this.currentTheme, token);
+      }
+    };
+
+    audio.onerror = handleTrackFailure;
+    audio.onended = () => {
+      if (token !== this.playToken || !this.playing) return;
+      if (this.playlist.length > 1) {
+        this.playTrackAt(this.trackIndex + 1, true, 0);
+      }
+    };
+
+    const playPromise = audio.play();
+    if (playPromise && typeof playPromise.then === "function") {
+      playPromise
+        .then(() => {
+          if (token !== this.playToken || !this.playing || this.audioEl !== audio) {
+            audio.pause();
+            return;
+          }
+          this.playbackMode = "file";
+          this.emit();
+          this.fadeVolume(audio, 0, TARGET_VOLUME, 650);
+        })
+        .catch(() => {
+          handleTrackFailure();
+        });
+    } else {
+      this.playbackMode = "file";
+      this.emit();
+      this.fadeVolume(audio, 0, TARGET_VOLUME, 650);
+    }
+  }
+
+  start(theme: CampaignThemeKey, customAudio?: CampaignAudioConfigDTO | null) {
+    const nextPlaylist = resolveThemePlaylist(theme, customAudio);
+    const sameContext =
+      this.currentTheme === theme &&
+      this.playlist.length === nextPlaylist.length &&
+      this.playlist.every((t, idx) => t.src === nextPlaylist[idx]?.src);
+
+    this.currentTheme = theme;
+    this.currentCustomAudio = customAudio ?? null;
+    this.playlist = nextPlaylist;
+    this.playing = true;
+
+    const startIdx = sameContext ? this.trackIndex : 0;
+    this.playTrackAt(startIdx, !sameContext, 0);
+  }
+
+  nextTrack(theme?: CampaignThemeKey, customAudio?: CampaignAudioConfigDTO | null) {
+    if (theme) {
+      const nextPlaylist = resolveThemePlaylist(theme, customAudio ?? this.currentCustomAudio);
+      if (this.currentTheme !== theme || this.playlist.length !== nextPlaylist.length) {
+        this.currentTheme = theme;
+        this.currentCustomAudio = customAudio ?? null;
+        this.playlist = nextPlaylist;
+      }
+    }
+    if (!this.playlist.length) return;
+    this.playing = true;
+    this.playTrackAt(this.trackIndex + 1, true, 0);
   }
 
   private scheduleNext() {
@@ -824,6 +994,7 @@ class FestiveAudioPlayer {
     this.playbackMode = "idle";
     this.clearSynthTimer();
     this.teardownAudioEl(false);
+    this.emit();
   }
 
   isPlaying() {
@@ -832,9 +1003,7 @@ class FestiveAudioPlayer {
 
   getPlaybackState() {
     return {
-      playing: this.playing,
-      mode: this.playbackMode,
-      theme: this.currentTheme,
+      ...this.getSnapshot(),
       src: this.audioEl?.currentSrc || this.audioEl?.src || null,
       paused: this.audioEl ? this.audioEl.paused : true,
       readyState: this.audioEl ? this.audioEl.readyState : 0,

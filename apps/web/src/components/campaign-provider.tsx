@@ -15,6 +15,20 @@ export type CampaignThemeKey =
   | "autumn"
   | "winter";
 
+export interface CustomAudioTrackDTO {
+  id: string;
+  title: string;
+  url: string;
+  filename?: string;
+  size?: number;
+  uploadedAt?: string;
+}
+
+export interface CampaignAudioConfigDTO {
+  mode: "append" | "prepend" | "replace";
+  tracks: CustomAudioTrackDTO[];
+}
+
 export interface ActiveCampaignDTO {
   id?: string;
   slug: string;
@@ -34,6 +48,7 @@ export interface ActiveCampaignDTO {
   heroImageMobile?: string | null;
   voucherCode?: string | null;
   ambientEffect: string;
+  customAudio?: CampaignAudioConfigDTO | null;
 }
 
 export const DEFAULT_CAMPAIGN: ActiveCampaignDTO = {

@@ -2,10 +2,15 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useLocale } from "next-intl";
-import { Check, Copy, Sparkles, Volume2, VolumeX, EyeOff } from "lucide-react";
+import { Check, Copy, SkipForward, Sparkles, Volume2, VolumeX, EyeOff } from "lucide-react";
 import { toast } from "sonner";
 import { useCampaign, type CampaignThemeKey } from "@/components/campaign-provider";
-import { festiveAudio, getThemeAudioLabel, getThemeTrackMeta } from "@/lib/festive-audio";
+import {
+  festiveAudio,
+  getThemeAudioLabel,
+  getThemeTrackMeta,
+  resolveThemePlaylist,
+} from "@/lib/festive-audio";
 import { savePreferredVoucher } from "@/components/layout/campaign-ribbon";
 import { WinterLivingDiorama } from "./winter-living-diorama";
 import {
@@ -285,14 +290,20 @@ export function SeasonalAmbientLayer() {
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const fireworksRef = useRef<FireworkSpark[]>([]);
-  const prevThemeRef = useRef<CampaignThemeKey>(theme);
+  const prevAudioSignatureRef = useRef<string>("");
   const [fxEnabled, setFxEnabled] = useState(true);
   const [musicPlaying, setMusicPlaying] = useState(false);
+  const [trackIndex, setTrackIndex] = useState(0);
   const [mascotOpen, setMascotOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const [hasRealBearImg, setHasRealBearImg] = useState(true);
 
   const isFestiveTheme = theme !== "classic";
+  const customAudio = campaign.customAudio ?? null;
+  const playlist = resolveThemePlaylist(theme, customAudio);
+  const audioSignature = `${theme}:${customAudio?.mode || "append"}:${(customAudio?.tracks || [])
+    .map((t) => t.url)
+    .join(",")}`;
 
   // Read saved preference on mount
   useEffect(() => {
@@ -303,31 +314,44 @@ export function SeasonalAmbientLayer() {
     }
   }, []);
 
-  // Stop audio when campaign switches or component unmounts
+  // Subscribe to playlist state changes (auto-advances trackIndex when song 1 finishes -> song 2)
   useEffect(() => {
+    const unsub = festiveAudio.subscribe((snap) => {
+      if (snap.theme === theme) {
+        setTrackIndex(snap.trackIndex);
+        setMusicPlaying(snap.playing);
+      }
+    });
     return () => {
+      unsub();
       festiveAudio.stop();
     };
-  }, []);
+  }, [theme]);
 
-  // Switch soundtrack smoothly ONLY when the active campaign theme changes while playing
+  // Switch soundtrack smoothly ONLY when the active campaign theme or uploaded playlist changes while playing
   useEffect(() => {
-    if (prevThemeRef.current !== theme) {
-      prevThemeRef.current = theme;
+    if (prevAudioSignatureRef.current && prevAudioSignatureRef.current !== audioSignature) {
+      setTrackIndex(0);
       if (musicPlaying) {
-        festiveAudio.start(theme);
+        festiveAudio.start(theme, customAudio);
       }
     }
-  }, [theme, musicPlaying]);
+    prevAudioSignatureRef.current = audioSignature;
+  }, [audioSignature, theme, customAudio, musicPlaying]);
 
   const toggleMusic = () => {
     if (musicPlaying) {
       festiveAudio.stop();
       setMusicPlaying(false);
     } else {
-      festiveAudio.start(theme);
+      festiveAudio.start(theme, customAudio);
       setMusicPlaying(true);
     }
+  };
+
+  const handleNextTrack = () => {
+    festiveAudio.nextTrack(theme, customAudio);
+    setMusicPlaying(true);
   };
 
   const toggleFx = () => {
@@ -694,10 +718,17 @@ export function SeasonalAmbientLayer() {
           )}
 
           {/* Compact Circular Speaker Control — collapses to a single speaker icon at rest, expands gently on hover */}
+          {(() => {
+            const activeTrackMeta = getThemeTrackMeta(theme, customAudio, trackIndex);
+            const activeTrackLabel = getThemeAudioLabel(theme, isEn, customAudio, trackIndex);
+            const trackCountLabel = playlist.length > 1 ? `${(trackIndex % playlist.length) + 1}/${playlist.length}` : "";
+            return (
           <div
             data-testid="festive-audio-dock"
             data-audio-playing={musicPlaying ? "true" : "false"}
-            data-audio-src={getThemeTrackMeta(theme)?.src ?? ""}
+            data-audio-src={activeTrackMeta?.src ?? ""}
+            data-audio-track-index={String(trackIndex)}
+            data-audio-playlist-length={String(playlist.length)}
             className="group/audio flex h-10 items-center rounded-full border border-line/80 bg-surface/90 text-fg shadow-[0_6px_22px_rgba(0,0,0,0.2)] backdrop-blur-xl transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-bronze/50 hover:bg-surface/95"
           >
             <button
@@ -715,11 +746,11 @@ export function SeasonalAmbientLayer() {
               title={
                 musicPlaying
                   ? isEn
-                    ? `Mute · ${getThemeAudioLabel(theme, isEn)}`
-                    : `Tắt · ${getThemeAudioLabel(theme, isEn)}`
+                    ? `Mute · ${activeTrackLabel}`
+                    : `Tắt · ${activeTrackLabel}`
                   : isEn
-                    ? `Play · ${getThemeAudioLabel(theme, isEn)}`
-                    : `Bật · ${getThemeAudioLabel(theme, isEn)}`
+                    ? `Play · ${activeTrackLabel}`
+                    : `Bật · ${activeTrackLabel}`
               }
               className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-fg transition-colors duration-200 hover:text-bronze active:scale-95"
             >
@@ -736,15 +767,28 @@ export function SeasonalAmbientLayer() {
               )}
             </button>
 
-            {/* Hover-revealed compact track title & visual FX toggle (zero width at rest) */}
-            <div className="flex max-w-0 items-center overflow-hidden opacity-0 transition-[max-width,opacity,padding] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/audio:max-w-[260px] group-hover/audio:pr-2 group-hover/audio:opacity-100 group-focus-within/audio:max-w-[260px] group-focus-within/audio:pr-2 group-focus-within/audio:opacity-100">
+            {/* Hover-revealed compact track title, next-track skip & visual FX toggle (zero width at rest) */}
+            <div className="flex max-w-0 items-center overflow-hidden opacity-0 transition-[max-width,opacity,padding] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/audio:max-w-[320px] group-hover/audio:pr-2 group-hover/audio:opacity-100 group-focus-within/audio:max-w-[320px] group-focus-within/audio:pr-2 group-focus-within/audio:opacity-100">
               <button
                 type="button"
                 onClick={toggleMusic}
-                className="whitespace-nowrap pr-2 font-mono text-[10px] uppercase tracking-[0.14em] text-fg transition-colors hover:text-bronze"
+                className="max-w-[195px] truncate whitespace-nowrap pr-2 font-mono text-[10px] uppercase tracking-[0.12em] text-fg transition-colors hover:text-bronze"
+                title={activeTrackLabel}
               >
-                {getThemeAudioLabel(theme, isEn)}
+                {trackCountLabel ? `${trackCountLabel} · ${activeTrackLabel}` : activeTrackLabel}
               </button>
+              {playlist.length > 1 && (
+                <button
+                  type="button"
+                  data-testid="festive-audio-next"
+                  onClick={handleNextTrack}
+                  aria-label={isEn ? "Next track" : "Chuyển bài tiếp theo"}
+                  title={isEn ? "Next track in playlist" : "Chuyển sang bài tiếp theo"}
+                  className="mr-1 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-fg-muted transition-colors hover:text-bronze active:scale-95"
+                >
+                  <SkipForward className="h-3.5 w-3.5" />
+                </button>
+              )}
               <span className="mr-1.5 h-3.5 w-px shrink-0 bg-line" aria-hidden="true" />
               <button
                 type="button"
@@ -765,6 +809,8 @@ export function SeasonalAmbientLayer() {
               </button>
             </div>
           </div>
+            );
+          })()}
         </div>
       </div>
     </>

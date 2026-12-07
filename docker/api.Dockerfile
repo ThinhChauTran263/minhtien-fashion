@@ -63,7 +63,7 @@ COPY --from=builder /app/apps/api/scripts ./apps/api/scripts
 # Non-root user + writable local uploads & studio cutout volume mountpoint
 RUN addgroup --system --gid 1001 nodejs && \
     adduser --system --uid 1001 mtf && \
-    mkdir -p /app/apps/api/public/uploads/studio && \
+    mkdir -p /app/apps/api/public/uploads/studio /app/apps/api/public/uploads/audio && \
     chown -R mtf:nodejs /opt/prodtools /app/apps/api/public
 USER mtf
 

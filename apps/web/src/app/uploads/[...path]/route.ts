@@ -11,7 +11,7 @@ function resolveApiOrigin(): string {
 }
 
 export async function GET(
-  _req: NextRequest,
+  req: NextRequest,
   context: { params: Promise<{ path: string[] }> }
 ) {
   const { path: segments } = await context.params;
@@ -27,18 +27,32 @@ export async function GET(
 
   const targetUrl = `${resolveApiOrigin()}/uploads/${segments.map(encodeURIComponent).join("/")}`;
   try {
-    const upstream = await fetch(targetUrl, { cache: "no-store" });
-    if (!upstream.ok) {
+    const forwardHeaders: Record<string, string> = {};
+    const rangeHeader = req.headers.get("range");
+    if (rangeHeader) {
+      forwardHeaders["Range"] = rangeHeader;
+    }
+
+    const upstream = await fetch(targetUrl, {
+      cache: "no-store",
+      headers: forwardHeaders,
+    });
+    if (!upstream.ok && upstream.status !== 206) {
       return new NextResponse(null, { status: upstream.status });
     }
     const buffer = await upstream.arrayBuffer();
-    const contentType = upstream.headers.get("content-type") || "application/octet-stream";
+    const resHeaders = new Headers({
+      "Content-Type": upstream.headers.get("content-type") || "application/octet-stream",
+      "Cache-Control": "public, max-age=31536000, immutable",
+    });
+    for (const h of ["content-length", "content-range", "accept-ranges"]) {
+      const val = upstream.headers.get(h);
+      if (val) resHeaders.set(h, val);
+    }
+
     return new NextResponse(buffer, {
-      status: 200,
-      headers: {
-        "Content-Type": contentType,
-        "Cache-Control": "public, max-age=31536000, immutable",
-      },
+      status: upstream.status,
+      headers: resHeaders,
     });
   } catch {
     return NextResponse.json({ error: "Upstream upload unavailable" }, { status: 502 });

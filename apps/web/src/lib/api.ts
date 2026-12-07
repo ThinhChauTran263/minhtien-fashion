@@ -232,6 +232,16 @@ export const uploadApi = {
       headers: { "Content-Type": "multipart/form-data" },
     });
   },
+  uploadAudio: (file: File, themeKey: string) => {
+    const formData = new FormData();
+    formData.append("file", file);
+    formData.append("themeKey", themeKey);
+    return api.post("/upload/audio", formData, {
+      headers: { "Content-Type": "multipart/form-data" },
+    });
+  },
+  deleteAudio: (filename: string) =>
+    api.delete(`/upload/audio/${encodeURIComponent(filename)}`),
 };
 
 // ============ ADMIN API ============
@@ -356,6 +366,20 @@ export const adminApi = {
   deleteCampaign: (id: string) => api.delete(`/admin/showcase/campaigns/${id}`),
   setCampaignMode: (data: { mode: "AUTO" | "MANUAL"; overrideSlug?: string }) =>
     api.post("/admin/showcase/campaigns/mode", data),
+  updateCampaignAudio: (
+    themeKey: string,
+    data: {
+      mode: "append" | "prepend" | "replace";
+      tracks: Array<{
+        id: string;
+        title: string;
+        url: string;
+        filename?: string;
+        size?: number;
+        uploadedAt?: string;
+      }>;
+    }
+  ) => api.put(`/admin/showcase/campaigns/${encodeURIComponent(themeKey)}/audio`, data),
   seedShowcaseDefaults: () => api.post("/admin/showcase/seed-defaults"),
   getStudioStatus: () => api.get("/admin/showcase/studio/status"),
   generateStudioCutout: (imageUrl: string) =>

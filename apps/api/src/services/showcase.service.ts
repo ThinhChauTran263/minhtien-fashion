@@ -3,6 +3,23 @@ import { AppError } from "../middlewares/error.middleware";
 
 export const CAMPAIGN_MODE_KEY = "campaign_mode";
 export const CAMPAIGN_OVERRIDE_KEY = "campaign_override_slug";
+export const CAMPAIGN_AUDIO_PLAYLISTS_KEY = "campaign_audio_playlists";
+
+export interface CustomAudioTrackDTO {
+  id: string;
+  title: string;
+  url: string;
+  filename?: string;
+  size?: number;
+  uploadedAt?: string;
+}
+
+export interface CampaignAudioConfigDTO {
+  mode: "append" | "prepend" | "replace";
+  tracks: CustomAudioTrackDTO[];
+}
+
+export type CampaignAudioPlaylistsMap = Record<string, CampaignAudioConfigDTO>;
 
 export const VALID_THEME_KEYS = [
   "classic",
@@ -667,16 +684,53 @@ export const showcaseService = {
     return this.getCampaignMode();
   },
 
+  async getAudioPlaylists(): Promise<CampaignAudioPlaylistsMap> {
+    const row = await prisma.setting.findUnique({ where: { key: CAMPAIGN_AUDIO_PLAYLISTS_KEY } });
+    if (!row?.value) return {};
+    try {
+      const parsed = JSON.parse(row.value);
+      return parsed && typeof parsed === "object" ? parsed : {};
+    } catch {
+      return {};
+    }
+  },
+
+  async setThemeAudioPlaylist(
+    themeKey: CampaignThemeKey,
+    config: CampaignAudioConfigDTO
+  ): Promise<CampaignAudioConfigDTO> {
+    const all = await this.getAudioPlaylists();
+    const cleaned: CampaignAudioConfigDTO = {
+      mode: config.mode,
+      tracks: config.tracks.slice(0, 15),
+    };
+    all[themeKey] = cleaned;
+    await prisma.setting.upsert({
+      where: { key: CAMPAIGN_AUDIO_PLAYLISTS_KEY },
+      update: { value: JSON.stringify(all) },
+      create: { key: CAMPAIGN_AUDIO_PLAYLISTS_KEY, value: JSON.stringify(all) },
+    });
+    return cleaned;
+  },
+
   async resolveActiveCampaign(now: Date = new Date()) {
     await this.ensureDefaultsSeeded();
-    const { mode, overrideSlug } = await this.getCampaignMode();
+    const [{ mode, overrideSlug }, audioPlaylists] = await Promise.all([
+      this.getCampaignMode(),
+      this.getAudioPlaylists(),
+    ]);
+
+    const withAudio = <T extends { themeKey: string }>(c: T) => ({
+      ...c,
+      customAudio: audioPlaylists[c.themeKey] ?? { mode: "append" as const, tracks: [] },
+    });
 
     if (mode === "MANUAL" && overrideSlug) {
       const manual = await prisma.seasonalCampaign.findUnique({
         where: { slug: overrideSlug },
       });
       if (manual) {
-        return { campaign: manual, mode, overrideSlug, resolvedBy: "manual" as const };
+        return { campaign: withAudio(manual), mode, overrideSlug, resolvedBy: "manual" as const };
       }
     }
 
@@ -690,7 +744,7 @@ export const showcaseService = {
       orderBy: [{ priority: "desc" }, { updatedAt: "desc" }],
     });
     if (scheduled) {
-      return { campaign: scheduled, mode, overrideSlug, resolvedBy: "scheduled" as const };
+      return { campaign: withAudio(scheduled), mode, overrideSlug, resolvedBy: "scheduled" as const };
     }
 
     // Otherwise auto-detect Vietnamese Holiday or 4-Season theme by calendar date
@@ -700,7 +754,7 @@ export const showcaseService = {
       orderBy: [{ priority: "desc" }],
     });
     if (byTheme) {
-      return { campaign: byTheme, mode, overrideSlug, resolvedBy: "calendar" as const };
+      return { campaign: withAudio(byTheme), mode, overrideSlug, resolvedBy: "calendar" as const };
     }
 
     const fallback =
@@ -708,7 +762,7 @@ export const showcaseService = {
         where: { slug: "classic" },
       })) ?? DEFAULT_SEASONAL_CAMPAIGNS[DEFAULT_SEASONAL_CAMPAIGNS.length - 1];
 
-    return { campaign: fallback, mode, overrideSlug, resolvedBy: "fallback" as const };
+    return { campaign: withAudio(fallback), mode, overrideSlug, resolvedBy: "fallback" as const };
   },
 
   async getPublicShowcase() {
