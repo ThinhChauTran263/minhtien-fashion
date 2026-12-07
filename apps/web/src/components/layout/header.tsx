@@ -11,6 +11,7 @@ import { useUiStore } from "@/stores/ui-store";
 import { LanguageSwitcher } from "@/components/layout/language-switcher";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { CampaignRibbon } from "@/components/layout/campaign-ribbon";
+import { useCampaign } from "@/components/campaign-provider";
 import { Sheet } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 
@@ -95,16 +96,32 @@ export function Header() {
   }, [pathname]);
 
   const isHome = pathname === "/";
+  const campaign = useCampaign();
+  const darkCampaignHeroes = new Set([
+    "christmas",
+    "tet",
+    "valentine",
+    "black-friday",
+    "autumn",
+    "winter",
+  ]);
+  const isTransparentHeroHeader = isHome && !scrolled;
+  const heroOverlayTone = isTransparentHeroHeader
+    ? darkCampaignHeroes.has(campaign.themeKey)
+      ? "dark"
+      : "light"
+    : undefined;
 
   return (
     <>
       <header
+        data-hero-overlay={heroOverlayTone}
         className={cn(
-          "fixed inset-x-0 top-0 z-[100] transition-[background-color,border-color,backdrop-filter] duration-300 ease-out-ui",
+          "fixed inset-x-0 top-0 z-[100] transition-[background-color,border-color,backdrop-filter,color] duration-300 ease-out-ui",
           scrolled
             ? "border-b border-line bg-canvas/95 backdrop-blur-xl"
             : isHome
-              ? "border-b border-line bg-canvas/95 backdrop-blur-md"
+              ? "border-b border-transparent bg-transparent"
               : "border-b border-line bg-canvas/95 backdrop-blur-lg"
         )}
       >

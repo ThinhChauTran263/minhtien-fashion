@@ -4,11 +4,11 @@ import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { motion, useReducedMotion } from "framer-motion";
-import { ArrowRight, Film } from "lucide-react";
+import { ArrowRight, Film, Sparkles } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import { useTheme } from "@/components/theme-provider";
-import { useCampaign } from "@/components/campaign-provider";
+import { useCampaign, type CampaignThemeKey } from "@/components/campaign-provider";
 import {
   COUTURE_FILM_SCENES,
   FashionFilmLightbox,
@@ -38,12 +38,131 @@ const SCENE_LABELS_VI: Record<string, string> = {
   soiree: "DẠ TIỆC",
 };
 
+/** Built-in high-fashion bespoke editorial backdrops per festival & season */
+const CAMPAIGN_HERO_MEDIA: Partial<
+  Record<
+    CampaignThemeKey,
+    {
+      src: string;
+      darkBackdrop: boolean;
+      accentHex: string;
+      scrim: string;
+      badgeIcon: string;
+      headlineVi: { pre: string; accent: string; post: string };
+      headlineEn: { pre: string; accent: string; post: string };
+      subVi: string;
+      subEn: string;
+    }
+  >
+> = {
+  christmas: {
+    src: "/media/campaigns/hero-christmas.webp",
+    darkBackdrop: true,
+    accentHex: "#F4D78B",
+    scrim: "linear-gradient(to top, rgba(7,22,16,0.88) 0%, rgba(7,22,16,0.48) 46%, rgba(7,22,16,0.12) 100%)",
+    badgeIcon: "❄",
+    headlineVi: { pre: "Giáng Sinh", accent: "diệu kỳ", post: "tại Nhà Mốt." },
+    headlineEn: { pre: "An Enchanted", accent: "Noël", post: "Atelier." },
+    subVi: "Đêm đông ấm áp ánh đèn vàng, áo khoác len may đo, hộp quà thêu chữ ký và đặc quyền mùa lễ hội.",
+    subEn: "Snow-lit Parisian warmth, tailored winter wool coats, signature embroidered gift boxes, and festive privileges.",
+  },
+  tet: {
+    src: "/media/campaigns/hero-tet.webp",
+    darkBackdrop: true,
+    accentHex: "#FFD966",
+    scrim: "linear-gradient(to top, rgba(64,10,10,0.88) 0%, rgba(64,10,10,0.48) 46%, rgba(64,10,10,0.1) 100%)",
+    badgeIcon: "✿",
+    headlineVi: { pre: "Du Xuân", accent: "An Khang", post: "cùng Di Sản." },
+    headlineEn: { pre: "Lunar New Year", accent: "Heritage", post: "Capsule." },
+    subVi: "Sắc mai vàng, đèn lồng đỏ Sài Gòn và phom dáng may đo thanh lịch cho những ngày đầu năm rạng rỡ.",
+    subEn: "Blooming golden apricot blossoms, silk red lanterns, and refined Saigon tailoring for an auspicious new year.",
+  },
+  valentine: {
+    src: "/media/campaigns/hero-valentine.webp",
+    darkBackdrop: true,
+    accentHex: "#F7B6C8",
+    scrim: "linear-gradient(to top, rgba(48,10,24,0.88) 0%, rgba(48,10,24,0.46) 46%, rgba(48,10,24,0.12) 100%)",
+    badgeIcon: "♥",
+    headlineVi: { pre: "Quà Tặng", accent: "L'Amour", post: "tinh tế." },
+    headlineEn: { pre: "Bespoke", accent: "L'Amour", post: "Gifting." },
+    subVi: "Ánh nến nhung đỏ, miễn phí thêu Monogram đôi và hộp quà nhung sang trọng dành riêng cho 14/2.",
+    subEn: "Candlelit velvet warmth, complimentary couple monogramming, and signature presentation for February 14th.",
+  },
+  "womens-day": {
+    src: "/media/campaigns/hero-womens-day.webp",
+    darkBackdrop: false,
+    accentHex: "#9E4652",
+    scrim: "linear-gradient(to top, rgba(250,246,244,0.92) 0%, rgba(250,246,244,0.58) 48%, rgba(250,246,244,0.06) 100%)",
+    badgeIcon: "❀",
+    headlineVi: { pre: "Nghệ Thuật", accent: "Trao Quà", post: "tháng Ba." },
+    headlineEn: { pre: "The Art of", accent: "March 8th", post: "Gifting." },
+    subVi: "Gói quà thủ công, thiệp viết tay và những thiết kế tinh giản thanh lịch gửi trọn yêu thương ngày 8/3.",
+    subEn: "Handcrafted gift wrapping, bespoke handwritten cards, and timeless pieces curated for Women's Day.",
+  },
+  "black-friday": {
+    src: "/media/campaigns/hero-black-friday.webp",
+    darkBackdrop: true,
+    accentHex: "#E2E8F0",
+    scrim: "linear-gradient(to top, rgba(6,6,8,0.9) 0%, rgba(6,6,8,0.5) 48%, rgba(6,6,8,0.15) 100%)",
+    badgeIcon: "◆",
+    headlineVi: { pre: "Private", accent: "Archive", post: "Access." },
+    headlineEn: { pre: "Private", accent: "Archive", post: "Access." },
+    subVi: "Tuần lễ đặc quyền duy nhất trong năm — giảm sâu đến 20% trên các thiết kế biểu tượng số lượng giới hạn.",
+    subEn: "Our once-a-year private vault event — exclusive savings up to 20% across limited signature menswear pieces.",
+  },
+  spring: {
+    src: "/media/campaigns/hero-spring.webp",
+    darkBackdrop: false,
+    accentHex: "#466343",
+    scrim: "linear-gradient(to top, rgba(248,249,245,0.92) 0%, rgba(248,249,245,0.56) 46%, rgba(248,249,245,0.05) 100%)",
+    badgeIcon: "❀",
+    headlineVi: { pre: "Khúc Giao Mùa", accent: "Xuân", post: "thanh khiết." },
+    headlineEn: { pre: "Fresh", accent: "Spring", post: "Tailoring." },
+    subVi: "Sắc hoa đào buổi sớm, Cotton Piqué tổ ong thoáng khí và phom dáng nhẹ nhàng cho khởi đầu tươi mới.",
+    subEn: "Morning cherry blossoms, breathable Honeycomb Cotton Piqué, and airy silhouettes for a crisp spring renewal.",
+  },
+  summer: {
+    src: "/media/campaigns/hero-summer.webp",
+    darkBackdrop: false,
+    accentHex: "#B55D30",
+    scrim: "linear-gradient(to top, rgba(251,247,240,0.9) 0%, rgba(251,247,240,0.5) 45%, rgba(251,247,240,0.04) 100%)",
+    badgeIcon: "☀",
+    headlineVi: { pre: "Nắng Hạ", accent: "Riviera", post: "phóng khoáng." },
+    headlineEn: { pre: "Sun-Drenched", accent: "Riviera", post: "Summer." },
+    subVi: "Sợi Lanh Bỉ giặt Enzyme mát rượi và AirCool Piqué giải nhiệt trọn vẹn giữa nắng vàng biển xanh.",
+    subEn: "Enzyme-washed Belgian Linen and AirCool Piqué engineered for effortless sunlit Mediterranean poise.",
+  },
+  autumn: {
+    src: "/media/campaigns/hero-autumn.webp",
+    darkBackdrop: true,
+    accentHex: "#F4BE76",
+    scrim: "linear-gradient(to top, rgba(36,19,10,0.88) 0%, rgba(36,19,10,0.46) 46%, rgba(36,19,10,0.1) 100%)",
+    badgeIcon: "✦",
+    headlineVi: { pre: "Sắc Thu", accent: "Di Sản", post: "nồng ấm." },
+    headlineEn: { pre: "Golden Hour", accent: "Autumn", post: "Heritage." },
+    subVi: "Ánh nắng thu vàng rực trên lá phong, áo khoác Bomber Twill và chất liệu Cotton Compact dày dặn.",
+    subEn: "Golden-hour amber foliage, structured Twill Bomber layering, and heavyweight compact cotton textures.",
+  },
+  winter: {
+    src: "/media/campaigns/hero-winter.webp",
+    darkBackdrop: true,
+    accentHex: "#C7DFF5",
+    scrim: "linear-gradient(to top, rgba(14,22,32,0.88) 0%, rgba(14,22,32,0.48) 46%, rgba(14,22,32,0.12) 100%)",
+    badgeIcon: "❄",
+    headlineVi: { pre: "Mùa Đông", accent: "Lịch Lãm", post: "đích thực." },
+    headlineEn: { pre: "Alpine", accent: "Winter", post: "Tailoring." },
+    subVi: "Gió lạnh đầu đông bên khung cửa tuyết rơi, French Terry 340 GSM & áo khoác dạ giữ ấm trọn phom.",
+    subEn: "Crisp alpine snowlight, 340 GSM loopback French Terry, and architectural winter coats built for enduring warmth.",
+  },
+};
+
 export function NoirHero({
   campaignVideoSrc = process.env.NEXT_PUBLIC_CAMPAIGN_VIDEO_URL,
   heroBanners = [],
 }: NoirHeroProps) {
   const t = useTranslations("home");
   const locale = useLocale();
+  const isEn = locale === "en";
   const { theme } = useTheme();
   const campaign = useCampaign();
   const reducedMotion = useReducedMotion();
@@ -52,50 +171,72 @@ export function NoirHero({
   const [activeSceneIdx, setActiveSceneIdx] = useState(0);
   const [lightboxOpen, setLightboxOpen] = useState(false);
 
+  const campaignPreset = CAMPAIGN_HERO_MEDIA[campaign.themeKey];
+  const hasCampaignHero = Boolean(campaign.heroImageDesktop || campaignPreset?.src);
+
   useEffect(() => {
     setMounted(true);
   }, []);
 
-  // 6.5s Couture Director's Cut auto-advance
+  // Reset to Scene 01 (Campaign Hero) whenever theme switches
   useEffect(() => {
-    if (reducedMotion || campaignVideoSrc || lightboxOpen) return;
+    setActiveSceneIdx(0);
+  }, [campaign.themeKey]);
+
+  // 6.5s Couture Director's Cut auto-advance (paused on bespoke seasonal/holiday heroes so the festive scene stays iconic!)
+  useEffect(() => {
+    if (reducedMotion || campaignVideoSrc || lightboxOpen || hasCampaignHero) return;
     const id = window.setInterval(() => {
       setActiveSceneIdx((prev) => (prev + 1) % COUTURE_FILM_SCENES.length);
     }, SCENE_DURATION_MS);
     return () => window.clearInterval(id);
-  }, [reducedMotion, campaignVideoSrc, lightboxOpen]);
+  }, [reducedMotion, campaignVideoSrc, lightboxOpen, hasCampaignHero]);
 
   const isDark = mounted && theme === "dark";
   const activeBanner = heroBanners[0];
-  // Default seeded DB banner `/media/hero-desktop.png` is the dark-mode studio portrait;
-  // in Light Mode, preserve the warm sunlit editorial portrait unless Admin sets a custom banner/campaign image.
   const customBannerDesktop =
     activeBanner?.image && activeBanner.image !== "/media/hero-desktop.png"
       ? activeBanner.image
       : null;
-  const heroOverrideDesktop = campaign.heroImageDesktop || customBannerDesktop || null;
+
+  const heroOverrideDesktop =
+    campaign.heroImageDesktop || campaignPreset?.src || customBannerDesktop || null;
   const heroOverrideMobile =
     campaign.heroImageMobile ||
+    campaignPreset?.src ||
     (customBannerDesktop ? activeBanner?.imageMobile || customBannerDesktop : null) ||
     heroOverrideDesktop;
+
   const activeScene =
     COUTURE_FILM_SCENES[activeSceneIdx] ?? COUTURE_FILM_SCENES[0];
   const totalScenes = COUTURE_FILM_SCENES.length;
+
+  // Use crisp luminous ivory typography on rich dark festive photography (Christmas, Tết, Valentine, Black Friday, Autumn, Winter)
+  const useDarkBackdropTypography =
+    activeSceneIdx === 0 && Boolean(campaignPreset?.darkBackdrop);
+
+  const badgeText = isEn
+    ? campaign.heroBadgeEn || campaign.nameEn
+    : campaign.heroBadgeVi || campaign.nameVi;
 
   return (
     <section
       aria-label={t("heroOverline")}
       className="relative flex min-h-[100svh] items-end justify-center overflow-x-clip bg-canvas text-fg"
     >
-      {/* Full-bleed Campaign Film / Director's Cut Reel Layer */}
-      <div data-glisse-backdrop="" className="absolute inset-0 z-0 overflow-hidden">
+      {/* Full-bleed Edge-to-Edge Dior/Gucci Campaign Hero Layer (flows cleanly under transparent top Header) */}
+      <div
+        data-glisse-backdrop=""
+        className="absolute inset-0 z-0 overflow-hidden"
+      >
         {campaignVideoSrc ? (
           <video
             src={campaignVideoSrc}
             poster={
-              isDark
+              heroOverrideDesktop ||
+              (isDark
                 ? COUTURE_FILM_SCENES[0].darkDesktop
-                : COUTURE_FILM_SCENES[0].lightDesktop
+                : COUTURE_FILM_SCENES[0].lightDesktop)
             }
             autoPlay={!reducedMotion}
             muted
@@ -133,8 +274,8 @@ export function NoirHero({
                   className="relative h-full w-full will-change-transform"
                   style={{
                     transform:
-                      !mounted || reducedMotion || lightboxOpen || !isActive
-                        ? scene.kenBurnsFrom
+                      !mounted || reducedMotion || lightboxOpen || !isActive || (idx === 0 && hasCampaignHero)
+                        ? "scale(1.01)"
                         : scene.kenBurnsTo,
                     transition:
                       !mounted || reducedMotion || lightboxOpen
@@ -150,7 +291,7 @@ export function NoirHero({
                         fill
                         priority={idx === 0}
                         sizes="100vw"
-                        className="hidden object-cover object-[70%_20%] lg:block"
+                        className="hidden object-cover object-[50%_18%] lg:block"
                       />
                       <Image
                         src={mobileSrc}
@@ -179,27 +320,92 @@ export function NoirHero({
         {/* Static Micro Film-Grain Texture */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 opacity-[0.035]"
+          className="pointer-events-none absolute inset-0 opacity-[0.03]"
           style={{ backgroundImage: FILM_GRAIN_SVG }}
         />
 
-        {/* Refined Lower-Third Readability Scrim (stronger on <md over portrait) */}
+        {/* Top Readability Scrim for Dior/Gucci Transparent Header at scrollY === 0 */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 bottom-0 h-[80%] bg-gradient-to-t from-canvas via-canvas/88 to-transparent md:h-[62%] md:via-canvas/60"
+          className="pointer-events-none absolute inset-x-0 top-0 h-44"
+          style={{
+            background: useDarkBackdropTypography
+              ? "linear-gradient(to bottom, rgba(0,0,0,0.62) 0%, rgba(0,0,0,0.24) 55%, transparent 100%)"
+              : "linear-gradient(to bottom, rgba(255,255,255,0.68) 0%, rgba(255,255,255,0.24) 58%, transparent 100%)",
+          }}
         />
+
+        {/* Tailored Readability Scrim: Dark Cinematic Scrim for Rich Festive Photography, Soft Light Scrim for Bright Sunlit Seasons */}
+        {activeSceneIdx === 0 && campaignPreset ? (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-[78%] md:h-[68%]"
+            style={{ background: campaignPreset.scrim }}
+          />
+        ) : (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-[80%] bg-gradient-to-t from-canvas via-canvas/90 to-transparent md:h-[62%] md:via-canvas/60"
+          />
+        )}
       </div>
 
-      {/* Centered Lower-Third Dior / YSL Typography + Cinema HUD (pb-[76px] clears mobile BottomNav) */}
+      {/* Centered Lower-Third Dior / YSL Typography + Cinema HUD */}
       <div className="container-page relative z-10 flex w-full flex-col items-center pb-[76px] pt-28 text-center md:pb-12 md:pt-36">
-        <p className="font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-fg-secondary sm:text-[11px] sm:tracking-[0.26em]">
-          {locale === "en"
+        {/* Festive / Seasonal Edition Pill Badge */}
+        {campaignPreset && badgeText && (
+          <div
+            className={cn(
+              "mb-3 inline-flex items-center gap-2 rounded-full border px-3.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-[0.22em] backdrop-blur-md",
+              useDarkBackdropTypography
+                ? "border-white/25 bg-black/35 text-[#FAF6EC]"
+                : "border-bronze/40 bg-surface/85 text-bronze"
+            )}
+          >
+            <span aria-hidden="true">{campaignPreset.badgeIcon}</span>
+            <span>{badgeText}</span>
+            <Sparkles className="h-3 w-3 opacity-80" aria-hidden="true" />
+          </div>
+        )}
+
+        <p
+          className={cn(
+            "font-mono text-[10px] font-medium uppercase tracking-[0.16em] sm:text-[11px] sm:tracking-[0.26em]",
+            useDarkBackdropTypography ? "text-[#EFE7D8]/90" : "text-fg-secondary"
+          )}
+        >
+          {isEn
             ? campaign.heroOverlineEn || "MAISON MINH TIEN · CAMPAIGN FILM 2026"
             : campaign.heroOverlineVi || "MINH TIẾN · PHIM CHIẾN DỊCH 2026"}
         </p>
 
-        <h1 className="mt-2.5 max-w-4xl font-display text-[2.15rem] font-normal leading-[0.98] tracking-[-0.025em] text-fg sm:mt-4 sm:text-6xl lg:text-[5rem]">
-          {locale === "en" ? (
+        <h1
+          className={cn(
+            "mt-2.5 max-w-4xl font-display text-[2.15rem] font-normal leading-[0.98] tracking-[-0.025em] sm:mt-4 sm:text-6xl lg:text-[5rem]",
+            useDarkBackdropTypography
+              ? "text-[#FAF8F3] drop-shadow-[0_4px_24px_rgba(0,0,0,0.45)]"
+              : "text-fg"
+          )}
+        >
+          {campaignPreset ? (
+            isEn ? (
+              <>
+                {campaignPreset.headlineEn.pre}{" "}
+                <em className="italic" style={{ color: campaignPreset.accentHex }}>
+                  {campaignPreset.headlineEn.accent}
+                </em>{" "}
+                {campaignPreset.headlineEn.post}
+              </>
+            ) : (
+              <>
+                {campaignPreset.headlineVi.pre}{" "}
+                <em className="italic" style={{ color: campaignPreset.accentHex }}>
+                  {campaignPreset.headlineVi.accent}
+                </em>{" "}
+                {campaignPreset.headlineVi.post}
+              </>
+            )
+          ) : isEn ? (
             <>
               Tailored <em className="italic text-bronze">modern</em> menswear.
             </>
@@ -210,37 +416,71 @@ export function NoirHero({
           )}
         </h1>
 
-        <p className="mt-2.5 max-w-lg text-sm leading-relaxed text-fg-secondary sm:mt-4 sm:text-base">
-          {t("heroText")}
+        <p
+          className={cn(
+            "mt-2.5 max-w-xl text-sm leading-relaxed sm:mt-4 sm:text-base",
+            useDarkBackdropTypography ? "text-[#F2ECE0]/90" : "text-fg-secondary"
+          )}
+        >
+          {campaignPreset
+            ? isEn
+              ? campaignPreset.subEn
+              : campaignPreset.subVi
+            : t("heroText")}
         </p>
 
         <div className="mt-5 flex flex-wrap items-center justify-center gap-6 sm:mt-7">
           <Link
             href="/products"
-            className="btn-primary min-h-[48px] gap-2.5 px-8 text-xs tracking-[0.2em]"
+            className={cn(
+              "inline-flex min-h-[48px] items-center justify-center gap-2.5 rounded-[2px] border px-8 text-xs font-medium uppercase tracking-[0.2em] transition-all duration-200 hover:opacity-90",
+              useDarkBackdropTypography
+                ? "border-[#FAF6EC] bg-[#FAF6EC] text-[#111111]"
+                : "border-cta bg-cta text-cta-fg"
+            )}
           >
             <span>
-              {locale === "en" ? "Explore Collection" : "Khám Phá Bộ Sưu Tập"}
+              {isEn ? "Explore Collection" : "Khám Phá Bộ Sưu Tập"}
             </span>
             <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
           </Link>
 
-          <Link href="/ao-co-co" className="luxury-link min-h-[44px]">
+          <Link
+            href="/ao-co-co"
+            className={cn(
+              "inline-flex min-h-[44px] items-center border-b pb-1 font-mono text-xs uppercase tracking-[0.18em] transition-opacity hover:opacity-75",
+              useDarkBackdropTypography
+                ? "border-white/50 text-[#FAF6EC]"
+                : "border-fg/40 text-fg"
+            )}
+          >
             {t("collared")}
           </Link>
         </div>
 
         {/* Restrained Bottom Cinema HUD */}
-        <div className="mt-5 flex w-full flex-row items-center justify-between gap-3 border-t border-line pt-3 text-left sm:mt-8 sm:pt-4">
+        <div
+          className={cn(
+            "mt-5 flex w-full flex-row items-center justify-between gap-3 border-t pt-3 text-left sm:mt-8 sm:pt-4",
+            useDarkBackdropTypography ? "border-white/20" : "border-line"
+          )}
+        >
           {/* Bottom-left: 01 / 04 readout + chapter title + 4 hairline progress bars */}
           <div className="flex min-w-0 flex-col gap-1 sm:flex-row sm:items-center sm:gap-5">
             <div className="flex items-center gap-2 font-mono text-[11px] tabular-nums sm:gap-3 sm:text-xs">
-              <span className="font-semibold text-fg">
+              <span className={cn("font-semibold", useDarkBackdropTypography ? "text-white" : "text-fg")}>
                 {activeScene.code} / {String(totalScenes).padStart(2, "0")}
               </span>
-              <span className="text-bronze">·</span>
-              <span className="truncate uppercase tracking-[0.16em] text-fg-secondary sm:tracking-[0.2em]">
-                {locale === "en"
+              <span style={useDarkBackdropTypography && campaignPreset ? { color: campaignPreset.accentHex } : undefined} className="text-bronze">
+                ·
+              </span>
+              <span
+                className={cn(
+                  "truncate uppercase tracking-[0.16em] sm:tracking-[0.2em]",
+                  useDarkBackdropTypography ? "text-white/80" : "text-fg-secondary"
+                )}
+              >
+                {isEn
                   ? activeScene.title
                   : SCENE_LABELS_VI[activeScene.id] ?? activeScene.title}
               </span>
@@ -248,7 +488,7 @@ export function NoirHero({
 
             <div
               role="tablist"
-              aria-label={locale === "en" ? "Film chapters" : "Chương phim"}
+              aria-label={isEn ? "Film chapters" : "Chương phim"}
               className="flex items-center gap-1.5 sm:gap-2"
             >
               {COUTURE_FILM_SCENES.map((scene, idx) => {
@@ -264,14 +504,19 @@ export function NoirHero({
                     onClick={() => setActiveSceneIdx(idx)}
                     className="group flex min-h-[32px] w-7 items-center sm:min-h-[44px] sm:w-14"
                   >
-                    <span className="relative block h-[2px] w-full overflow-hidden bg-line">
+                    <span
+                      className={cn(
+                        "relative block h-[2px] w-full overflow-hidden",
+                        useDarkBackdropTypography ? "bg-white/25" : "bg-line"
+                      )}
+                    >
                       <motion.span
                         key={isActive ? `active-${activeSceneIdx}-${lightboxOpen}` : `idle-${idx}`}
                         initial={{ scaleX: isDone ? 1 : isActive ? 0 : 0 }}
                         animate={{
                           scaleX: isActive
-                            ? reducedMotion || lightboxOpen
-                              ? 0.45
+                            ? reducedMotion || lightboxOpen || hasCampaignHero
+                              ? 1
                               : 1
                             : isDone
                               ? 1
@@ -279,17 +524,24 @@ export function NoirHero({
                         }}
                         transition={{
                           duration:
-                            isActive && !reducedMotion && !lightboxOpen
+                            isActive && !reducedMotion && !lightboxOpen && !hasCampaignHero
                               ? SCENE_DURATION_MS / 1000
                               : 0.22,
                           ease: "linear",
                         }}
+                        style={
+                          isActive && useDarkBackdropTypography && campaignPreset
+                            ? { backgroundColor: campaignPreset.accentHex }
+                            : undefined
+                        }
                         className={cn(
                           "block h-full w-full origin-left",
                           isActive
                             ? "bg-bronze"
                             : isDone
-                              ? "bg-fg"
+                              ? useDarkBackdropTypography
+                                ? "bg-white"
+                                : "bg-fg"
                               : "bg-transparent"
                         )}
                       />
@@ -306,10 +558,15 @@ export function NoirHero({
               type="button"
               data-testid="hero-full-film-btn"
               onClick={() => setLightboxOpen(true)}
-              className="inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-[2px] border border-cta bg-cta px-3 font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-cta-fg transition-opacity hover:opacity-90 sm:min-h-[44px] sm:gap-2 sm:px-4 sm:text-[11px] sm:tracking-[0.16em]"
+              className={cn(
+                "inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-[2px] border px-3 font-mono text-[10px] font-medium uppercase tracking-[0.14em] transition-opacity hover:opacity-90 sm:min-h-[44px] sm:gap-2 sm:px-4 sm:text-[11px] sm:tracking-[0.16em]",
+                useDarkBackdropTypography
+                  ? "border-white/40 bg-black/45 text-white backdrop-blur-md"
+                  : "border-cta bg-cta text-cta-fg"
+              )}
             >
               <Film className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{locale === "en" ? "Watch Full Film" : "Xem Trọn Phim"}</span>
+              <span>{isEn ? "Watch Full Film" : "Xem Trọn Phim"}</span>
             </button>
           </div>
         </div>
@@ -318,9 +575,8 @@ export function NoirHero({
       {/* 2.39:1 Anamorphic Widescreen Cinema Lightbox */}
       <FashionFilmLightbox
         open={lightboxOpen}
-        onClose={() => setLightboxOpen(false)}
         initialSceneIndex={activeSceneIdx}
-        campaignVideoSrc={campaignVideoSrc}
+        onClose={() => setLightboxOpen(false)}
       />
     </section>
   );

@@ -2,10 +2,22 @@
 
 import { createContext, useContext } from "react";
 
+export type CampaignThemeKey =
+  | "classic"
+  | "tet"
+  | "valentine"
+  | "womens-day"
+  | "black-friday"
+  | "christmas"
+  | "spring"
+  | "summer"
+  | "autumn"
+  | "winter";
+
 export interface ActiveCampaignDTO {
   id?: string;
   slug: string;
-  themeKey: string;
+  themeKey: CampaignThemeKey;
   nameVi: string;
   nameEn: string;
   ribbonTextVi?: string | null;

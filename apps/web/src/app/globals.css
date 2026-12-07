@@ -234,6 +234,82 @@
   }
 }
 
+@keyframes maisonReindeerFlight {
+  0% {
+    transform: translate3d(-280px, 28px, 0) rotate(-3deg);
+    opacity: 0;
+  }
+  6% {
+    opacity: 0.96;
+  }
+  50% {
+    transform: translate3d(50vw, -16px, 0) rotate(1.5deg);
+    opacity: 1;
+  }
+  92% {
+    opacity: 0.94;
+  }
+  100% {
+    transform: translate3d(calc(100vw + 280px), 18px, 0) rotate(-2deg);
+    opacity: 0;
+  }
+}
+
+@keyframes maisonGentleSway {
+  0%,
+  100% {
+    transform: rotate(-3.5deg);
+  }
+  50% {
+    transform: rotate(3.5deg);
+  }
+}
+
+@keyframes maisonBulbTwinkle {
+  0%,
+  100% {
+    opacity: 0.98;
+    filter: brightness(1.15);
+  }
+  50% {
+    opacity: 0.62;
+    filter: brightness(0.85);
+  }
+}
+
+.maison-reindeer-flight {
+  animation: maisonReindeerFlight 22s linear infinite;
+}
+
+.maison-gentle-sway {
+  animation: maisonGentleSway 4.8s ease-in-out infinite;
+}
+
+.maison-bulb-twinkle {
+  animation: maisonBulbTwinkle 2.4s ease-in-out infinite;
+}
+
+/* Dior / Gucci Transparent-over-Hero Header Inversion (active only at scrollY === 0 on Home) */
+header[data-hero-overlay="dark"] {
+  --rgb-fg: 250 247 240;
+  --rgb-fg-secondary: 238 230 218;
+  --rgb-fg-muted: 214 204 190;
+  --rgb-accent: 244 215 139;
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.45);
+}
+
+header[data-hero-overlay="light"] {
+  text-shadow: 0 1px 8px rgba(255, 255, 255, 0.65);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .maison-reindeer-flight,
+  .maison-gentle-sway,
+  .maison-bulb-twinkle {
+    animation: none !important;
+  }
+}
+
 @layer base {
   html,
   body,

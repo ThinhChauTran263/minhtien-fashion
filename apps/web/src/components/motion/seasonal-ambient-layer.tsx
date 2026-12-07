@@ -1,93 +1,664 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useCampaign } from "@/components/campaign-provider";
+import { useEffect, useRef, useState } from "react";
+import { useLocale } from "next-intl";
+import { Check, Copy, Music, Sparkles, Volume2, EyeOff } from "lucide-react";
+import { toast } from "sonner";
+import { useCampaign, type CampaignThemeKey } from "@/components/campaign-provider";
+import { festiveAudio } from "@/lib/festive-audio";
+import {
+  ChristmasFairyLights,
+  ChristmasReindeerSleigh,
+  ChristmasTeddyMascot,
+  SeasonalCornerVignette,
+  TetLuckyEnvelopeMascot,
+} from "./festive-artwork";
 
-interface ParticleSpec {
-  id: number;
-  leftPct: number;
-  sizePx: number;
-  durationS: number;
-  delayS: number;
-  swayPx: number;
-  opacity: number;
+interface Particle {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  size: number;
+  angle: number;
+  spin: number;
+  alpha: number;
+  wobble: number;
+  wobbleSpeed: number;
+  color: string;
+  kind: "snowflake" | "mai" | "dao" | "sakura" | "heart" | "leaf" | "spark" | "sunmote" | "frost";
 }
 
-// Deterministic, ultra-restrained luxury particle choreography (<= 14 GPU particles)
-const PARTICLES: ParticleSpec[] = [
-  { id: 1, leftPct: 6, sizePx: 5, durationS: 17, delayS: 0, swayPx: 26, opacity: 0.34 },
-  { id: 2, leftPct: 14, sizePx: 4, durationS: 21, delayS: -5, swayPx: -22, opacity: 0.28 },
-  { id: 3, leftPct: 23, sizePx: 6, durationS: 19, delayS: -11, swayPx: 30, opacity: 0.32 },
-  { id: 4, leftPct: 33, sizePx: 4, durationS: 23, delayS: -3, swayPx: -18, opacity: 0.26 },
-  { id: 5, leftPct: 44, sizePx: 5, durationS: 18, delayS: -9, swayPx: 24, opacity: 0.34 },
-  { id: 6, leftPct: 54, sizePx: 4, durationS: 22, delayS: -14, swayPx: -26, opacity: 0.25 },
-  { id: 7, leftPct: 65, sizePx: 6, durationS: 20, delayS: -6, swayPx: 20, opacity: 0.32 },
-  { id: 8, leftPct: 75, sizePx: 4, durationS: 24, delayS: -16, swayPx: -20, opacity: 0.28 },
-  { id: 9, leftPct: 84, sizePx: 5, durationS: 19, delayS: -2, swayPx: 28, opacity: 0.3 },
-  { id: 10, leftPct: 92, sizePx: 4, durationS: 21, delayS: -8, swayPx: -24, opacity: 0.28 },
-  { id: 11, leftPct: 38, sizePx: 3.5, durationS: 25, delayS: -13, swayPx: 18, opacity: 0.22 },
-  { id: 12, leftPct: 70, sizePx: 3.5, durationS: 23, delayS: -18, swayPx: -16, opacity: 0.24 },
-];
+interface FireworkSpark {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  life: number;
+  maxLife: number;
+  color: string;
+  size: number;
+}
+
+const FX_PREF_KEY = "mtf_festive_fx_off";
+
+function getThemeAudioLabel(theme: CampaignThemeKey, isEn: boolean): string {
+  switch (theme) {
+    case "christmas":
+      return isEn ? "Christmas Music Box" : "Nhạc Giáng Sinh";
+    case "tet":
+      return isEn ? "Tết Spring Melody" : "Nhạc Xuân Tết";
+    case "valentine":
+      return isEn ? "Valentine Waltz" : "Nhạc Valentine";
+    case "womens-day":
+      return isEn ? "March 8th Harp" : "Hòa tấu 8/3";
+    case "spring":
+      return isEn ? "Spring Breeze Harp" : "Âm hưởng Mùa Xuân";
+    case "summer":
+      return isEn ? "Riviera Lounge" : "Âm hưởng Mùa Hạ";
+    case "autumn":
+      return isEn ? "Autumn Nocturne" : "Âm hưởng Mùa Thu";
+    case "winter":
+      return isEn ? "Winter Celesta" : "Âm hưởng Mùa Đông";
+    case "black-friday":
+      return isEn ? "Archive Pulse" : "Nhạc Private Sale";
+    default:
+      return isEn ? "Atelier Ambience" : "Nhạc Nhà Mốt";
+  }
+}
+
+function drawSnowflake(ctx: CanvasRenderingContext2D, r: number) {
+  ctx.beginPath();
+  for (let i = 0; i < 6; i++) {
+    const a = (i * Math.PI) / 3;
+    ctx.moveTo(0, 0);
+    ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+    // Tiny crystalline branch on larger flakes
+    if (r >= 4.5) {
+      const bx = Math.cos(a) * r * 0.62;
+      const by = Math.sin(a) * r * 0.62;
+      ctx.moveTo(bx, by);
+      ctx.lineTo(bx + Math.cos(a + 0.6) * r * 0.28, by + Math.sin(a + 0.6) * r * 0.28);
+      ctx.moveTo(bx, by);
+      ctx.lineTo(bx + Math.cos(a - 0.6) * r * 0.28, by + Math.sin(a - 0.6) * r * 0.28);
+    }
+  }
+  ctx.stroke();
+}
+
+function drawBlossomPetal(ctx: CanvasRenderingContext2D, r: number) {
+  ctx.beginPath();
+  ctx.moveTo(0, -r);
+  ctx.bezierCurveTo(r * 0.9, -r * 0.5, r * 0.75, r * 0.7, 0, r);
+  ctx.bezierCurveTo(-r * 0.75, r * 0.7, -r * 0.9, -r * 0.5, 0, -r);
+  ctx.fill();
+}
+
+function drawMapleLeaf(ctx: CanvasRenderingContext2D, r: number) {
+  ctx.beginPath();
+  ctx.moveTo(0, -r * 1.15);
+  ctx.lineTo(r * 0.28, -r * 0.45);
+  ctx.lineTo(r * 0.95, -r * 0.65);
+  ctx.lineTo(r * 0.52, -r * 0.05);
+  ctx.lineTo(r * 1.05, r * 0.45);
+  ctx.lineTo(r * 0.3, r * 0.42);
+  ctx.lineTo(0, r * 1.1);
+  ctx.lineTo(-r * 0.3, r * 0.42);
+  ctx.lineTo(-r * 1.05, r * 0.45);
+  ctx.lineTo(-r * 0.52, -r * 0.05);
+  ctx.lineTo(-r * 0.95, -r * 0.65);
+  ctx.lineTo(-r * 0.28, -r * 0.45);
+  ctx.closePath();
+  ctx.fill();
+}
+
+function drawHeart(ctx: CanvasRenderingContext2D, r: number) {
+  ctx.beginPath();
+  ctx.moveTo(0, r * 0.35);
+  ctx.bezierCurveTo(-r, -r * 0.35, -r * 0.65, -r * 1.1, 0, -r * 0.45);
+  ctx.bezierCurveTo(r * 0.65, -r * 1.1, r, -r * 0.35, 0, r * 0.35);
+  ctx.fill();
+}
+
+function createParticle(theme: CampaignThemeKey, w: number, h: number, randomY: boolean): Particle {
+  const x = Math.random() * w;
+  const y = randomY ? Math.random() * h : -24 - Math.random() * 60;
+  const base = {
+    x,
+    y,
+    angle: Math.random() * Math.PI * 2,
+    spin: (Math.random() - 0.5) * 0.035,
+    wobble: Math.random() * Math.PI * 2,
+    wobbleSpeed: 0.015 + Math.random() * 0.02,
+  };
+
+  switch (theme) {
+    case "christmas": {
+      const isGold = Math.random() < 0.28;
+      return {
+        ...base,
+        vx: (Math.random() - 0.5) * 0.55,
+        vy: 0.65 + Math.random() * 1.15,
+        size: isGold ? 2.8 + Math.random() * 3.5 : 3.2 + Math.random() * 5.8,
+        alpha: 0.55 + Math.random() * 0.4,
+        color: isGold ? "#F5D786" : "#FFFFFF",
+        kind: "snowflake",
+      };
+    }
+    case "winter": {
+      return {
+        ...base,
+        vx: (Math.random() - 0.5) * 0.45,
+        vy: 0.55 + Math.random() * 0.95,
+        size: 3 + Math.random() * 5.2,
+        alpha: 0.48 + Math.random() * 0.38,
+        color: Math.random() < 0.35 ? "#C7DFF5" : "#FFFFFF",
+        kind: "snowflake",
+      };
+    }
+    case "tet": {
+      const isMai = Math.random() < 0.65;
+      return {
+        ...base,
+        vx: 0.25 + Math.random() * 0.65,
+        vy: 0.6 + Math.random() * 0.9,
+        size: 5 + Math.random() * 5.5,
+        alpha: 0.65 + Math.random() * 0.3,
+        color: isMai ? (Math.random() < 0.5 ? "#F6C23E" : "#FFD966") : "#F59BB3",
+        kind: isMai ? "mai" : "dao",
+      };
+    }
+    case "spring": {
+      const isLeaf = Math.random() < 0.25;
+      return {
+        ...base,
+        vx: 0.2 + Math.random() * 0.5,
+        vy: 0.5 + Math.random() * 0.75,
+        size: 4.5 + Math.random() * 4.5,
+        alpha: 0.55 + Math.random() * 0.32,
+        color: isLeaf ? "#7CA176" : Math.random() < 0.5 ? "#F8C8D4" : "#FDE2E8",
+        kind: "sakura",
+      };
+    }
+    case "valentine": {
+      const isHeart = Math.random() < 0.6;
+      return {
+        ...base,
+        vx: (Math.random() - 0.5) * 0.4,
+        vy: 0.45 + Math.random() * 0.75,
+        size: 5.5 + Math.random() * 5.5,
+        alpha: 0.5 + Math.random() * 0.35,
+        color: Math.random() < 0.5 ? "#D6336C" : "#F08CA8",
+        kind: isHeart ? "heart" : "sakura",
+      };
+    }
+    case "womens-day": {
+      return {
+        ...base,
+        vx: 0.15 + Math.random() * 0.45,
+        vy: 0.45 + Math.random() * 0.65,
+        size: 5 + Math.random() * 4.5,
+        alpha: 0.55 + Math.random() * 0.3,
+        color: Math.random() < 0.5 ? "#F2B5BE" : "#E598A3",
+        kind: "sakura",
+      };
+    }
+    case "autumn": {
+      const palette = ["#C85A26", "#D9822B", "#9E361E", "#E09A38", "#B54822"];
+      return {
+        ...base,
+        vx: 0.35 + Math.random() * 0.85,
+        vy: 0.7 + Math.random() * 1.05,
+        size: 6.5 + Math.random() * 6.5,
+        alpha: 0.68 + Math.random() * 0.27,
+        color: palette[Math.floor(Math.random() * palette.length)],
+        kind: "leaf",
+      };
+    }
+    case "summer": {
+      return {
+        ...base,
+        vx: (Math.random() - 0.5) * 0.3,
+        vy: -0.25 - Math.random() * 0.4,
+        size: 2.2 + Math.random() * 3.8,
+        alpha: 0.3 + Math.random() * 0.45,
+        color: Math.random() < 0.5 ? "#FFE08C" : "#FFF6D6",
+        kind: "sunmote",
+      };
+    }
+    case "black-friday":
+    default: {
+      return {
+        ...base,
+        vx: (Math.random() - 0.5) * 0.35,
+        vy: 0.4 + Math.random() * 0.8,
+        size: 2 + Math.random() * 2.8,
+        alpha: 0.4 + Math.random() * 0.45,
+        color: Math.random() < 0.5 ? "#E2E8F0" : "#F3D388",
+        kind: "spark",
+      };
+    }
+  }
+}
+
+function getParticleCount(theme: CampaignThemeKey, isMobile: boolean): number {
+  const scale = isMobile ? 0.55 : 1;
+  switch (theme) {
+    case "christmas":
+      return Math.round(78 * scale);
+    case "tet":
+      return Math.round(54 * scale);
+    case "winter":
+      return Math.round(62 * scale);
+    case "autumn":
+      return Math.round(38 * scale);
+    case "spring":
+    case "valentine":
+    case "womens-day":
+      return Math.round(42 * scale);
+    case "summer":
+    case "black-friday":
+      return Math.round(34 * scale);
+    default:
+      return 0;
+  }
+}
 
 export function SeasonalAmbientLayer() {
   const campaign = useCampaign();
-  const [reduced, setReduced] = useState(true);
+  const locale = useLocale();
+  const isEn = locale === "en";
+  const theme = campaign.themeKey;
 
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const fireworksRef = useRef<FireworkSpark[]>([]);
+  const [fxEnabled, setFxEnabled] = useState(true);
+  const [musicPlaying, setMusicPlaying] = useState(false);
+  const [mascotOpen, setMascotOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [hasRealBearImg, setHasRealBearImg] = useState(true);
+
+  const isFestiveTheme = theme !== "classic";
+
+  // Read saved preference on mount
   useEffect(() => {
-    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const sync = () => setReduced(mq.matches);
-    sync();
-    mq.addEventListener("change", sync);
-    return () => mq.removeEventListener("change", sync);
+    try {
+      if (localStorage.getItem(FX_PREF_KEY) === "1") setFxEnabled(false);
+    } catch {
+      // ignore
+    }
   }, []);
 
-  if (reduced || !campaign.ambientEffect || campaign.ambientEffect === "none") {
-    return null;
-  }
+  // Stop audio when campaign switches or component unmounts
+  useEffect(() => {
+    return () => {
+      festiveAudio.stop();
+    };
+  }, []);
 
-  if (campaign.ambientEffect === "shimmer-noir") {
-    return (
-      <div
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-x-0 top-0 z-[95] h-[2px] bg-gradient-to-r from-transparent via-bronze/75 to-transparent"
-      />
+  useEffect(() => {
+    if (musicPlaying) {
+      festiveAudio.start(theme);
+    }
+  }, [theme, musicPlaying]);
+
+  const toggleMusic = () => {
+    if (musicPlaying) {
+      festiveAudio.stop();
+      setMusicPlaying(false);
+    } else {
+      festiveAudio.start(theme);
+      setMusicPlaying(true);
+    }
+  };
+
+  const toggleFx = () => {
+    const next = !fxEnabled;
+    setFxEnabled(next);
+    try {
+      localStorage.setItem(FX_PREF_KEY, next ? "0" : "1");
+    } catch {
+      // ignore
+    }
+  };
+
+  // Spawn celebratory burst of sparks/snow on mascot click (and periodic subtle golden fireworks for Tết)
+  const triggerSparkBurst = (cx: number, cy: number, palette: string[]) => {
+    for (let i = 0; i < 34; i++) {
+      const ang = (Math.PI * 2 * i) / 34 + (Math.random() - 0.5) * 0.25;
+      const spd = 1.6 + Math.random() * 3.8;
+      fireworksRef.current.push({
+        x: cx,
+        y: cy,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        life: 0,
+        maxLife: 45 + Math.random() * 28,
+        color: palette[Math.floor(Math.random() * palette.length)],
+        size: 1.8 + Math.random() * 2.4,
+      });
+    }
+  };
+
+  // 60fps HTML5 Canvas Particle + Tết Fireworks Engine
+  useEffect(() => {
+    if (!isFestiveTheme || !fxEnabled) return;
+    if (typeof window === "undefined") return;
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    let rafId = 0;
+    let width = window.innerWidth;
+    let height = window.innerHeight;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    const resize = () => {
+      width = window.innerWidth;
+      height = window.innerHeight;
+      canvas.width = Math.floor(width * dpr);
+      canvas.height = Math.floor(height * dpr);
+      canvas.style.width = `${width}px`;
+      canvas.style.height = `${height}px`;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    };
+    resize();
+    window.addEventListener("resize", resize);
+
+    const count = getParticleCount(theme, width < 768);
+    const particles: Particle[] = Array.from({ length: count }, () =>
+      createParticle(theme, width, height, true)
     );
-  }
 
-  const isPetals = campaign.ambientEffect === "petals-gold";
-  const isHearts = campaign.ambientEffect === "hearts-silk";
+    // Subtle periodic Tết golden fireworks in upper sky
+    let fwTimer: number | null = null;
+    if (theme === "tet") {
+      const launchFw = () => {
+        const fx = width * (0.18 + Math.random() * 0.64);
+        const fy = height * (0.14 + Math.random() * 0.24);
+        triggerSparkBurst(fx, fy, ["#FFD966", "#FF9E4F", "#FF5A5F", "#FFF4C2"]);
+      };
+      window.setTimeout(launchFw, 1800);
+      fwTimer = window.setInterval(launchFw, 7500);
+    }
+
+    const render = () => {
+      ctx.clearRect(0, 0, width, height);
+
+      for (const p of particles) {
+        p.wobble += p.wobbleSpeed;
+        p.x += p.vx + Math.sin(p.wobble) * 0.55;
+        p.y += p.vy;
+        p.angle += p.spin;
+
+        // Wrap around viewport edges
+        if (p.vy > 0 && p.y > height + 30) {
+          p.y = -20;
+          p.x = Math.random() * width;
+        } else if (p.vy < 0 && p.y < -30) {
+          p.y = height + 20;
+          p.x = Math.random() * width;
+        }
+        if (p.x > width + 30) p.x = -20;
+        if (p.x < -30) p.x = width + 20;
+
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.angle);
+        ctx.globalAlpha = p.alpha;
+        ctx.fillStyle = p.color;
+        ctx.strokeStyle = p.color;
+
+        if (p.kind === "snowflake") {
+          ctx.lineWidth = p.size > 5 ? 1.25 : 1;
+          ctx.shadowColor = "rgba(255,255,255,0.55)";
+          ctx.shadowBlur = 4;
+          drawSnowflake(ctx, p.size);
+        } else if (p.kind === "mai" || p.kind === "dao" || p.kind === "sakura") {
+          drawBlossomPetal(ctx, p.size);
+        } else if (p.kind === "leaf") {
+          drawMapleLeaf(ctx, p.size);
+        } else if (p.kind === "heart") {
+          drawHeart(ctx, p.size);
+        } else if (p.kind === "sunmote" || p.kind === "spark") {
+          ctx.shadowColor = p.color;
+          ctx.shadowBlur = 8;
+          ctx.beginPath();
+          ctx.arc(0, 0, p.size, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      // Render firework / click burst sparks
+      const sparks = fireworksRef.current;
+      for (let i = sparks.length - 1; i >= 0; i--) {
+        const s = sparks[i];
+        s.life += 1;
+        s.x += s.vx;
+        s.y += s.vy;
+        s.vy += 0.04; // gentle gravity
+        s.vx *= 0.98;
+        s.vy *= 0.98;
+        const t = 1 - s.life / s.maxLife;
+        if (t <= 0) {
+          sparks.splice(i, 1);
+          continue;
+        }
+        ctx.save();
+        ctx.globalAlpha = t * 0.9;
+        ctx.fillStyle = s.color;
+        ctx.shadowColor = s.color;
+        ctx.shadowBlur = 8;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.size * t, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      rafId = window.requestAnimationFrame(render);
+    };
+
+    rafId = window.requestAnimationFrame(render);
+
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      if (fwTimer !== null) window.clearInterval(fwTimer);
+      window.removeEventListener("resize", resize);
+    };
+  }, [theme, isFestiveTheme, fxEnabled]);
+
+  if (!isFestiveTheme) return null;
+
+  const voucherCode = campaign.voucherCode?.trim().toUpperCase() || "MTF10";
+
+  const handleMascotClick = (e: React.MouseEvent) => {
+    festiveAudio.playFestiveChime(theme);
+    const palette =
+      theme === "tet"
+        ? ["#FFD966", "#FF6B6B", "#FFF4C2", "#E4B547"]
+        : ["#FFFFFF", "#F5D786", "#E63946", "#A8DADC"];
+    triggerSparkBurst(e.clientX, e.clientY, palette);
+    setMascotOpen((prev) => !prev);
+  };
+
+  const handleCopyVoucher = async () => {
+    try {
+      await navigator.clipboard.writeText(voucherCode);
+      sessionStorage.setItem("mtf_pending_voucher", voucherCode);
+      setCopied(true);
+      toast.success(
+        isEn
+          ? `Copied festive code ${voucherCode}`
+          : `Đã sao chép mã ưu đãi lễ hội ${voucherCode}`
+      );
+      window.setTimeout(() => setCopied(false), 2400);
+    } catch {
+      toast.info(voucherCode);
+    }
+  };
 
   return (
-    <div
-      aria-hidden="true"
-      data-testid="seasonal-ambient"
-      className="pointer-events-none fixed inset-0 z-[60] overflow-hidden"
-    >
-      {PARTICLES.map((p) => (
-        <span
-          key={p.id}
-          className="absolute top-0 will-change-transform"
-          style={
-            {
-              left: `${p.leftPct}%`,
-              width: isPetals ? `${p.sizePx * 1.65}px` : `${p.sizePx}px`,
-              height: isPetals ? `${p.sizePx * 0.95}px` : `${p.sizePx}px`,
-              borderRadius: isPetals
-                ? "70% 15% 70% 15%"
-                : isHearts
-                  ? "50% 50% 50% 0%"
-                  : "9999px",
-              background: isPetals
-                ? "radial-gradient(circle at 30% 30%, rgb(var(--rgb-accent-bright)), rgb(var(--rgb-accent)))"
-                : "rgb(var(--rgb-accent-bright))",
-              boxShadow: "0 0 6px rgba(var(--rgb-accent-bright) / 0.35)",
-              animation: `maisonAmbientDrift ${p.durationS}s linear ${p.delayS}s infinite`,
-              "--p-sway": `${p.swayPx}px`,
-              "--p-opacity": String(p.opacity),
-            } as React.CSSProperties
-          }
+    <>
+      {/* 1. 60fps Full-Screen Physics Particle & Fireworks Canvas */}
+      {fxEnabled && (
+        <canvas
+          ref={canvasRef}
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 z-[41]"
         />
-      ))}
-    </div>
+      )}
+
+      {/* 2. Top Draped Fairy Lights (Christmas) & Botanical/Festive Corner Scenography */}
+      {fxEnabled && (
+        <div aria-hidden="true" className="pointer-events-none fixed inset-x-0 top-[36px] z-[42]">
+          {theme === "christmas" && (
+            <div className="mt-0 w-full">
+              <ChristmasFairyLights />
+            </div>
+          )}
+          <div className={`flex items-start justify-between ${theme === "christmas" ? "-mt-3" : "mt-1"}`}>
+            <div className="-ml-1">
+              <SeasonalCornerVignette theme={theme} side="left" />
+            </div>
+            <div className="-mr-1">
+              <SeasonalCornerVignette theme={theme} side="right" />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 3. Flying Santa's Reindeer Sleigh across upper sky (Christmas) */}
+      {fxEnabled && theme === "christmas" && <ChristmasReindeerSleigh />}
+
+      {/* 4. Interactive Luxury Festive Corner Dock (cleared above Hero Cinema HUD & mobile BottomNav) */}
+      <div className="fixed bottom-[86px] left-3 z-[65] flex flex-col items-start gap-2 md:bottom-[92px] md:left-6">
+        {/* Popover Gift Card when clicking the Christmas Teddy Bear or Tết Bao Lì Xì */}
+        {mascotOpen && (theme === "christmas" || theme === "tet") && (
+          <div className="mb-1 w-64 rounded-[3px] border border-bronze/40 bg-surface/95 p-3.5 text-fg shadow-xl backdrop-blur-xl">
+            <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-bronze">
+              {theme === "christmas"
+                ? isEn
+                  ? "Noël Gift Concierge"
+                  : "Quà Tặng Giáng Sinh"
+                : isEn
+                  ? "Tết Lucky Red Envelope"
+                  : "Lì Xì Khai Xuân Nhà Mốt"}
+            </p>
+            <p className="mt-1 font-serif text-sm leading-snug text-fg">
+              {theme === "christmas"
+                ? isEn
+                  ? "Wishing you a warm & refined Christmas from Minh Tiến Atelier."
+                  : "Chúc quý khách mùa Giáng Sinh an lành cùng đặc quyền từ Minh Tiến."
+                : isEn
+                  ? "Wishing you prosperity & elegance this Lunar New Year."
+                  : "Khai xuân An Khang Thịnh Vượng — Nhận ngay lộc ưu đãi đầu năm."}
+            </p>
+            <button
+              type="button"
+              onClick={handleCopyVoucher}
+              className="mt-2.5 flex w-full items-center justify-between rounded-[2px] border border-bronze/45 bg-bronze/10 px-2.5 py-1.5 font-mono text-[11px] font-semibold tracking-[0.14em] text-bronze transition hover:bg-bronze/20"
+            >
+              <span>{voucherCode}</span>
+              <span className="inline-flex items-center gap-1 text-[10px]">
+                {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                {copied ? (isEn ? "COPIED" : "ĐÃ CHÉP") : isEn ? "COPY" : "LẤY MÃ"}
+              </span>
+            </button>
+          </div>
+        )}
+
+        <div className="flex items-end gap-2">
+          {/* Interactive Festive Mascot: Luxury Christmas Bear (Noël) or Lucky Red Envelope (Tết) */}
+          {fxEnabled && (theme === "christmas" || theme === "tet") && (
+            <button
+              type="button"
+              onClick={handleMascotClick}
+              title={
+                theme === "christmas"
+                  ? isEn
+                    ? "Click the Christmas Bear for a Noël gift!"
+                    : "Bấm vào Gấu Bông Noel để nhận quà Giáng Sinh!"
+                  : isEn
+                    ? "Open your Tết Lucky Envelope!"
+                    : "Mở Bao Lì Xì Khai Xuân!"
+              }
+              className="group relative flex flex-col items-center transition-transform duration-300 hover:-translate-y-1 active:scale-95"
+            >
+              {theme === "christmas" ? (
+                hasRealBearImg ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src="/media/campaigns/christmas-bear.webp"
+                    alt="Minh Tiến Noël Bear"
+                    onError={() => setHasRealBearImg(false)}
+                    className="h-20 w-20 object-contain drop-shadow-[0_8px_16px_rgba(0,0,0,0.32)] sm:h-24 sm:w-24"
+                  />
+                ) : (
+                  <ChristmasTeddyMascot className="h-20 w-20 drop-shadow-[0_8px_16px_rgba(0,0,0,0.28)] sm:h-24 sm:w-24" />
+                )
+              ) : (
+                <TetLuckyEnvelopeMascot className="h-20 w-16 drop-shadow-[0_8px_16px_rgba(148,34,28,0.38)] sm:h-24 sm:w-20" />
+              )}
+              <span className="-mt-1.5 rounded-full border border-bronze/50 bg-surface/95 px-2 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-[0.14em] text-bronze shadow-sm backdrop-blur-md">
+                {theme === "christmas"
+                  ? isEn
+                    ? "Noël Gift"
+                    : "Quà Noel"
+                  : isEn
+                    ? "Lì Xì"
+                    : "Mở Lì Xì"}
+              </span>
+            </button>
+          )}
+
+          {/* Sleek Luxury Music + FX Control Pill */}
+          <div className="flex items-center gap-1 rounded-full border border-line bg-surface/90 px-2 py-1 text-fg shadow-lg backdrop-blur-md">
+            <button
+              type="button"
+              onClick={toggleMusic}
+              className="inline-flex items-center gap-1.5 rounded-full px-2 py-1 font-mono text-[10px] uppercase tracking-[0.14em] transition hover:text-bronze"
+              title={
+                musicPlaying
+                  ? isEn
+                    ? "Mute festive music"
+                    : "Tắt nhạc lễ hội"
+                  : isEn
+                    ? "Play festive music"
+                    : "Bật nhạc lễ hội"
+              }
+            >
+              {musicPlaying ? (
+                <Volume2 className="h-3.5 w-3.5 text-bronze animate-pulse" />
+              ) : (
+                <Music className="h-3.5 w-3.5 text-bronze" />
+              )}
+              <span className="hidden sm:inline">{getThemeAudioLabel(theme, isEn)}</span>
+            </button>
+            <span className="h-3 w-px bg-line" aria-hidden="true" />
+            <button
+              type="button"
+              onClick={toggleFx}
+              aria-label={fxEnabled ? "Tắt hiệu ứng lễ hội" : "Bật hiệu ứng lễ hội"}
+              title={
+                fxEnabled
+                  ? isEn
+                    ? "Hide festive visuals"
+                    : "Ẩn hiệu ứng lễ hội"
+                  : isEn
+                    ? "Show festive visuals"
+                    : "Hiện hiệu ứng lễ hội"
+              }
+              className="inline-flex h-6 w-6 items-center justify-center rounded-full text-fg-muted transition hover:text-fg"
+            >
+              {fxEnabled ? <Sparkles className="h-3.5 w-3.5 text-bronze" /> : <EyeOff className="h-3.5 w-3.5" />}
+            </button>
+          </div>
+        </div>
+      </div>
+    </>
   );
 }
