@@ -247,32 +247,32 @@
   }
 }
 
+/* Pure linear horizontal glide (transform ONLY at 0% & 100% so speed never hitches mid-flight!) */
 @keyframes maisonReindeerFlight {
   0% {
-    transform: translate3d(-420px, 34px, 0) rotate(-6deg);
+    transform: translate3d(-440px, 0, 0);
     opacity: 0;
   }
-  7% {
+  5% {
     opacity: 0.98;
   }
-  26% {
-    transform: translate3d(24vw, -8px, 0) rotate(-2.5deg);
-    opacity: 1;
-  }
-  52% {
-    transform: translate3d(52vw, -22px, 0) rotate(1.8deg);
-    opacity: 1;
-  }
-  78% {
-    transform: translate3d(78vw, -4px, 0) rotate(-2deg);
+  94% {
     opacity: 0.96;
   }
-  93% {
-    opacity: 0.92;
-  }
   100% {
-    transform: translate3d(calc(100vw + 360px), -30px, 0) rotate(-7deg);
+    transform: translate3d(calc(100vw + 380px), 0, 0);
     opacity: 0;
+  }
+}
+
+/* Smooth continuous vertical sky-wave + aerodynamic banking on inner wrapper */
+@keyframes maisonReindeerArc {
+  0%,
+  100% {
+    transform: translate3d(0, 14px, 0) rotate(-3.2deg);
+  }
+  50% {
+    transform: translate3d(0, -18px, 0) rotate(2.4deg);
   }
 }
 
@@ -381,8 +381,13 @@
 }
 
 .maison-reindeer-flight {
-  animation: maisonReindeerFlight 24s cubic-bezier(0.32, 0.04, 0.68, 0.96) infinite;
+  animation: maisonReindeerFlight 22s linear infinite;
   will-change: transform, opacity;
+}
+
+.maison-reindeer-arc {
+  animation: maisonReindeerArc 7.2s ease-in-out infinite;
+  will-change: transform;
 }
 
 .maison-reindeer-gallop {
@@ -501,6 +506,7 @@ header[data-hero-overlay="light"] {
 
 @media (prefers-reduced-motion: reduce) {
   .maison-reindeer-flight,
+  .maison-reindeer-arc,
   .maison-reindeer-gallop,
   .maison-leg-front,
   .maison-leg-hind,

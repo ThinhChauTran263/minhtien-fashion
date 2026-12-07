@@ -419,7 +419,7 @@ export function ChristmasReindeerSleigh() {
       aria-hidden="true"
       className="maison-reindeer-flight pointer-events-none fixed left-0 top-[92px] z-[42] hidden sm:block md:top-[106px]"
     >
-      <div className="relative flex items-center">
+      <div className="maison-reindeer-arc relative flex items-center">
         {/* Shimmering champagne-gold stardust jet stream behind the sleigh */}
         <div className="mr-0.5 h-[2px] w-28 bg-gradient-to-l from-[#F4D78B] via-[#E8C56C]/40 to-transparent blur-[0.5px]" />
         <GallopingReindeerSleighSvg className="h-14 w-64 md:h-16 md:w-80" />
