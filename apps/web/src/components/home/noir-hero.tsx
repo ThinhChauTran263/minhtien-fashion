@@ -59,7 +59,7 @@ const CAMPAIGN_HERO_MEDIA: Partial<
     src: "/media/campaigns/hero-christmas.webp",
     darkBackdrop: true,
     accentHex: "#F4D78B",
-    scrim: "linear-gradient(to top, rgba(7,22,16,0.88) 0%, rgba(7,22,16,0.48) 46%, rgba(7,22,16,0.12) 100%)",
+    scrim: "linear-gradient(to top, rgba(7,22,16,0.88) 0%, rgba(7,22,16,0.56) 28%, rgba(7,22,16,0.22) 52%, rgba(7,22,16,0) 76%)",
     badgeIcon: "❄",
     headlineVi: { pre: "Giáng Sinh", accent: "diệu kỳ", post: "tại Nhà Mốt." },
     headlineEn: { pre: "An Enchanted", accent: "Noël", post: "Atelier." },
@@ -70,7 +70,7 @@ const CAMPAIGN_HERO_MEDIA: Partial<
     src: "/media/campaigns/hero-tet.webp",
     darkBackdrop: true,
     accentHex: "#FFD966",
-    scrim: "linear-gradient(to top, rgba(64,10,10,0.88) 0%, rgba(64,10,10,0.48) 46%, rgba(64,10,10,0.1) 100%)",
+    scrim: "linear-gradient(to top, rgba(64,10,10,0.88) 0%, rgba(64,10,10,0.56) 28%, rgba(64,10,10,0.2) 52%, rgba(64,10,10,0) 76%)",
     badgeIcon: "✿",
     headlineVi: { pre: "Du Xuân", accent: "An Khang", post: "cùng Di Sản." },
     headlineEn: { pre: "Lunar New Year", accent: "Heritage", post: "Capsule." },
@@ -81,7 +81,7 @@ const CAMPAIGN_HERO_MEDIA: Partial<
     src: "/media/campaigns/hero-valentine.webp",
     darkBackdrop: true,
     accentHex: "#F7B6C8",
-    scrim: "linear-gradient(to top, rgba(48,10,24,0.88) 0%, rgba(48,10,24,0.46) 46%, rgba(48,10,24,0.12) 100%)",
+    scrim: "linear-gradient(to top, rgba(48,10,24,0.88) 0%, rgba(48,10,24,0.54) 28%, rgba(48,10,24,0.2) 52%, rgba(48,10,24,0) 76%)",
     badgeIcon: "♥",
     headlineVi: { pre: "Quà Tặng", accent: "L'Amour", post: "tinh tế." },
     headlineEn: { pre: "Bespoke", accent: "L'Amour", post: "Gifting." },
@@ -92,7 +92,7 @@ const CAMPAIGN_HERO_MEDIA: Partial<
     src: "/media/campaigns/hero-womens-day.webp",
     darkBackdrop: false,
     accentHex: "#9E4652",
-    scrim: "linear-gradient(to top, rgba(250,246,244,0.92) 0%, rgba(250,246,244,0.58) 48%, rgba(250,246,244,0.06) 100%)",
+    scrim: "linear-gradient(to top, rgba(250,246,244,0.92) 0%, rgba(250,246,244,0.64) 30%, rgba(250,246,244,0.22) 54%, rgba(250,246,244,0) 78%)",
     badgeIcon: "❀",
     headlineVi: { pre: "Nghệ Thuật", accent: "Trao Quà", post: "tháng Ba." },
     headlineEn: { pre: "The Art of", accent: "March 8th", post: "Gifting." },
@@ -103,7 +103,7 @@ const CAMPAIGN_HERO_MEDIA: Partial<
     src: "/media/campaigns/hero-reunification.webp",
     darkBackdrop: true,
     accentHex: "#F7D368",
-    scrim: "linear-gradient(to top, rgba(48,8,11,0.9) 0%, rgba(48,8,11,0.48) 48%, rgba(48,8,11,0.14) 100%)",
+    scrim: "linear-gradient(to top, rgba(42,8,12,0.88) 0%, rgba(42,8,12,0.56) 28%, rgba(42,8,12,0.2) 52%, rgba(42,8,12,0) 76%)",
     badgeIcon: "★",
     headlineVi: { pre: "Đại Lễ 30/4", accent: "Tự Hào", post: "Sài Gòn." },
     headlineEn: { pre: "April 30th", accent: "Saigon", post: "Heritage." },
@@ -114,7 +114,7 @@ const CAMPAIGN_HERO_MEDIA: Partial<
     src: "/media/campaigns/hero-black-friday.webp",
     darkBackdrop: true,
     accentHex: "#F0CF7A",
-    scrim: "linear-gradient(to top, rgba(5,5,7,0.92) 0%, rgba(5,5,7,0.52) 48%, rgba(5,5,7,0.16) 100%)",
+    scrim: "linear-gradient(to top, rgba(5,5,7,0.9) 0%, rgba(5,5,7,0.58) 28%, rgba(5,5,7,0.22) 52%, rgba(5,5,7,0) 76%)",
     badgeIcon: "◆",
     headlineVi: { pre: "Black Friday", accent: "Private Vault", post: "-20%." },
     headlineEn: { pre: "Black Friday", accent: "Private Vault", post: "-20%." },
@@ -125,7 +125,7 @@ const CAMPAIGN_HERO_MEDIA: Partial<
     src: "/media/campaigns/hero-spring.webp",
     darkBackdrop: false,
     accentHex: "#466343",
-    scrim: "linear-gradient(to top, rgba(248,249,245,0.92) 0%, rgba(248,249,245,0.56) 46%, rgba(248,249,245,0.05) 100%)",
+    scrim: "linear-gradient(to top, rgba(248,249,245,0.92) 0%, rgba(248,249,245,0.62) 30%, rgba(248,249,245,0.2) 54%, rgba(248,249,245,0) 78%)",
     badgeIcon: "❀",
     headlineVi: { pre: "Khúc Giao Mùa", accent: "Xuân", post: "thanh khiết." },
     headlineEn: { pre: "Fresh", accent: "Spring", post: "Tailoring." },
@@ -136,7 +136,7 @@ const CAMPAIGN_HERO_MEDIA: Partial<
     src: "/media/campaigns/hero-summer.webp",
     darkBackdrop: false,
     accentHex: "#B55D30",
-    scrim: "linear-gradient(to top, rgba(251,247,240,0.9) 0%, rgba(251,247,240,0.5) 45%, rgba(251,247,240,0.04) 100%)",
+    scrim: "linear-gradient(to top, rgba(251,247,240,0.9) 0%, rgba(251,247,240,0.58) 28%, rgba(251,247,240,0.18) 52%, rgba(251,247,240,0) 76%)",
     badgeIcon: "☀",
     headlineVi: { pre: "Nắng Hạ", accent: "Riviera", post: "phóng khoáng." },
     headlineEn: { pre: "Sun-Drenched", accent: "Riviera", post: "Summer." },
@@ -147,7 +147,7 @@ const CAMPAIGN_HERO_MEDIA: Partial<
     src: "/media/campaigns/hero-autumn.webp",
     darkBackdrop: true,
     accentHex: "#F4BE76",
-    scrim: "linear-gradient(to top, rgba(36,19,10,0.88) 0%, rgba(36,19,10,0.46) 46%, rgba(36,19,10,0.1) 100%)",
+    scrim: "linear-gradient(to top, rgba(36,19,10,0.88) 0%, rgba(36,19,10,0.54) 28%, rgba(36,19,10,0.2) 52%, rgba(36,19,10,0) 76%)",
     badgeIcon: "✦",
     headlineVi: { pre: "Sắc Thu", accent: "Di Sản", post: "nồng ấm." },
     headlineEn: { pre: "Golden Hour", accent: "Autumn", post: "Heritage." },
@@ -158,7 +158,7 @@ const CAMPAIGN_HERO_MEDIA: Partial<
     src: "/media/campaigns/hero-winter.webp",
     darkBackdrop: true,
     accentHex: "#C7DFF5",
-    scrim: "linear-gradient(to top, rgba(14,22,32,0.88) 0%, rgba(14,22,32,0.48) 46%, rgba(14,22,32,0.12) 100%)",
+    scrim: "linear-gradient(to top, rgba(14,22,32,0.88) 0%, rgba(14,22,32,0.56) 28%, rgba(14,22,32,0.22) 52%, rgba(14,22,32,0) 76%)",
     badgeIcon: "❄",
     headlineVi: { pre: "Mùa Đông", accent: "Lịch Lãm", post: "đích thực." },
     headlineEn: { pre: "Alpine", accent: "Winter", post: "Tailoring." },
@@ -346,17 +346,17 @@ export function NoirHero({
           }}
         />
 
-        {/* Tailored Readability Scrim: Dark Cinematic Scrim for Rich Festive Photography, Soft Light Scrim for Bright Sunlit Seasons */}
+        {/* Full-bleed Feathered Readability Scrim (spans inset-0 and fades cleanly to 0% alpha — zero horizontal seam!) */}
         {activeSceneIdx === 0 && campaignPreset ? (
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 bottom-0 h-[78%] md:h-[68%]"
+            className="pointer-events-none absolute inset-0"
             style={{ background: campaignPreset.scrim }}
           />
         ) : (
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 bottom-0 h-[80%] bg-gradient-to-t from-canvas via-canvas/90 to-transparent md:h-[62%] md:via-canvas/60"
+            className="pointer-events-none absolute inset-0 bg-gradient-to-t from-canvas via-canvas/55 via-40% to-transparent"
           />
         )}
       </div>

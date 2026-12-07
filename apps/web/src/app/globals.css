@@ -326,10 +326,30 @@ header[data-hero-overlay="light"] {
   text-shadow: 0 1px 8px rgba(255, 255, 255, 0.65);
 }
 
+@keyframes maison-smoke-rise {
+  0% {
+    transform: translate3d(0, 0, 0) scale(0.75);
+    opacity: 0;
+  }
+  25% {
+    opacity: 0.55;
+  }
+  100% {
+    transform: translate3d(9px, -24px, 0) scale(1.75);
+    opacity: 0;
+  }
+}
+
+.maison-smoke-rise {
+  animation: maison-smoke-rise 3.4s ease-out infinite;
+  transform-origin: center;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .maison-reindeer-flight,
   .maison-gentle-sway,
-  .maison-bulb-twinkle {
+  .maison-bulb-twinkle,
+  .maison-smoke-rise {
     animation: none !important;
   }
 }

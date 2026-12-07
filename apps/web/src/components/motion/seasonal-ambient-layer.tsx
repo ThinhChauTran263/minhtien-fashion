@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { useCampaign, type CampaignThemeKey } from "@/components/campaign-provider";
 import { festiveAudio } from "@/lib/festive-audio";
 import { savePreferredVoucher } from "@/components/layout/campaign-ribbon";
+import { WinterLivingDiorama } from "./winter-living-diorama";
 import {
   BlackFridayVipCardMascot,
   ChristmasFairyLights,
@@ -583,6 +584,11 @@ export function SeasonalAmbientLayer() {
 
       {/* 3. Flying Santa's Reindeer Sleigh across upper sky (Christmas) */}
       {fxEnabled && theme === "christmas" && <ChristmasReindeerSleigh />}
+
+      {/* 3b. Living Snow Accumulation Diorama: Alpine Chalet roof turning snow-white & Snowman forming progressively (Winter & Christmas) */}
+      {fxEnabled && (theme === "winter" || theme === "christmas") && (
+        <WinterLivingDiorama theme={theme} />
+      )}
 
       {/* 4. Compact Bottom-Left Audio & Festive Dock (sits cleanly in bottom-left corner; expands on hover) */}
       <div className="fixed bottom-[74px] left-3 z-[65] flex flex-col items-start gap-2.5 md:bottom-4 md:left-4">
