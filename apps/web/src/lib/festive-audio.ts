@@ -3,15 +3,15 @@
 import type { CampaignAudioConfigDTO, CampaignThemeKey } from "@/components/campaign-provider";
 
 /**
- * Multi-Track Holiday & Seasonal Soundtrack Engine (21 Curated Classics + Admin Custom MP3 Support).
+ * IDM-Proof Multi-Track Web Audio Soundtrack Engine (21 Curated Classics + Admin Custom MP3 Support).
  *
- * - Plays multi-song sequential playlists per theme: when track 1 ends, track 2 starts seamlessly
- *   with boutique fade-in, looping back cleanly at the end of the playlist.
- * - Merges Admin-uploaded custom `.mp3`/`.ogg`/`.m4a`/`.wav` tracks via `append` / `prepend` / `replace`
- *   modes configured in `/admin/campaigns`.
- * - Caches `HTMLAudioElement` instances per URL so Play -> Mute -> Play resumes with 0ms latency
- *   and zero Chromium HTTP Range-cache stalls.
- * - Falls back automatically to a 10-instrument Web Audio synthesizer if any codec is unsupported.
+ * Streams raw bytes through `/api/ambience?t=<base64url>` (`application/octet-stream`, no `.mp3`/`.ogg`
+ * extension in the URL) and decodes + plays them directly inside Web Audio API (`AudioBufferSourceNode`
+ * + `GainNode`). This guarantees:
+ * 1. ZERO download manager hijacking (IDM / Cốc Cốc / FDM never pop up a download dialog!).
+ * 2. Sample-accurate boutique fade-in / fade-out and instant pause/resume offset preservation.
+ * 3. Seamless sequential playlist auto-advance (Track 1 -> Track 2 -> Track 3 -> loop) with
+ *    automatic fallback to our 10-instrument synthesizer if any codec is unavailable.
  */
 
 export interface FestiveTrackMeta {
@@ -193,6 +193,20 @@ export const THEME_AUDIO_PLAYLISTS: Partial<Record<CampaignThemeKey, FestiveTrac
   ],
 };
 
+/** Encodes `/media/audio/...` or `/uploads/audio/...` into an opaque base64url token with zero media extensions */
+export function toOpaqueAmbienceUrl(src: string): string {
+  if (typeof window === "undefined") return src;
+  try {
+    const bytes = new TextEncoder().encode(src);
+    let binary = "";
+    for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+    const b64url = window.btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+    return `/api/ambience?t=${b64url}`;
+  } catch {
+    return src;
+  }
+}
+
 export function resolveThemePlaylist(
   theme: CampaignThemeKey,
   customAudio?: CampaignAudioConfigDTO | null
@@ -212,7 +226,6 @@ export function resolveThemePlaylist(
   if (customTracks.length === 0) return defaults;
   if (customAudio?.mode === "replace") return customTracks;
   if (customAudio?.mode === "prepend") return [...customTracks, ...defaults];
-  // Default: "append" -> keep iconic default tracks first, then continue seamlessly into uploaded MP3s!
   return [...defaults, ...customTracks];
 }
 
@@ -275,20 +288,6 @@ const CHRISTMAS_MELODY: NoteStep[] = [
   { freq: N.C5, beats: 1.5, chord: [N.E4, N.G4] },
   { freq: N.D5, beats: 0.5 },
   { freq: N.E5, beats: 4, chord: [N.C4, N.G4], perc: "sleigh" },
-  { freq: N.F5, beats: 1, chord: [N.F3, N.A4], perc: "sleigh" },
-  { freq: N.F5, beats: 1 },
-  { freq: N.F5, beats: 1.5, chord: [N.C4, N.F4] },
-  { freq: N.F5, beats: 0.5 },
-  { freq: N.F5, beats: 1, chord: [N.C4, N.G4], perc: "sleigh" },
-  { freq: N.E5, beats: 1 },
-  { freq: N.E5, beats: 1, chord: [N.G3, N.C4] },
-  { freq: N.E5, beats: 0.5 },
-  { freq: N.E5, beats: 0.5 },
-  { freq: N.G5, beats: 1, chord: [N.G3, N.B4], perc: "sleigh" },
-  { freq: N.G5, beats: 1 },
-  { freq: N.F5, beats: 1 },
-  { freq: N.D5, beats: 1 },
-  { freq: N.C5, beats: 4, chord: [N.C4, N.E4, N.G4], perc: "sleigh" },
 ];
 
 const TET_MELODY: NoteStep[] = [
@@ -304,15 +303,6 @@ const TET_MELODY: NoteStep[] = [
   { freq: N.C5, beats: 0.5 },
   { freq: N.D5, beats: 1, chord: [N.E3, N.B3], perc: "woodblock" },
   { freq: N.A4, beats: 1 },
-  { freq: N.A4, beats: 0.5, chord: [N.A3, N.E4], perc: "woodblock" },
-  { freq: N.C5, beats: 0.5 },
-  { freq: N.D5, beats: 1 },
-  { freq: N.E5, beats: 1, chord: [N.C4, N.G4], perc: "woodblock" },
-  { freq: N.G5, beats: 1 },
-  { freq: N.E5, beats: 1.5, chord: [N.A3, N.E4] },
-  { freq: N.D5, beats: 0.5 },
-  { freq: N.C5, beats: 2, chord: [N.A3, N.E4], perc: "woodblock" },
-  { freq: 0, beats: 1 },
 ];
 
 const REUNIFICATION_MELODY: NoteStep[] = [
@@ -324,13 +314,6 @@ const REUNIFICATION_MELODY: NoteStep[] = [
   { freq: N.F5, beats: 1 },
   { freq: N.E5, beats: 1, chord: [N.C3, N.G3] },
   { freq: N.D5, beats: 1 },
-  { freq: N.C5, beats: 1, chord: [N.C3, N.E4], perc: "timpani" },
-  { freq: N.C5, beats: 1 },
-  { freq: N.D5, beats: 1, chord: [N.G3, N.B3] },
-  { freq: N.E5, beats: 1 },
-  { freq: N.E5, beats: 1.5, chord: [N.C3, N.G3], perc: "timpani" },
-  { freq: N.D5, beats: 0.5 },
-  { freq: N.D5, beats: 2, chord: [N.G3, N.B3] },
 ];
 
 const BLACK_FRIDAY_MELODY: NoteStep[] = [
@@ -342,14 +325,6 @@ const BLACK_FRIDAY_MELODY: NoteStep[] = [
   { freq: N.G3, beats: 0.5 },
   { freq: N.D4, beats: 0.5, perc: "hihat" },
   { freq: N.Bb3, beats: 0.5 },
-  { freq: N.Ab3, beats: 0.5, chord: [N.C4, N.Eb4], perc: "hihat" },
-  { freq: N.Eb3, beats: 0.5 },
-  { freq: N.C4, beats: 0.5, perc: "hihat" },
-  { freq: N.G4, beats: 0.5 },
-  { freq: N.G3, beats: 0.5, chord: [N.B3, N.D4], perc: "hihat" },
-  { freq: N.D3, beats: 0.5 },
-  { freq: N.B3, beats: 0.5, perc: "hihat" },
-  { freq: N.F4, beats: 0.5 },
 ];
 
 const VALENTINE_MELODY: NoteStep[] = [
@@ -359,8 +334,6 @@ const VALENTINE_MELODY: NoteStep[] = [
   { freq: N.E5, beats: 0.5 },
   { freq: N.D5, beats: 1 },
   { freq: N.C5, beats: 2, chord: [N.F3, N.A3, N.C4, N.E4] },
-  { freq: N.E5, beats: 1 },
-  { freq: N.D5, beats: 3, chord: [N.G3, N.B3, N.D4, N.F4] },
 ];
 
 const WOMENS_DAY_MELODY: NoteStep[] = [
@@ -388,9 +361,6 @@ const SUMMER_BOSSA_MELODY: NoteStep[] = [
   { freq: N.D5, beats: 0.75 },
   { freq: N.E5, beats: 1.5, chord: [N.C3, N.E3, N.B3], perc: "rimshot" },
   { freq: N.G5, beats: 1, chord: [N.A2, N.G3, N.B3] },
-  { freq: N.Fs5, beats: 0.75, chord: [N.D3, N.A3, N.C4], perc: "rimshot" },
-  { freq: N.E5, beats: 0.75 },
-  { freq: N.D5, beats: 1.5, chord: [N.G3, N.B3, N.F4], perc: "rimshot" },
 ];
 
 const AUTUMN_PIANO_MELODY: NoteStep[] = [
@@ -398,8 +368,6 @@ const AUTUMN_PIANO_MELODY: NoteStep[] = [
   { freq: N.C5, beats: 1 },
   { freq: N.B4, beats: 1, chord: [N.E3, N.B3] },
   { freq: N.A4, beats: 2, chord: [N.F3, N.C4, N.E4] },
-  { freq: N.G4, beats: 1 },
-  { freq: N.A4, beats: 1 },
 ];
 
 const WINTER_ICE_MELODY: NoteStep[] = [
@@ -407,8 +375,6 @@ const WINTER_ICE_MELODY: NoteStep[] = [
   { freq: N.D6, beats: 0.5 },
   { freq: N.C6, beats: 2, chord: [N.F3, N.C4] },
   { freq: N.B5, beats: 1, chord: [N.G3, N.D4] },
-  { freq: N.C6, beats: 1 },
-  { freq: N.E6, beats: 2, chord: [N.C3, N.G3], perc: "wind" },
 ];
 
 const TARGET_VOLUME = 0.42;
@@ -425,9 +391,18 @@ export interface PlaybackSnapshot {
 type PlaybackListener = (state: PlaybackSnapshot) => void;
 
 class FestiveAudioPlayer {
-  private audioCache = new Map<string, HTMLAudioElement>();
-  private audioEl: HTMLAudioElement | null = null;
-  private fadeRaf: number | null = null;
+  private bufferCache = new Map<string, AudioBuffer>();
+  private inflightLoads = new Map<string, Promise<AudioBuffer>>();
+  private activeSource: AudioBufferSourceNode | null = null;
+  private activeGain: GainNode | null = null;
+  private activeSrcUrl: string | null = null;
+  private activeStartedAt = 0;
+  private activeOffset = 0;
+  private pausedOffsets = new Map<string, number>();
+
+  private previewSource: AudioBufferSourceNode | null = null;
+  private previewGain: GainNode | null = null;
+
   private playToken = 0;
   private playbackMode: "idle" | "file" | "synth" = "idle";
 
@@ -489,6 +464,79 @@ class FestiveAudioPlayer {
     return this.ctx;
   }
 
+  /** Fetch opaque `application/octet-stream` bytes & decode into a cached Web Audio AudioBuffer (100% IDM-proof!) */
+  private async loadDecodedBuffer(src: string, ctx: AudioContext): Promise<AudioBuffer> {
+    const cached = this.bufferCache.get(src);
+    if (cached) return cached;
+
+    const pending = this.inflightLoads.get(src);
+    if (pending) return pending;
+
+    const promise = (async () => {
+      const opaqueUrl = toOpaqueAmbienceUrl(src);
+      const res = await fetch(opaqueUrl, { cache: "force-cache" });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const ab = await res.arrayBuffer();
+      const decoded = await ctx.decodeAudioData(ab.slice(0));
+      this.bufferCache.set(src, decoded);
+      return decoded;
+    })();
+
+    this.inflightLoads.set(src, promise);
+    try {
+      return await promise;
+    } finally {
+      this.inflightLoads.delete(src);
+    }
+  }
+
+  private stopActiveBufferSource(immediate: boolean, saveOffset: boolean) {
+    const src = this.activeSource;
+    const gain = this.activeGain;
+    const ctx = this.ctx;
+    const url = this.activeSrcUrl;
+
+    if (saveOffset && src && ctx && url) {
+      const elapsed = Math.max(0, ctx.currentTime - this.activeStartedAt);
+      const dur = src.buffer?.duration || 0;
+      if (dur > 1) {
+        this.pausedOffsets.set(url, (this.activeOffset + elapsed) % dur);
+      }
+    }
+
+    this.activeSource = null;
+    this.activeGain = null;
+    this.activeSrcUrl = null;
+
+    if (!src) return;
+    src.onended = null;
+
+    if (immediate || !gain || !ctx) {
+      try {
+        src.stop();
+      } catch {
+        // already stopped
+      }
+      src.disconnect();
+      gain?.disconnect();
+      return;
+    }
+
+    const now = ctx.currentTime;
+    try {
+      gain.gain.cancelScheduledValues(now);
+      gain.gain.setValueAtTime(Math.max(0.0001, gain.gain.value), now);
+      gain.gain.linearRampToValueAtTime(0.0001, now + 0.22);
+      src.stop(now + 0.24);
+    } catch {
+      try {
+        src.stop();
+      } catch {
+        // ignore
+      }
+    }
+  }
+
   private getScore(theme: CampaignThemeKey): {
     notes: NoteStep[];
     bpm: number;
@@ -518,57 +566,6 @@ class FestiveAudioPlayer {
       default:
         return { notes: AUTUMN_PIANO_MELODY, bpm: 88, instrument: "felt-piano" };
     }
-  }
-
-  private cancelFade() {
-    if (this.fadeRaf !== null && typeof window !== "undefined") {
-      window.cancelAnimationFrame(this.fadeRaf);
-      this.fadeRaf = null;
-    }
-  }
-
-  private fadeVolume(el: HTMLAudioElement, from: number, to: number, durationMs: number, onDone?: () => void) {
-    this.cancelFade();
-    if (typeof window === "undefined" || durationMs <= 0) {
-      el.volume = Math.max(0, Math.min(1, to));
-      onDone?.();
-      return;
-    }
-    const startTs = performance.now();
-    const tick = (now: number) => {
-      const t = Math.min(1, (now - startTs) / durationMs);
-      const eased = 1 - Math.pow(1 - t, 2);
-      const nextVol = from + (to - from) * eased;
-      try {
-        el.volume = Math.max(0, Math.min(1, nextVol));
-      } catch {
-        // ignore iOS read-only volume
-      }
-      if (t < 1) {
-        this.fadeRaf = window.requestAnimationFrame(tick);
-      } else {
-        this.fadeRaf = null;
-        onDone?.();
-      }
-    };
-    this.fadeRaf = window.requestAnimationFrame(tick);
-  }
-
-  private teardownAudioEl(immediate: boolean) {
-    const el = this.audioEl;
-    if (!el) return;
-    this.audioEl = null;
-    el.onended = null;
-    el.onerror = null;
-    if (immediate || el.paused) {
-      this.cancelFade();
-      el.pause();
-      return;
-    }
-    const currentVol = el.volume;
-    this.fadeVolume(el, currentVol, 0, 220, () => {
-      el.pause();
-    });
   }
 
   private clearSynthTimer() {
@@ -848,13 +845,63 @@ class FestiveAudioPlayer {
     });
   }
 
+  /** Admin modal inline preview using the exact same IDM-proof Web Audio pipeline */
+  async previewTrack(url: string, onEnded?: () => void, onError?: () => void) {
+    this.stopPreview();
+    const ctx = this.ensureContext();
+    if (!ctx) {
+      onError?.();
+      return;
+    }
+    try {
+      if (ctx.state === "suspended") await ctx.resume();
+      const buffer = await this.loadDecodedBuffer(url, ctx);
+      const source = ctx.createBufferSource();
+      const gain = ctx.createGain();
+      source.buffer = buffer;
+      gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+      gain.gain.linearRampToValueAtTime(0.5, ctx.currentTime + 0.25);
+      source.connect(gain);
+      gain.connect(ctx.destination);
+      source.onended = () => {
+        if (this.previewSource === source) {
+          this.previewSource = null;
+          this.previewGain = null;
+          onEnded?.();
+        }
+      };
+      this.previewSource = source;
+      this.previewGain = gain;
+      source.start(0);
+    } catch {
+      onError?.();
+    }
+  }
+
+  stopPreview() {
+    const src = this.previewSource;
+    const gain = this.previewGain;
+    this.previewSource = null;
+    this.previewGain = null;
+    if (!src) return;
+    src.onended = null;
+    try {
+      src.stop();
+    } catch {
+      // ignore
+    }
+    src.disconnect();
+    gain?.disconnect();
+  }
+
   private playTrackAt(index: number, resetTime: boolean, failedCount = 0) {
     const token = ++this.playToken;
-    this.teardownAudioEl(true);
+    this.stopActiveBufferSource(true, false);
     this.clearSynthTimer();
 
     const list = this.playlist;
-    if (!list.length || failedCount >= list.length || typeof window === "undefined" || typeof Audio === "undefined") {
+    const ctx = this.ensureContext();
+    if (!list.length || !ctx || failedCount >= list.length) {
       this.startSynthFallback(this.currentTheme, token);
       return;
     }
@@ -862,70 +909,55 @@ class FestiveAudioPlayer {
     const safeIdx = ((index % list.length) + list.length) % list.length;
     this.trackIndex = safeIdx;
     const track = list[safeIdx];
-
-    let audio = this.audioCache.get(track.src);
-    if (!audio) {
-      audio = new Audio(track.src);
-      audio.preload = "auto";
-      this.audioCache.set(track.src, audio);
-    }
-
-    audio.loop = list.length <= 1;
-    if (resetTime) {
-      try {
-        audio.currentTime = 0;
-      } catch {
-        // ignore if metadata not yet loaded
-      }
-    }
-    audio.volume = 0;
-    this.audioEl = audio;
     this.emit();
 
-    let handledFailure = false;
-    const handleTrackFailure = () => {
-      if (handledFailure || token !== this.playToken || !this.playing) return;
-      handledFailure = true;
-      this.audioCache.delete(track.src);
-      if (this.audioEl === audio) {
-        this.teardownAudioEl(true);
-      }
-      // Try next track in playlist; if all tracks fail, fall back cleanly to Web Audio synth
-      if (list.length > 1 && failedCount + 1 < list.length) {
-        this.playTrackAt(safeIdx + 1, true, failedCount + 1);
-      } else {
-        this.startSynthFallback(this.currentTheme, token);
-      }
-    };
+    const resumeOffset = resetTime ? 0 : this.pausedOffsets.get(track.src) ?? 0;
 
-    audio.onerror = handleTrackFailure;
-    audio.onended = () => {
-      if (token !== this.playToken || !this.playing) return;
-      if (this.playlist.length > 1) {
-        this.playTrackAt(this.trackIndex + 1, true, 0);
-      }
-    };
+    this.loadDecodedBuffer(track.src, ctx)
+      .then((buffer) => {
+        if (token !== this.playToken || !this.playing) return;
+        if (ctx.state === "suspended") {
+          ctx.resume().catch(() => {});
+        }
+        const source = ctx.createBufferSource();
+        const gain = ctx.createGain();
+        source.buffer = buffer;
+        source.loop = list.length <= 1;
 
-    const playPromise = audio.play();
-    if (playPromise && typeof playPromise.then === "function") {
-      playPromise
-        .then(() => {
-          if (token !== this.playToken || !this.playing || this.audioEl !== audio) {
-            audio.pause();
-            return;
+        const now = ctx.currentTime;
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(TARGET_VOLUME, now + 0.65);
+
+        source.connect(gain);
+        gain.connect(ctx.destination);
+
+        const safeOffset = buffer.duration > 1 ? resumeOffset % buffer.duration : 0;
+        this.activeSource = source;
+        this.activeGain = gain;
+        this.activeSrcUrl = track.src;
+        this.activeStartedAt = now;
+        this.activeOffset = safeOffset;
+        this.playbackMode = "file";
+
+        source.onended = () => {
+          if (token !== this.playToken || !this.playing || this.activeSource !== source) return;
+          this.pausedOffsets.delete(track.src);
+          if (this.playlist.length > 1) {
+            this.playTrackAt(this.trackIndex + 1, true, 0);
           }
-          this.playbackMode = "file";
-          this.emit();
-          this.fadeVolume(audio, 0, TARGET_VOLUME, 650);
-        })
-        .catch(() => {
-          handleTrackFailure();
-        });
-    } else {
-      this.playbackMode = "file";
-      this.emit();
-      this.fadeVolume(audio, 0, TARGET_VOLUME, 650);
-    }
+        };
+
+        source.start(0, safeOffset);
+        this.emit();
+      })
+      .catch(() => {
+        if (token !== this.playToken || !this.playing) return;
+        if (list.length > 1 && failedCount + 1 < list.length) {
+          this.playTrackAt(safeIdx + 1, true, failedCount + 1);
+        } else {
+          this.startSynthFallback(this.currentTheme, token);
+        }
+      });
   }
 
   start(theme: CampaignThemeKey, customAudio?: CampaignAudioConfigDTO | null) {
@@ -993,7 +1025,7 @@ class FestiveAudioPlayer {
     this.playing = false;
     this.playbackMode = "idle";
     this.clearSynthTimer();
-    this.teardownAudioEl(false);
+    this.stopActiveBufferSource(false, true);
     this.emit();
   }
 
@@ -1004,11 +1036,9 @@ class FestiveAudioPlayer {
   getPlaybackState() {
     return {
       ...this.getSnapshot(),
-      src: this.audioEl?.currentSrc || this.audioEl?.src || null,
-      paused: this.audioEl ? this.audioEl.paused : true,
-      readyState: this.audioEl ? this.audioEl.readyState : 0,
-      duration: this.audioEl ? this.audioEl.duration : 0,
-      volume: this.audioEl ? this.audioEl.volume : 0,
+      src: this.activeSrcUrl,
+      cachedCount: this.bufferCache.size,
+      ctxState: this.ctx?.state ?? "uninitialized",
     };
   }
 }

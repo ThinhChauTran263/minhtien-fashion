@@ -30,7 +30,7 @@ import type {
   CustomAudioTrackDTO,
 } from "@/components/campaign-provider";
 import { broadcastCampaignChange } from "@/components/campaign-provider";
-import { resolveThemePlaylist, THEME_AUDIO_PLAYLISTS } from "@/lib/festive-audio";
+import { festiveAudio, resolveThemePlaylist, THEME_AUDIO_PLAYLISTS } from "@/lib/festive-audio";
 
 const THEME_SWATCHES: Record<
   string,
@@ -74,7 +74,6 @@ export default function AdminCampaignsPage() {
   const [uploadingAudio, setUploadingAudio] = useState(false);
   const [savingAudio, setSavingAudio] = useState(false);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  const previewAudioRef = useRef<HTMLAudioElement | null>(null);
   const audioFileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [editing, setEditing] = useState<any>(null);
@@ -172,10 +171,7 @@ export default function AdminCampaignsPage() {
   };
 
   const stopPreviewAudio = useCallback(() => {
-    if (previewAudioRef.current) {
-      previewAudioRef.current.pause();
-      previewAudioRef.current = null;
-    }
+    festiveAudio.stopPreview();
     setPreviewUrl(null);
   }, []);
 
@@ -186,21 +182,19 @@ export default function AdminCampaignsPage() {
   }, [stopPreviewAudio]);
 
   const togglePreviewTrack = (url: string) => {
-    if (previewUrl === url && previewAudioRef.current) {
+    if (previewUrl === url) {
       stopPreviewAudio();
       return;
     }
-    stopPreviewAudio();
-    const audio = new Audio(url);
-    audio.volume = 0.5;
-    audio.onended = () => setPreviewUrl(null);
-    audio.onerror = () => {
-      toast.error("Không phát thử được file nhạc này");
-      setPreviewUrl(null);
-    };
-    previewAudioRef.current = audio;
     setPreviewUrl(url);
-    audio.play().catch(() => setPreviewUrl(null));
+    void festiveAudio.previewTrack(
+      url,
+      () => setPreviewUrl((cur) => (cur === url ? null : cur)),
+      () => {
+        toast.error("Không phát thử được file nhạc này");
+        setPreviewUrl((cur) => (cur === url ? null : cur));
+      }
+    );
   };
 
   const openAudioModal = (c: any) => {
