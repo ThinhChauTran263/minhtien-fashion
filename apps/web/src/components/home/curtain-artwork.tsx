@@ -17,13 +17,15 @@ export function CurtainDoorArtwork({
 }) {
   const isRight = side === "right";
 
-  // 1 & 2. TẾT NGUYÊN ĐÁN (Song Long Sơn Mài Hoàng Cung) & GIÁNG SINH (Người Tuyết + Xe Tuần Lộc)
+  // 1, 2 & 3. TẾT NGUYÊN ĐÁN, GIÁNG SINH (NOËL) & BLACK FRIDAY (Private Vault)
   // Full-bleed 8K museum-grade artworks split seamlessly down the center seam of the double doors!
-  if (theme === "tet" || theme === "christmas") {
+  if (theme === "tet" || theme === "christmas" || theme === "black-friday") {
     const src =
       theme === "tet"
         ? "/media/campaigns/curtain-tet.webp"
-        : "/media/campaigns/curtain-christmas.webp";
+        : theme === "christmas"
+          ? "/media/campaigns/curtain-christmas.webp"
+          : "/media/campaigns/curtain-black-friday.webp";
 
     return (
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
@@ -190,20 +192,6 @@ export function CurtainDoorArtwork({
                 )}
               </g>
             ))}
-          </g>
-        </svg>
-      </div>
-    );
-  }
-
-  if (theme === "black-friday") {
-    return (
-      <div className="pointer-events-none absolute inset-0 overflow-hidden">
-        <svg viewBox="0 0 600 860" preserveAspectRatio="none" className="h-full w-full">
-          <g transform={isRight ? "translate(600, 0) scale(-1, 1)" : undefined}>
-            <polygon points="0,0 240,0 560,860 280,860" fill="rgba(255,255,255,0.06)" />
-            <polygon points="90,0 150,0 440,860 360,860" fill="rgba(255,255,255,0.09)" />
-            <rect x="24" y="24" width="552" height="812" fill="none" stroke="rgba(255,255,255,0.28)" strokeWidth="1.5" />
           </g>
         </svg>
       </div>

@@ -60,10 +60,10 @@ const RIBBON_THEMES: Record<
     badgeSymbol: "❀",
   },
   "black-friday": {
-    bar: "border-b border-white/20 bg-gradient-to-r from-[#050506] via-[#15171A] to-[#050506] text-white",
-    text: "text-neutral-200 hover:text-white",
-    pill: "border-white/60 bg-white/10 text-white hover:bg-white hover:text-black",
-    icon: "text-neutral-300",
+    bar: "border-b border-[#E8C56C]/45 bg-gradient-to-r from-[#050507] via-[#141418] to-[#050507] text-[#FFFDF7]",
+    text: "text-[#F2ECE0] hover:text-[#F5D88A]",
+    pill: "border-[#E8C56C]/80 bg-[#E8C56C]/15 text-[#F5D88A] hover:bg-[#E8C56C] hover:text-[#08080A]",
+    icon: "text-[#F0CF7A]",
     badgeSymbol: "◆",
   },
   spring: {

@@ -6,7 +6,9 @@ import { Check, Copy, Music, Sparkles, Volume2, EyeOff } from "lucide-react";
 import { toast } from "sonner";
 import { useCampaign, type CampaignThemeKey } from "@/components/campaign-provider";
 import { festiveAudio } from "@/lib/festive-audio";
+import { savePreferredVoucher } from "@/components/layout/campaign-ribbon";
 import {
+  BlackFridayVipCardMascot,
   ChristmasFairyLights,
   ChristmasReindeerSleigh,
   ChristmasTeddyMascot,
@@ -61,7 +63,7 @@ function getThemeAudioLabel(theme: CampaignThemeKey, isEn: boolean): string {
     case "winter":
       return isEn ? "Winter Celesta" : "Âm hưởng Mùa Đông";
     case "black-friday":
-      return isEn ? "Archive Pulse" : "Nhạc Private Sale";
+      return isEn ? "Black Friday Pulse" : "Nhạc Black Friday";
     default:
       return isEn ? "Atelier Ambience" : "Nhạc Nhà Mốt";
   }
@@ -257,8 +259,9 @@ function getParticleCount(theme: CampaignThemeKey, isMobile: boolean): number {
     case "womens-day":
       return Math.round(42 * scale);
     case "summer":
-    case "black-friday":
       return Math.round(34 * scale);
+    case "black-friday":
+      return Math.round(48 * scale);
     default:
       return 0;
   }
@@ -480,13 +483,16 @@ export function SeasonalAmbientLayer() {
     const palette =
       theme === "tet"
         ? ["#FFD966", "#FF6B6B", "#FFF4C2", "#E4B547"]
-        : ["#FFFFFF", "#F5D786", "#E63946", "#A8DADC"];
+        : theme === "black-friday"
+          ? ["#F5D88A", "#FFFFFF", "#E2E8F0", "#C89B3C"]
+          : ["#FFFFFF", "#F5D786", "#E63946", "#A8DADC"];
     triggerSparkBurst(e.clientX, e.clientY, palette);
     setMascotOpen((prev) => !prev);
   };
 
   const handleCopyVoucher = async () => {
     try {
+      savePreferredVoucher(voucherCode);
       await navigator.clipboard.writeText(voucherCode);
       sessionStorage.setItem("mtf_pending_voucher", voucherCode);
       setCopied(true);
@@ -536,26 +542,34 @@ export function SeasonalAmbientLayer() {
 
       {/* 4. Interactive Luxury Festive Corner Dock (cleared above Hero Cinema HUD & mobile BottomNav) */}
       <div className="fixed bottom-[86px] left-3 z-[65] flex flex-col items-start gap-2 md:bottom-[92px] md:left-6">
-        {/* Popover Gift Card when clicking the Christmas Teddy Bear or Tết Bao Lì Xì */}
-        {mascotOpen && (theme === "christmas" || theme === "tet") && (
+        {/* Popover Gift Card when clicking Christmas Bear, Tết Bao Lì Xì, or Black Friday VIP Card */}
+        {mascotOpen && (theme === "christmas" || theme === "tet" || theme === "black-friday") && (
           <div className="mb-1 w-64 rounded-[3px] border border-bronze/40 bg-surface/95 p-3.5 text-fg shadow-xl backdrop-blur-xl">
             <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-bronze">
               {theme === "christmas"
                 ? isEn
                   ? "Noël Gift Concierge"
                   : "Quà Tặng Giáng Sinh"
-                : isEn
-                  ? "Tết Lucky Red Envelope"
-                  : "Lì Xì Khai Xuân Nhà Mốt"}
+                : theme === "tet"
+                  ? isEn
+                    ? "Tết Lucky Red Envelope"
+                    : "Lì Xì Khai Xuân Nhà Mốt"
+                  : isEn
+                    ? "Black Friday · Private Vault"
+                    : "Thẻ Đen Black Friday · -20%"}
             </p>
             <p className="mt-1 font-serif text-sm leading-snug text-fg">
               {theme === "christmas"
                 ? isEn
                   ? "Wishing you a warm & refined Christmas from Minh Tiến Atelier."
                   : "Chúc quý khách mùa Giáng Sinh an lành cùng đặc quyền từ Minh Tiến."
-                : isEn
-                  ? "Wishing you prosperity & elegance this Lunar New Year."
-                  : "Khai xuân An Khang Thịnh Vượng — Nhận ngay lộc ưu đãi đầu năm."}
+                : theme === "tet"
+                  ? isEn
+                    ? "Wishing you prosperity & elegance this Lunar New Year."
+                    : "Khai xuân An Khang Thịnh Vượng — Nhận ngay lộc ưu đãi đầu năm."
+                  : isEn
+                    ? "Exclusive Private Vault access — enjoy 20% off signature pieces on orders from 500K."
+                    : "Đặc quyền tuần lễ Black Friday — giảm ngay 20% các thiết kế biểu tượng cho đơn từ 500K."}
             </p>
             <button
               type="button"
@@ -572,8 +586,8 @@ export function SeasonalAmbientLayer() {
         )}
 
         <div className="flex items-end gap-2">
-          {/* Interactive Festive Mascot: Luxury Christmas Bear (Noël) or Lucky Red Envelope (Tết) */}
-          {fxEnabled && (theme === "christmas" || theme === "tet") && (
+          {/* Interactive Festive Mascot: Christmas Bear (Noël), Lucky Envelope (Tết), or VIP Black Card (Black Friday) */}
+          {fxEnabled && (theme === "christmas" || theme === "tet" || theme === "black-friday") && (
             <button
               type="button"
               onClick={handleMascotClick}
@@ -582,9 +596,13 @@ export function SeasonalAmbientLayer() {
                   ? isEn
                     ? "Click the Christmas Bear for a Noël gift!"
                     : "Bấm vào Gấu Bông Noel để nhận quà Giáng Sinh!"
-                  : isEn
-                    ? "Open your Tết Lucky Envelope!"
-                    : "Mở Bao Lì Xì Khai Xuân!"
+                  : theme === "tet"
+                    ? isEn
+                      ? "Open your Tết Lucky Envelope!"
+                      : "Mở Bao Lì Xì Khai Xuân!"
+                    : isEn
+                      ? "Unlock your Black Friday -20% VIP Vault Pass!"
+                      : "Mở Thẻ Đen Black Friday nhận mã giảm 20%!"
               }
               className="group relative flex flex-col items-center transition-transform duration-300 hover:-translate-y-1 active:scale-95"
             >
@@ -600,17 +618,23 @@ export function SeasonalAmbientLayer() {
                 ) : (
                   <ChristmasTeddyMascot className="h-20 w-20 drop-shadow-[0_8px_16px_rgba(0,0,0,0.28)] sm:h-24 sm:w-24" />
                 )
-              ) : (
+              ) : theme === "tet" ? (
                 <TetLuckyEnvelopeMascot className="h-20 w-16 drop-shadow-[0_8px_16px_rgba(148,34,28,0.38)] sm:h-24 sm:w-20" />
+              ) : (
+                <BlackFridayVipCardMascot className="h-[72px] w-24 drop-shadow-[0_10px_20px_rgba(0,0,0,0.55)] sm:h-20 sm:w-28" />
               )}
               <span className="-mt-1.5 rounded-full border border-bronze/50 bg-surface/95 px-2 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-[0.14em] text-bronze shadow-sm backdrop-blur-md">
                 {theme === "christmas"
                   ? isEn
                     ? "Noël Gift"
                     : "Quà Noel"
-                  : isEn
-                    ? "Lì Xì"
-                    : "Mở Lì Xì"}
+                  : theme === "tet"
+                    ? isEn
+                      ? "Lì Xì"
+                      : "Mở Lì Xì"
+                    : isEn
+                      ? "VIP -20%"
+                      : "Thẻ Đen -20%"}
               </span>
             </button>
           )}

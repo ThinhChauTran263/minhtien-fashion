@@ -550,6 +550,55 @@ export function TetLuckyEnvelopeMascot({ className = "h-20 w-16" }: { className?
   );
 }
 
+/** Luxury Obsidian & Champagne-Gold VIP Private Vault Card for Black Friday (-20%) */
+export function BlackFridayVipCardMascot({ className = "h-20 w-24" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 116 92" aria-hidden="true" className={className}>
+      <defs>
+        <linearGradient id="mtf-bf-card" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor="#1B1D24" />
+          <stop offset="48%" stopColor="#0A0B0E" />
+          <stop offset="100%" stopColor="#171512" />
+        </linearGradient>
+        <linearGradient id="mtf-bf-gold" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor="#FFF2BF" />
+          <stop offset="50%" stopColor="#E5BE5C" />
+          <stop offset="100%" stopColor="#9C7321" />
+        </linearGradient>
+        <linearGradient id="mtf-bf-sheen" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor="rgba(255,244,200,0)" />
+          <stop offset="48%" stopColor="rgba(255,244,200,0.22)" />
+          <stop offset="56%" stopColor="rgba(255,244,200,0)" />
+        </linearGradient>
+      </defs>
+      {/* Ground shadow */}
+      <ellipse cx="58" cy="86" rx="44" ry="5" fill="rgba(0,0,0,0.34)" />
+      {/* Tilted back shadow card for layered VIP invitation look */}
+      <g transform="translate(58, 46) rotate(-7) translate(-50, -32)">
+        <rect x="0" y="0" width="96" height="62" rx="6" fill="#070709" stroke="rgba(232,197,108,0.4)" strokeWidth="1.2" />
+      </g>
+      {/* Front embossed Obsidian & Gold VIP Black Card */}
+      <g transform="translate(58, 46) rotate(4) translate(-48, -31)">
+        <rect x="0" y="0" width="96" height="62" rx="6" fill="url(#mtf-bf-card)" stroke="url(#mtf-bf-gold)" strokeWidth="1.8" />
+        <rect x="5" y="5" width="86" height="52" rx="3" fill="none" stroke="rgba(232,197,108,0.45)" strokeWidth="0.9" />
+        {/* Metallic sheen diagonal */}
+        <rect x="0" y="0" width="96" height="62" rx="6" fill="url(#mtf-bf-sheen)" />
+        {/* Gold EMV-style atelier crest chip */}
+        <rect x="11" y="13" width="16" height="12" rx="2" fill="url(#mtf-bf-gold)" opacity="0.92" />
+        <path d="M11,19 L27,19 M19,13 L19,25" stroke="#3D2B08" strokeWidth="0.8" opacity="0.65" />
+        {/* Art Deco Diamond Emblem */}
+        <path d="M76,12 L81,18 L76,24 L71,18 Z" fill="url(#mtf-bf-gold)" />
+        <text x="48" y="39" textAnchor="middle" fill="#FFF3C8" fontSize="8.6" fontWeight="700" letterSpacing="1.1">
+          BLACK FRIDAY
+        </text>
+        <text x="48" y="50" textAnchor="middle" fill="#E5BE5C" fontSize="6.4" fontWeight="600" letterSpacing="1.3">
+          VIP VAULT · -20%
+        </text>
+      </g>
+    </svg>
+  );
+}
+
 /** Tailored Illustrated Corner Scenography for Valentine, 8/3, Black Friday, and the 4 Seasons */
 export function SeasonalCornerVignette({
   theme,
@@ -735,19 +784,34 @@ export function SeasonalCornerVignette({
     );
   }
 
-  // Black Friday: Architectural Sweeping Platinum Gallery Spotlight Beams
+  // Black Friday: Architectural Obsidian-Gold Art Deco Vault Corner + Sweeping Runway Spotlights
   if (theme === "black-friday") {
     return (
       <svg viewBox="0 0 280 240" aria-hidden="true" className={`pointer-events-none h-44 w-52 sm:h-56 sm:w-64 ${flip}`}>
         <defs>
-          <linearGradient id={`mtf-beam-${side}`} x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="rgba(226, 232, 240, 0.34)" />
-            <stop offset="65%" stopColor="rgba(226, 232, 240, 0.08)" />
+          <linearGradient id={`mtf-bf-beam-${side}`} x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="rgba(240, 207, 122, 0.34)" />
+            <stop offset="55%" stopColor="rgba(226, 232, 240, 0.12)" />
             <stop offset="100%" stopColor="rgba(226, 232, 240, 0)" />
           </linearGradient>
+          <linearGradient id={`mtf-bf-line-${side}`} x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#FFF0B8" />
+            <stop offset="55%" stopColor="#E4B852" />
+            <stop offset="100%" stopColor="rgba(228,184,82,0)" />
+          </linearGradient>
         </defs>
-        <polygon points="0,0 130,0 260,220 120,240" fill={`url(#mtf-beam-${side})`} />
-        <polygon points="0,0 45,0 165,240 60,240" fill={`url(#mtf-beam-${side})`} opacity="0.65" />
+        <polygon points="0,0 135,0 265,220 120,240" fill={`url(#mtf-bf-beam-${side})`} />
+        <polygon points="0,0 48,0 170,240 62,240" fill={`url(#mtf-bf-beam-${side})`} opacity="0.6" />
+        {/* Sharp Art Deco Champagne-Gold Corner Filigree */}
+        <path
+          d="M14,140 L14,14 L156,14 M24,112 L24,24 L126,24"
+          fill="none"
+          stroke={`url(#mtf-bf-line-${side})`}
+          strokeWidth="1.8"
+          opacity="0.78"
+        />
+        <path d="M24,24 L46,46 M38,14 L24,28" stroke="#F0CF7A" strokeWidth="1.2" opacity="0.65" />
+        <polygon points="24,24 32,16 40,24 32,32" fill="#F0CF7A" opacity="0.9" />
       </svg>
     );
   }
