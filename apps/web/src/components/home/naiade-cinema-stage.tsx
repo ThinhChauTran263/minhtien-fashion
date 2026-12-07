@@ -230,11 +230,11 @@ const DESKTOP_SLOTS = [
 ] as const;
 
 const MOBILE_SLOTS = [
-  { leftPct: 44, bottomPct: 13, scale: 1.0, opacity: 1, blurPx: 0, zIndex: 35 },
-  { leftPct: 84, bottomPct: 19, scale: 0.68, opacity: 0.84, blurPx: 0.8, zIndex: 28 },
-  { leftPct: 108, bottomPct: 24, scale: 0.5, opacity: 0.36, blurPx: 2.5, zIndex: 22 },
-  { leftPct: 118, bottomPct: 27, scale: 0.38, opacity: 0, blurPx: 4, zIndex: 16 },
-  { leftPct: 124, bottomPct: 30, scale: 0.3, opacity: 0, blurPx: 5, zIndex: 10 },
+  { leftPct: 38, bottomPct: 21, scale: 1.0, opacity: 1, blurPx: 0, zIndex: 35 },
+  { leftPct: 79, bottomPct: 26, scale: 0.66, opacity: 0.84, blurPx: 0.8, zIndex: 28 },
+  { leftPct: 106, bottomPct: 30, scale: 0.48, opacity: 0.34, blurPx: 2.5, zIndex: 22 },
+  { leftPct: 118, bottomPct: 32, scale: 0.36, opacity: 0, blurPx: 4, zIndex: 16 },
+  { leftPct: 124, bottomPct: 34, scale: 0.28, opacity: 0, blurPx: 5, zIndex: 10 },
 ] as const;
 
 const VISIBLE_SLOTS = 5;
@@ -679,14 +679,14 @@ export function NaiadeCinemaStage({ products }: NaiadeCinemaStageProps) {
               : "radial-gradient(68% 72% at 38% 46%, #FAF7F1 0%, #EFEAE0 56%, #E5DFD3 100%)",
           }}
         >
-          {/* Subtle Architectural Studio Cyclorama Floor Horizon */}
+          {/* Subtle Architectural Studio Cyclorama Floor Horizon + Mobile Legibility Scrim */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 bottom-0 h-[26%]"
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-[36%] sm:h-[26%]"
             style={{
               background: isDark
-                ? "linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.35) 100%)"
-                : "linear-gradient(180deg, transparent 0%, rgba(182, 170, 150, 0.22) 100%)",
+                ? "linear-gradient(180deg, transparent 0%, rgba(10, 10, 11, 0.72) 62%, rgba(10, 10, 11, 0.92) 100%)"
+                : "linear-gradient(180deg, transparent 0%, rgba(238, 233, 223, 0.78) 62%, rgba(232, 226, 214, 0.94) 100%)",
             }}
           />
 
@@ -747,7 +747,7 @@ export function NaiadeCinemaStage({ products }: NaiadeCinemaStageProps) {
                     }}
                     className={cn(
                       "absolute will-change-transform",
-                      "h-[82%] w-[46vh] max-w-[390px] sm:h-[85%] lg:h-[86%]",
+                      "h-[68%] w-[44vh] max-w-[360px] sm:h-[85%] sm:w-[46vh] sm:max-w-[390px] lg:h-[86%]",
                       isClickableBack ? "cursor-pointer" : "pointer-events-none"
                     )}
                   >
@@ -778,13 +778,13 @@ export function NaiadeCinemaStage({ products }: NaiadeCinemaStageProps) {
             </AnimatePresence>
           </div>
 
-          {/* Bottom-Center Minimal Circular Glide Arrows (dead center flush at bottom edge) */}
-          <div className="absolute bottom-3.5 left-1/2 z-40 flex -translate-x-1/2 items-center gap-2 sm:bottom-5">
+          {/* Minimal Circular Glide Arrows (bottom-left on < sm mobile to never collide with signature; dead-center flush at bottom edge on sm+/desktop) */}
+          <div className="absolute bottom-4 left-4 z-40 flex items-center gap-2 sm:bottom-5 sm:left-1/2 sm:-translate-x-1/2">
             <button
               type="button"
               onClick={() => stepBy(-1)}
               aria-label={locale === "en" ? "Previous look" : "Bộ phối trước"}
-              className="flex h-10 w-10 items-center justify-center rounded-full border border-line-strong bg-canvas/75 text-fg backdrop-blur-sm transition-[border-color,transform,opacity] duration-200 hover:border-fg active:scale-95"
+              className="flex h-10 w-10 items-center justify-center rounded-full border border-line-strong bg-canvas/85 text-fg backdrop-blur-sm transition-[border-color,transform,opacity] duration-200 hover:border-fg active:scale-95"
             >
               <ChevronLeft className="h-4 w-4 stroke-[1.5]" aria-hidden="true" />
             </button>
@@ -792,14 +792,14 @@ export function NaiadeCinemaStage({ products }: NaiadeCinemaStageProps) {
               type="button"
               onClick={() => stepBy(1)}
               aria-label={locale === "en" ? "Next look" : "Bộ phối tiếp theo"}
-              className="flex h-10 w-10 items-center justify-center rounded-full border border-line-strong bg-canvas/75 text-fg backdrop-blur-sm transition-[border-color,transform,opacity] duration-200 hover:border-fg active:scale-95"
+              className="flex h-10 w-10 items-center justify-center rounded-full border border-line-strong bg-canvas/85 text-fg backdrop-blur-sm transition-[border-color,transform,opacity] duration-200 hover:border-fg active:scale-95"
             >
               <ChevronRight className="h-4 w-4 stroke-[1.5]" aria-hidden="true" />
             </button>
           </div>
 
           {/* Bottom-Right Odaline Look Signature + Shop The Look CTA */}
-          <div className="absolute bottom-6 right-5 z-40 text-right sm:bottom-9 sm:right-10">
+          <div className="absolute bottom-4 right-4 z-40 max-w-[58%] text-right sm:bottom-9 sm:right-10 sm:max-w-none">
             <AnimatePresence mode="wait">
               <motion.div
                 key={currentLook.id}
@@ -808,21 +808,21 @@ export function NaiadeCinemaStage({ products }: NaiadeCinemaStageProps) {
                 exit={{ opacity: 0, y: -6 }}
                 transition={{ duration: 0.25 }}
               >
-                <p className="font-display text-lg italic text-fg-secondary sm:text-xl">
+                <p className="truncate font-display text-sm italic text-fg-secondary sm:text-xl">
                   {locale === "en" ? currentLook.subtitleEn : currentLook.subtitleVi}
                 </p>
-                <p className="mt-0.5 font-display text-3xl font-normal uppercase tracking-[0.14em] text-fg tabular-nums sm:text-4xl">
+                <p className="mt-0.5 font-display text-2xl font-normal uppercase tracking-[0.12em] text-fg tabular-nums sm:text-4xl sm:tracking-[0.14em]">
                   {locale === "en" ? "LOOK" : "BỘ PHỐI"} {currentLook.number}
                 </p>
               </motion.div>
             </AnimatePresence>
 
             {leadPiece && (
-              <div className="mt-2.5 flex items-center justify-end gap-4">
+              <div className="mt-1.5 flex items-center justify-end gap-4 sm:mt-2.5">
                 <button
                   type="button"
                   onClick={() => openQuickView(leadPiece.slug)}
-                  className="luxury-link min-h-[36px] font-mono text-[11px] uppercase tracking-[0.2em]"
+                  className="luxury-link min-h-[34px] font-mono text-[10px] uppercase tracking-[0.16em] sm:min-h-[36px] sm:text-[11px] sm:tracking-[0.2em]"
                 >
                   {locale === "en" ? "Shop The Look" : "Mua Trọn Bộ Này"}
                 </button>
@@ -833,7 +833,7 @@ export function NaiadeCinemaStage({ products }: NaiadeCinemaStageProps) {
             <div
               role="tablist"
               aria-label={locale === "en" ? "Runway looks" : "Chọn bộ trình diễn"}
-              className="mt-3 flex items-center justify-end gap-1.5"
+              className="mt-1.5 flex items-center justify-end gap-1 sm:mt-3 sm:gap-1.5"
             >
               {RUNWAY_LOOKS.map((look, idx) => {
                 const active = idx === activeLookIdx;

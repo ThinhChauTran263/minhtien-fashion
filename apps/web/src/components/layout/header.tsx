@@ -106,18 +106,18 @@ export function Header() {
               : "border-b border-line/60 bg-canvas/90 backdrop-blur-lg"
         )}
       >
-        <div className="mx-auto grid h-16 max-w-wide grid-cols-[1fr_auto_1fr] items-center gap-1.5 px-2.5 sm:gap-2 sm:px-6 md:h-20">
+        <div className="mx-auto grid h-16 max-w-wide grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1 px-2 sm:gap-2 sm:px-6 md:h-20">
           {/* Left column: Atelier Menu + Search + subtle XL category links */}
-          <div className="flex items-center gap-1 sm:gap-2">
+          <div className="flex min-w-0 items-center gap-0.5 sm:gap-2">
             <button
               type="button"
               onClick={() => setDrawerOpen(true)}
               aria-label={tc("openMenu")}
               aria-expanded={drawerOpen}
-              className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-2 rounded-[2px] px-2 text-fg transition-[color,opacity,transform] duration-150 ease-out-ui active:scale-95 [@media(hover:hover)_and_(pointer:fine)]:hover:opacity-65"
+              className="inline-flex min-h-[44px] min-w-[38px] shrink-0 items-center justify-center gap-2 rounded-[2px] px-1.5 text-fg transition-[color,opacity,transform] duration-150 ease-out-ui active:scale-95 sm:min-w-[44px] sm:px-2 [@media(hover:hover)_and_(pointer:fine)]:hover:opacity-65"
             >
               <Menu className="h-[18px] w-[18px] stroke-[1.6]" aria-hidden="true" />
-              <span className="hidden font-mono text-[11px] uppercase tracking-[0.18em] md:inline">
+              <span className="hidden font-mono text-[11px] uppercase tracking-[0.18em] md:inline xl:hidden 2xl:inline">
                 {locale === "en" ? "Menu" : "Danh mục"}
               </span>
             </button>
@@ -127,13 +127,13 @@ export function Header() {
               onClick={() => setCommandPaletteOpen(true)}
               aria-label={t("search")}
               title={t("search")}
-              className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-[2px] text-fg transition-[color,opacity,transform] duration-150 ease-out-ui active:scale-95 [@media(hover:hover)_and_(pointer:fine)]:hover:opacity-65"
+              className="inline-flex min-h-[44px] min-w-[38px] shrink-0 items-center justify-center rounded-[2px] text-fg transition-[color,opacity,transform] duration-150 ease-out-ui active:scale-95 sm:min-w-[44px] [@media(hover:hover)_and_(pointer:fine)]:hover:opacity-65"
             >
               <Search className="h-[18px] w-[18px] stroke-[1.6]" aria-hidden="true" />
             </button>
 
             <nav
-              className="hidden items-center gap-1 pl-2 xl:flex"
+              className="hidden items-center gap-0.5 pl-1 xl:flex 2xl:gap-1 2xl:pl-2"
               aria-label={tc("mainNav")}
             >
               {topLinks.map((item) => {
@@ -146,7 +146,7 @@ export function Header() {
                     href={item.href}
                     aria-current={active ? "page" : undefined}
                     className={cn(
-                      "inline-flex min-h-[44px] shrink-0 items-center whitespace-nowrap px-2.5 text-[11px] font-medium uppercase tracking-[0.14em] transition-colors duration-150",
+                      "inline-flex min-h-[44px] shrink-0 items-center whitespace-nowrap px-2 text-[10.5px] font-medium uppercase tracking-[0.11em] transition-colors duration-150 2xl:px-2.5 2xl:text-[11px] 2xl:tracking-[0.14em]",
                       active
                         ? "text-fg underline decoration-bronze underline-offset-[6px]"
                         : "text-fg-secondary [@media(hover:hover)_and_(pointer:fine)]:hover:text-fg"
@@ -171,9 +171,9 @@ export function Header() {
           </Link>
 
           {/* Right column: Balanced Desktop Links (xl+) + ThemeToggle + Language + Account + Bag */}
-          <div className="flex items-center justify-end gap-0.5 sm:gap-1.5">
+          <div className="flex min-w-0 items-center justify-end gap-0 sm:gap-1.5">
             <nav
-              className="hidden items-center gap-1 pr-2 xl:flex"
+              className="hidden items-center gap-0.5 pr-1 xl:flex 2xl:gap-1 2xl:pr-2"
               aria-label={locale === "en" ? "Atelier & journal" : "Dịch vụ & tạp chí"}
             >
               {rightLinks.map((item) => {
@@ -186,7 +186,7 @@ export function Header() {
                     href={item.href}
                     aria-current={active ? "page" : undefined}
                     className={cn(
-                      "inline-flex min-h-[44px] shrink-0 items-center whitespace-nowrap px-2.5 text-[11px] font-medium uppercase tracking-[0.14em] transition-colors duration-150",
+                      "inline-flex min-h-[44px] shrink-0 items-center whitespace-nowrap px-2 text-[10.5px] font-medium uppercase tracking-[0.11em] transition-colors duration-150 2xl:px-2.5 2xl:text-[11px] 2xl:tracking-[0.14em]",
                       active
                         ? "text-fg underline decoration-bronze underline-offset-[6px]"
                         : "text-fg-secondary [@media(hover:hover)_and_(pointer:fine)]:hover:text-fg"
@@ -209,7 +209,7 @@ export function Header() {
                 href="/account"
                 title={user?.name || t("account")}
                 aria-label={t("account")}
-                className="relative flex min-h-[44px] min-w-[40px] shrink-0 items-center justify-center rounded-[2px] text-fg transition-[opacity,transform] duration-150 ease-out-ui active:scale-95 sm:min-w-[44px] [@media(hover:hover)_and_(pointer:fine)]:hover:opacity-65"
+                className="relative flex min-h-[44px] min-w-[36px] shrink-0 items-center justify-center rounded-[2px] text-fg transition-[opacity,transform] duration-150 ease-out-ui active:scale-95 sm:min-w-[44px] [@media(hover:hover)_and_(pointer:fine)]:hover:opacity-65"
               >
                 {user?.avatar ? (
                   // eslint-disable-next-line @next/next/no-img-element -- external avatar thumbnail
@@ -223,7 +223,7 @@ export function Header() {
                 )}
                 <span
                   aria-hidden="true"
-                  className="absolute right-2 top-2.5 h-1.5 w-1.5 rounded-full bg-bronze"
+                  className="absolute right-1.5 top-2.5 h-1.5 w-1.5 rounded-full bg-bronze sm:right-2"
                 />
               </Link>
             ) : (
@@ -231,7 +231,7 @@ export function Header() {
                 href="/login"
                 title={t("login")}
                 aria-label={t("login")}
-                className="flex min-h-[44px] min-w-[40px] shrink-0 items-center justify-center rounded-[2px] text-fg transition-[opacity,transform] duration-150 ease-out-ui active:scale-95 sm:min-w-[44px] [@media(hover:hover)_and_(pointer:fine)]:hover:opacity-65"
+                className="flex min-h-[44px] min-w-[36px] shrink-0 items-center justify-center rounded-[2px] text-fg transition-[opacity,transform] duration-150 ease-out-ui active:scale-95 sm:min-w-[44px] [@media(hover:hover)_and_(pointer:fine)]:hover:opacity-65"
               >
                 <User className="h-[18px] w-[18px] stroke-[1.6]" aria-hidden="true" />
               </Link>
@@ -241,7 +241,7 @@ export function Header() {
               type="button"
               onClick={openCartDrawer}
               aria-label={t("cart")}
-              className="relative flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-[2px] text-fg transition-[opacity,transform] duration-150 ease-out-ui active:scale-95 [@media(hover:hover)_and_(pointer:fine)]:hover:opacity-65"
+              className="relative flex min-h-[44px] min-w-[36px] shrink-0 items-center justify-center rounded-[2px] text-fg transition-[opacity,transform] duration-150 ease-out-ui active:scale-95 sm:min-w-[44px] [@media(hover:hover)_and_(pointer:fine)]:hover:opacity-65"
             >
               <ShoppingBag className="h-[18px] w-[18px] stroke-[1.6]" aria-hidden="true" />
               {mounted && cartCount > 0 && (

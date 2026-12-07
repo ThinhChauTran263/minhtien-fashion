@@ -39,7 +39,7 @@ export function ThemeToggle({ className, showLabel = false }: ThemeToggleProps) 
       aria-pressed={isDark}
       title={label}
       className={cn(
-        "flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-2 rounded-full text-fg transition-[color,opacity,transform] duration-150 ease-out-ui active:scale-95 [@media(hover:hover)_and_(pointer:fine)]:hover:opacity-65",
+        "flex min-h-[44px] min-w-[36px] shrink-0 items-center justify-center gap-2 rounded-full text-fg transition-[color,opacity,transform] duration-150 ease-out-ui active:scale-95 sm:min-w-[44px] [@media(hover:hover)_and_(pointer:fine)]:hover:opacity-65",
         showLabel && "px-4 border border-line",
         className
       )}

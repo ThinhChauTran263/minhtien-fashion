@@ -152,12 +152,12 @@ export function NoirHero({
         {/* Refined Lower-Third Readability Scrim (stronger on <md over portrait) */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 bottom-0 h-[78%] bg-gradient-to-t from-canvas via-canvas/80 to-transparent md:h-[62%] md:via-canvas/60"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-[80%] bg-gradient-to-t from-canvas via-canvas/88 to-transparent md:h-[62%] md:via-canvas/60"
         />
       </div>
 
-      {/* Centered Lower-Third Dior / YSL Typography + Cinema HUD (pb-[84px] clears mobile BottomNav) */}
-      <div className="container-page relative z-10 flex w-full flex-col items-center pb-[84px] pt-24 text-center md:pb-12 md:pt-32">
+      {/* Centered Lower-Third Dior / YSL Typography + Cinema HUD (pb-[76px] clears mobile BottomNav) */}
+      <div className="container-page relative z-10 flex w-full flex-col items-center pb-[76px] pt-24 text-center md:pb-12 md:pt-32">
         <p className="font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-fg-secondary sm:text-[11px] sm:tracking-[0.26em]">
           {locale === "en"
             ? "MAISON MINH TIEN · CAMPAIGN FILM 2026"
@@ -197,15 +197,15 @@ export function NoirHero({
         </div>
 
         {/* Restrained Bottom Cinema HUD */}
-        <div className="mt-5 flex w-full flex-col gap-3 border-t border-line pt-3 text-left sm:mt-8 sm:pt-4 md:flex-row md:items-center md:justify-between">
+        <div className="mt-5 flex w-full flex-row items-center justify-between gap-3 border-t border-line pt-3 text-left sm:mt-8 sm:pt-4">
           {/* Bottom-left: 01 / 04 readout + chapter title + 4 hairline progress bars */}
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-5">
-            <div className="flex items-center gap-3 font-mono text-xs tabular-nums">
+          <div className="flex min-w-0 flex-col gap-1 sm:flex-row sm:items-center sm:gap-5">
+            <div className="flex items-center gap-2 font-mono text-[11px] tabular-nums sm:gap-3 sm:text-xs">
               <span className="font-semibold text-fg">
                 {activeScene.code} / {String(totalScenes).padStart(2, "0")}
               </span>
               <span className="text-bronze">·</span>
-              <span className="uppercase tracking-[0.2em] text-fg-secondary">
+              <span className="truncate uppercase tracking-[0.16em] text-fg-secondary sm:tracking-[0.2em]">
                 {locale === "en"
                   ? activeScene.title
                   : SCENE_LABELS_VI[activeScene.id] ?? activeScene.title}
@@ -215,7 +215,7 @@ export function NoirHero({
             <div
               role="tablist"
               aria-label={locale === "en" ? "Film chapters" : "Chương phim"}
-              className="flex items-center gap-2"
+              className="flex items-center gap-1.5 sm:gap-2"
             >
               {COUTURE_FILM_SCENES.map((scene, idx) => {
                 const isActive = idx === activeSceneIdx;
@@ -228,7 +228,7 @@ export function NoirHero({
                     aria-selected={isActive}
                     aria-label={`${scene.code} · ${scene.title}`}
                     onClick={() => setActiveSceneIdx(idx)}
-                    className="group flex min-h-[44px] w-12 items-center sm:w-14"
+                    className="group flex min-h-[32px] w-7 items-center sm:min-h-[44px] sm:w-14"
                   >
                     <span className="relative block h-[2px] w-full overflow-hidden bg-line">
                       <motion.span
@@ -267,12 +267,12 @@ export function NoirHero({
           </div>
 
           {/* Bottom-right: Full Film Theater Lightbox */}
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             <button
               type="button"
               data-testid="hero-full-film-btn"
               onClick={() => setLightboxOpen(true)}
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-[2px] border border-cta bg-cta px-4 font-mono text-[11px] font-medium uppercase tracking-[0.16em] text-cta-fg transition-opacity hover:opacity-90"
+              className="inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-[2px] border border-cta bg-cta px-3 font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-cta-fg transition-opacity hover:opacity-90 sm:min-h-[44px] sm:gap-2 sm:px-4 sm:text-[11px] sm:tracking-[0.16em]"
             >
               <Film className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{locale === "en" ? "Watch Full Film" : "Xem Trọn Phim"}</span>
