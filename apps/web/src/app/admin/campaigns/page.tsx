@@ -7,6 +7,7 @@ import {
   Check,
   ExternalLink,
   Pencil,
+  RotateCcw,
   Sparkles,
   TicketPercent,
   Wand2,
@@ -202,6 +203,20 @@ export default function AdminCampaignsPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2 lg:justify-end">
+          <button
+            type="button"
+            disabled={switching}
+            onClick={() => activateManualPreset("classic", "Maison Classic · Nguyên Bản")}
+            className={cn(
+              "inline-flex min-h-[42px] items-center gap-2 rounded-[2px] border px-4 font-mono text-xs uppercase tracking-[0.14em] transition-colors",
+              mode === "MANUAL" && activeCampaign?.slug === "classic"
+                ? "border-cta bg-cta text-cta-fg"
+                : "border-line bg-elevated text-fg hover:border-line-strong"
+            )}
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+            Về Giao Diện Mặc Định (Classic)
+          </button>
           <button
             type="button"
             disabled={switching}

@@ -103,8 +103,8 @@ export function MaisonCurtainEntrance() {
     { door: string; crest: string; title: string; sub: string; greetingVi: string; greetingEn: string; emblem: string }
   > = {
     christmas: {
-      door: "bg-gradient-to-b from-[#071D15] via-[#0E2F23] to-[#071D15] border-[#E4B852]/60",
-      crest: "border-[#E4B852]/55 bg-[#0A251B]/95 shadow-[0_0_50px_rgba(228,184,82,0.22)]",
+      door: "bg-gradient-to-b from-[#071D15] via-[#0E2F23] to-[#071D15] border-[#E4B852]/40",
+      crest: "border-[#E4B852]/75 bg-[#061D15] shadow-[0_20px_70px_rgba(0,0,0,0.72),0_0_40px_rgba(228,184,82,0.22)] ring-1 ring-inset ring-[#E4B852]/35",
       title: "text-[#FFF9EC]",
       sub: "text-[#F5D88A]",
       greetingVi: "MERRY CHRISTMAS · AN LÀNH & ẤM ÁP",
@@ -112,8 +112,8 @@ export function MaisonCurtainEntrance() {
       emblem: "❄  ✦  ❄",
     },
     tet: {
-      door: "bg-gradient-to-b from-[#5E0A0A] via-[#841312] to-[#5E0A0A] border-[#F0C65A]/65",
-      crest: "border-[#F0C65A]/65 bg-[#700F0E]/95 shadow-[0_0_60px_rgba(240,198,90,0.26)]",
+      door: "bg-gradient-to-b from-[#5E0A0A] via-[#841312] to-[#5E0A0A] border-[#F0C65A]/45",
+      crest: "border-[#F0C65A]/80 bg-[#4A0808] shadow-[0_20px_70px_rgba(0,0,0,0.72),0_0_45px_rgba(240,198,90,0.28)] ring-1 ring-inset ring-[#F0C65A]/35",
       title: "text-[#FFF8E6]",
       sub: "text-[#FFE07D]",
       greetingVi: "CHÚC MỪNG NĂM MỚI · VẠN SỰ AN KHANG",
