@@ -5,7 +5,7 @@ import { useLocale } from "next-intl";
 import { Check, Copy, Sparkles, Volume2, VolumeX, EyeOff } from "lucide-react";
 import { toast } from "sonner";
 import { useCampaign, type CampaignThemeKey } from "@/components/campaign-provider";
-import { festiveAudio } from "@/lib/festive-audio";
+import { festiveAudio, getThemeAudioLabel, getThemeTrackMeta } from "@/lib/festive-audio";
 import { savePreferredVoucher } from "@/components/layout/campaign-ribbon";
 import { WinterLivingDiorama } from "./winter-living-diorama";
 import {
@@ -45,33 +45,6 @@ interface FireworkSpark {
 }
 
 const FX_PREF_KEY = "mtf_festive_fx_off";
-
-function getThemeAudioLabel(theme: CampaignThemeKey, isEn: boolean): string {
-  switch (theme) {
-    case "christmas":
-      return isEn ? "Christmas Music Box" : "Nhạc Giáng Sinh";
-    case "tet":
-      return isEn ? "Tết Spring Melody" : "Nhạc Xuân Tết";
-    case "reunification":
-      return isEn ? "April 30th Anthem" : "Hòa Tấu 30/4";
-    case "valentine":
-      return isEn ? "Valentine Waltz" : "Nhạc Valentine";
-    case "womens-day":
-      return isEn ? "March 8th Harp" : "Hòa tấu 8/3";
-    case "spring":
-      return isEn ? "Spring Breeze Harp" : "Âm hưởng Mùa Xuân";
-    case "summer":
-      return isEn ? "Riviera Lounge" : "Âm hưởng Mùa Hạ";
-    case "autumn":
-      return isEn ? "Autumn Nocturne" : "Âm hưởng Mùa Thu";
-    case "winter":
-      return isEn ? "Winter Celesta" : "Âm hưởng Mùa Đông";
-    case "black-friday":
-      return isEn ? "Black Friday Pulse" : "Nhạc Black Friday";
-    default:
-      return isEn ? "Atelier Ambience" : "Nhạc Nhà Mốt";
-  }
-}
 
 function drawSnowflake(ctx: CanvasRenderingContext2D, r: number) {
   ctx.beginPath();
@@ -312,6 +285,7 @@ export function SeasonalAmbientLayer() {
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const fireworksRef = useRef<FireworkSpark[]>([]);
+  const prevThemeRef = useRef<CampaignThemeKey>(theme);
   const [fxEnabled, setFxEnabled] = useState(true);
   const [musicPlaying, setMusicPlaying] = useState(false);
   const [mascotOpen, setMascotOpen] = useState(false);
@@ -336,9 +310,13 @@ export function SeasonalAmbientLayer() {
     };
   }, []);
 
+  // Switch soundtrack smoothly ONLY when the active campaign theme changes while playing
   useEffect(() => {
-    if (musicPlaying) {
-      festiveAudio.start(theme);
+    if (prevThemeRef.current !== theme) {
+      prevThemeRef.current = theme;
+      if (musicPlaying) {
+        festiveAudio.start(theme);
+      }
     }
   }, [theme, musicPlaying]);
 
@@ -718,6 +696,8 @@ export function SeasonalAmbientLayer() {
           {/* Compact Circular Speaker Control — collapses to a single speaker icon at rest, expands gently on hover */}
           <div
             data-testid="festive-audio-dock"
+            data-audio-playing={musicPlaying ? "true" : "false"}
+            data-audio-src={getThemeTrackMeta(theme)?.src ?? ""}
             className="group/audio flex h-10 items-center rounded-full border border-line/80 bg-surface/90 text-fg shadow-[0_6px_22px_rgba(0,0,0,0.2)] backdrop-blur-xl transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-bronze/50 hover:bg-surface/95"
           >
             <button
@@ -756,8 +736,8 @@ export function SeasonalAmbientLayer() {
               )}
             </button>
 
-            {/* Hover-revealed compact label & visual FX toggle (zero width at rest) */}
-            <div className="flex max-w-0 items-center overflow-hidden opacity-0 transition-[max-width,opacity,padding] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/audio:max-w-[220px] group-hover/audio:pr-2 group-hover/audio:opacity-100 group-focus-within/audio:max-w-[220px] group-focus-within/audio:pr-2 group-focus-within/audio:opacity-100">
+            {/* Hover-revealed compact track title & visual FX toggle (zero width at rest) */}
+            <div className="flex max-w-0 items-center overflow-hidden opacity-0 transition-[max-width,opacity,padding] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/audio:max-w-[260px] group-hover/audio:pr-2 group-hover/audio:opacity-100 group-focus-within/audio:max-w-[260px] group-focus-within/audio:pr-2 group-focus-within/audio:opacity-100">
               <button
                 type="button"
                 onClick={toggleMusic}
