@@ -13,6 +13,8 @@ import {
 } from "@/lib/festive-audio";
 import { savePreferredVoucher } from "@/components/layout/campaign-ribbon";
 import { WinterLivingDiorama } from "./winter-living-diorama";
+import { DroneLightShow } from "./drone-light-show";
+import { SeasonalSkySpectacles } from "./seasonal-sky-spectacles";
 import {
   BlackFridayVipCardMascot,
   ChristmasFairyLights,
@@ -41,12 +43,38 @@ interface Particle {
 interface FireworkSpark {
   x: number;
   y: number;
+  px: number;
+  py: number;
   vx: number;
   vy: number;
   life: number;
   maxLife: number;
   color: string;
   size: number;
+  gravity: number;
+  drag: number;
+  crackle?: boolean;
+}
+
+interface FireworkRocket {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  targetY: number;
+  color: string;
+  palette: string[];
+  pattern: "chrysanthemum" | "willow" | "double-ring" | "crackle";
+  trail: Array<{ x: number; y: number }>;
+}
+
+interface FireworkFlash {
+  x: number;
+  y: number;
+  radius: number;
+  color: string;
+  life: number;
+  maxLife: number;
 }
 
 const FX_PREF_KEY = "mtf_festive_fx_off";
@@ -364,25 +392,104 @@ export function SeasonalAmbientLayer() {
     }
   };
 
-  // Spawn celebratory burst of sparks/snow on mascot click (and periodic subtle golden fireworks for Tết)
-  const triggerSparkBurst = (cx: number, cy: number, palette: string[]) => {
-    for (let i = 0; i < 34; i++) {
-      const ang = (Math.PI * 2 * i) / 34 + (Math.random() - 0.5) * 0.25;
-      const spd = 1.6 + Math.random() * 3.8;
+  // Spawn celebratory burst of sparks (chrysanthemum / willow / double-ring / crackle)
+  const triggerSparkBurst = (
+    cx: number,
+    cy: number,
+    palette: string[],
+    pattern: FireworkRocket["pattern"] = "chrysanthemum"
+  ) => {
+    const primary = palette[Math.floor(Math.random() * palette.length)];
+    const secondary = palette[(Math.floor(Math.random() * palette.length) + 1) % palette.length];
+
+    if (pattern === "double-ring") {
+      // Outer crimson/gold ring + contrasting inner diamond ring
+      for (let i = 0; i < 38; i++) {
+        const ang = (Math.PI * 2 * i) / 38;
+        const spd = 3.8 + Math.random() * 0.6;
+        fireworksRef.current.push({
+          x: cx,
+          y: cy,
+          px: cx,
+          py: cy,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd,
+          life: 0,
+          maxLife: 56 + Math.random() * 18,
+          color: primary,
+          size: 2.2,
+          gravity: 0.036,
+          drag: 0.972,
+        });
+      }
+      for (let i = 0; i < 20; i++) {
+        const ang = (Math.PI * 2 * i) / 20 + 0.15;
+        const spd = 1.9 + Math.random() * 0.4;
+        fireworksRef.current.push({
+          x: cx,
+          y: cy,
+          px: cx,
+          py: cy,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd,
+          life: 0,
+          maxLife: 48 + Math.random() * 16,
+          color: secondary,
+          size: 2.0,
+          gravity: 0.03,
+          drag: 0.975,
+          crackle: true,
+        });
+      }
+      return;
+    }
+
+    if (pattern === "willow") {
+      // Long-burning golden champagne willow trails drooping gracefully
+      for (let i = 0; i < 42; i++) {
+        const ang = (Math.PI * 2 * i) / 42 + (Math.random() - 0.5) * 0.2;
+        const spd = 1.8 + Math.random() * 3.4;
+        fireworksRef.current.push({
+          x: cx,
+          y: cy,
+          px: cx,
+          py: cy,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 0.5,
+          life: 0,
+          maxLife: 76 + Math.random() * 26,
+          color: i % 3 === 0 ? "#FFF4C2" : "#F5C656",
+          size: 1.9 + Math.random() * 1.1,
+          gravity: 0.056,
+          drag: 0.968,
+        });
+      }
+      return;
+    }
+
+    const count = pattern === "crackle" ? 48 : 42;
+    for (let i = 0; i < count; i++) {
+      const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.22;
+      const spd = 1.4 + Math.random() * 4.2;
       fireworksRef.current.push({
         x: cx,
         y: cy,
+        px: cx,
+        py: cy,
         vx: Math.cos(ang) * spd,
         vy: Math.sin(ang) * spd,
         life: 0,
-        maxLife: 45 + Math.random() * 28,
+        maxLife: 50 + Math.random() * 28,
         color: palette[Math.floor(Math.random() * palette.length)],
-        size: 1.8 + Math.random() * 2.4,
+        size: 1.9 + Math.random() * 1.8,
+        gravity: 0.042,
+        drag: 0.975,
+        crackle: pattern === "crackle" || i % 4 === 0,
       });
     }
   };
 
-  // 60fps HTML5 Canvas Particle + Tết Fireworks Engine
+  // 60fps HTML5 Canvas Particle + Real Ballistic Tết & 30/4 Fireworks Engine
   useEffect(() => {
     if (!isFestiveTheme || !fxEnabled) return;
     if (typeof window === "undefined") return;
@@ -415,20 +522,71 @@ export function SeasonalAmbientLayer() {
       createParticle(theme, width, height, true)
     );
 
-    // Subtle periodic celebratory golden fireworks in upper sky (Tết & Saigon April 30th!)
-    let fwTimer: number | null = null;
+    // Real Ballistic Fireworks (rockets shoot upward from bottom horizon -> detonate into multi-pattern bursts!)
+    const rockets: FireworkRocket[] = [];
+    const flashes: FireworkFlash[] = [];
+    const fwTimers: number[] = [];
+
     if (theme === "tet" || theme === "reunification") {
-      const fwPalette =
-        theme === "reunification"
-          ? ["#FFE066", "#FF4D4F", "#FFF5C2", "#F5B82E"]
-          : ["#FFD966", "#FF9E4F", "#FF5A5F", "#FFF4C2"];
-      const launchFw = () => {
-        const fx = width * (0.18 + Math.random() * 0.64);
-        const fy = height * (0.14 + Math.random() * 0.24);
-        triggerSparkBurst(fx, fy, fwPalette);
+      const palettes =
+        theme === "tet"
+          ? [
+              ["#FFD966", "#FF4D57", "#FFF4C2", "#FFA94D"],
+              ["#FFE27A", "#F6B93B", "#FFF8DC", "#FF6B6B"],
+              ["#FF5A5F", "#FFD966", "#FF9EB5", "#FFF3C4"],
+              ["#FFE066", "#38D9A9", "#FFF4C2", "#FF6B6B"],
+            ]
+          : [
+              ["#FFE066", "#FF4D4F", "#FFF5C2", "#F5B82E"],
+              ["#FFD966", "#FF3B30", "#FFF8DC", "#FFA94D"],
+            ];
+      const patterns: FireworkRocket["pattern"][] = [
+        "chrysanthemum",
+        "willow",
+        "double-ring",
+        "crackle",
+      ];
+
+      const launchRocket = (side?: "left" | "right") => {
+        // Keep fireworks primarily framing left/right upper sky (around Drone Show!)
+        const useLeft = side ? side === "left" : Math.random() < 0.5;
+        const startX = useLeft
+          ? width * (0.08 + Math.random() * 0.22)
+          : width * (0.7 + Math.random() * 0.22);
+        const startY = height * 0.94;
+        const targetY = height * (0.14 + Math.random() * 0.24);
+        const travel = startY - targetY;
+        // Compute realistic initial upward velocity to reach apex near targetY
+        const vy = -Math.sqrt(2 * 0.14 * travel);
+        const vx = useLeft ? 0.4 + Math.random() * 0.9 : -(0.4 + Math.random() * 0.9);
+        const palette = palettes[Math.floor(Math.random() * palettes.length)];
+        const pattern = patterns[Math.floor(Math.random() * patterns.length)];
+
+        rockets.push({
+          x: startX,
+          y: startY,
+          vx,
+          vy,
+          targetY,
+          color: palette[0],
+          palette,
+          pattern,
+          trail: [],
+        });
       };
-      window.setTimeout(launchFw, 1600);
-      fwTimer = window.setInterval(launchFw, 7000);
+
+      // Opening paired celebratory salvo immediately on landing!
+      fwTimers.push(window.setTimeout(() => launchRocket("left"), 450));
+      fwTimers.push(window.setTimeout(() => launchRocket("right"), 1050));
+      const iv = window.setInterval(() => {
+        // Pause automatic rockets when scrolled deep below Hero so product cards stay calm
+        if (window.scrollY > 360) return;
+        launchRocket();
+        if (Math.random() < 0.45) {
+          fwTimers.push(window.setTimeout(() => launchRocket(), 420));
+        }
+      }, 2800);
+      fwTimers.push(iv);
     }
 
     const render = () => {
@@ -440,7 +598,6 @@ export function SeasonalAmbientLayer() {
         p.y += p.vy;
         p.angle += p.spin;
 
-        // Wrap around viewport edges
         if (p.vy > 0 && p.y > height + 30) {
           p.y = -20;
           p.x = Math.random() * width;
@@ -483,28 +640,111 @@ export function SeasonalAmbientLayer() {
         ctx.restore();
       }
 
-      // Render firework / click burst sparks
+      // Render ascending firework rockets with glowing golden comet tails
+      for (let i = rockets.length - 1; i >= 0; i--) {
+        const r = rockets[i];
+        r.trail.push({ x: r.x, y: r.y });
+        if (r.trail.length > 10) r.trail.shift();
+        r.x += r.vx;
+        r.y += r.vy;
+        r.vy += 0.14; // gravity slows ascent gracefully
+
+        // Draw rocket tail
+        for (let j = 1; j < r.trail.length; j++) {
+          const prog = j / r.trail.length;
+          ctx.save();
+          ctx.globalAlpha = prog * 0.78;
+          ctx.strokeStyle = prog > 0.7 ? "#FFF8DC" : "#FFD966";
+          ctx.lineWidth = prog * 2.4;
+          ctx.lineCap = "round";
+          ctx.beginPath();
+          ctx.moveTo(r.trail[j - 1].x, r.trail[j - 1].y);
+          ctx.lineTo(r.trail[j].x, r.trail[j].y);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Rocket head spark
+        ctx.save();
+        ctx.fillStyle = "#FFFDF0";
+        ctx.shadowColor = "#FFD966";
+        ctx.shadowBlur = 10;
+        ctx.beginPath();
+        ctx.arc(r.x, r.y, 2.4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // Detonate at apex!
+        if (r.vy >= -0.6 || r.y <= r.targetY) {
+          flashes.push({
+            x: r.x,
+            y: r.y,
+            radius: 18,
+            color: r.color,
+            life: 0,
+            maxLife: 16,
+          });
+          triggerSparkBurst(r.x, r.y, r.palette, r.pattern);
+          rockets.splice(i, 1);
+        }
+      }
+
+      // Render soft radial sky bloom flash at firework detonation center
+      for (let i = flashes.length - 1; i >= 0; i--) {
+        const fl = flashes[i];
+        fl.life += 1;
+        const p = fl.life / fl.maxLife;
+        if (p >= 1) {
+          flashes.splice(i, 1);
+          continue;
+        }
+        const rad = fl.radius + p * 74;
+        ctx.save();
+        const grad = ctx.createRadialGradient(fl.x, fl.y, 0, fl.x, fl.y, rad);
+        grad.addColorStop(0, fl.color);
+        grad.addColorStop(1, "rgba(255,217,102,0)");
+        ctx.globalAlpha = (1 - p) * 0.36;
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(fl.x, fl.y, rad, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Render firework / click burst sparks with glowing streaked motion trails & crackle tips
       const sparks = fireworksRef.current;
       for (let i = sparks.length - 1; i >= 0; i--) {
         const s = sparks[i];
         s.life += 1;
+        s.px = s.x;
+        s.py = s.y;
         s.x += s.vx;
         s.y += s.vy;
-        s.vy += 0.04; // gentle gravity
-        s.vx *= 0.98;
-        s.vy *= 0.98;
+        s.vy += s.gravity;
+        s.vx *= s.drag;
+        s.vy *= s.drag;
         const t = 1 - s.life / s.maxLife;
         if (t <= 0) {
           sparks.splice(i, 1);
           continue;
         }
+        const flicker = s.crackle && t < 0.45 ? (Math.sin(s.life * 2.1) > 0 ? 1 : 0.25) : 1;
         ctx.save();
-        ctx.globalAlpha = t * 0.9;
-        ctx.fillStyle = s.color;
+        ctx.globalAlpha = t * 0.92 * flicker;
+        ctx.strokeStyle = s.color;
+        ctx.lineWidth = Math.max(0.8, s.size * t);
+        ctx.lineCap = "round";
         ctx.shadowColor = s.color;
-        ctx.shadowBlur = 8;
+        ctx.shadowBlur = 9;
         ctx.beginPath();
-        ctx.arc(s.x, s.y, s.size * t, 0, Math.PI * 2);
+        ctx.moveTo(s.px, s.py);
+        ctx.lineTo(s.x, s.y);
+        ctx.stroke();
+
+        // Bright pinpoint core tip
+        ctx.fillStyle = "#FFFDF4";
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, Math.max(0.6, s.size * t * 0.55), 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
       }
@@ -516,7 +756,10 @@ export function SeasonalAmbientLayer() {
 
     return () => {
       window.cancelAnimationFrame(rafId);
-      if (fwTimer !== null) window.clearInterval(fwTimer);
+      fwTimers.forEach((id) => {
+        window.clearTimeout(id);
+        window.clearInterval(id);
+      });
       window.removeEventListener("resize", resize);
     };
   }, [theme, isFestiveTheme, fxEnabled]);
@@ -556,13 +799,21 @@ export function SeasonalAmbientLayer() {
 
   return (
     <>
-      {/* 1. 60fps Full-Screen Physics Particle & Fireworks Canvas */}
+      {/* 0. Signature Atmospheric Sky Spectacles (Aurora, Runway Beams, Sky Lanterns, Swallows, Sunbeams, North Star) */}
+      {fxEnabled && <SeasonalSkySpectacles theme={theme} />}
+
+      {/* 1. 60fps Full-Screen Physics Particle & Ballistic Fireworks Canvas */}
       {fxEnabled && (
         <canvas
           ref={canvasRef}
           aria-hidden="true"
           className="pointer-events-none fixed inset-0 z-[41]"
         />
+      )}
+
+      {/* 1b. Synchronized LED Drone Light Show (Tết: CHÚC MỪNG NĂM MỚI -> HAPPY NEW YEAR -> MINH TIẾN; 30/4: ĐẠI LỄ 30/4 -> TỰ HÀO VIỆT NAM -> MINH TIẾN) */}
+      {fxEnabled && (theme === "tet" || theme === "reunification") && (
+        <DroneLightShow theme={theme} />
       )}
 
       {/* 2. Top Draped Fairy Lights (Christmas) & Botanical/Festive Corner Scenography */}
