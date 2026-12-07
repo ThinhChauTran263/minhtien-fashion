@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useLocale } from "next-intl";
+import { useCampaign } from "@/components/campaign-provider";
 
 const LEGACY_CURTAIN_STORAGE_KEY = "mtf_curtain_seen";
 const CURTAIN_HOLD_MS = 220;
@@ -15,6 +16,7 @@ type CurtainPhase = "holding" | "opening" | "done";
 
 export function MaisonCurtainEntrance() {
   const locale = useLocale();
+  const campaign = useCampaign();
   // Initialize directly to "holding" on SSR & fresh load/reload so Frame 0 paints the
   // curtain immediately with ZERO flash of the hero underneath and ZERO hydration jump.
   const [phase, setPhase] = useState<CurtainPhase>(() =>
@@ -145,8 +147,8 @@ export function MaisonCurtainEntrance() {
           </p>
           <p className="mt-2 font-mono text-[10px] uppercase tracking-[0.32em] text-bronze">
             {locale === "en"
-              ? "ATELIER · SAIGON — MENSWEAR"
-              : "XƯỞNG MAY · SÀI GÒN — THỜI TRANG NAM"}
+              ? campaign.curtainSubEn || "ATELIER · SAIGON — MENSWEAR"
+              : campaign.curtainSubVi || "XƯỞNG MAY · SÀI GÒN — THỜI TRANG NAM"}
           </p>
         </div>
       </div>

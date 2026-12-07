@@ -1,6 +1,6 @@
 /**
  * Server-side fetch helpers cho RSC (React Server Components).
- * DÃ¹ng `fetch` chuáº©n Ä‘á»ƒ Next.js cÃ³ thá»ƒ táº­n dá»¥ng cache + ISR.
+ * Dùng `fetch` chuẩn để Next.js có thể tận dụng cache + ISR.
  */
 
 const API_URL =
@@ -9,9 +9,9 @@ const API_URL =
   "http://localhost:4000";
 
 interface FetchOptions {
-  /** ISR revalidate seconds; máº·c Ä‘á»‹nh 60s */
+  /** ISR revalidate seconds; mặc định 60s */
   revalidate?: number;
-  /** Tags Ä‘á»ƒ revalidateTag() */
+  /** Tags để revalidateTag() */
   tags?: string[];
   /** Force no cache */
   noStore?: boolean;
@@ -62,12 +62,14 @@ export const serverApi = {
     const qs = position ? `?position=${encodeURIComponent(position)}` : "";
     return fetchJson(`/banners${qs}`, { revalidate: 300 });
   },
+  getShowcase: () => fetchJson("/showcase", { noStore: true }),
+  getActiveCampaign: () => fetchJson("/showcase/campaign", { noStore: true }),
   getReviews: (slug: string) =>
     fetchJson(`/reviews/products/${slug}?page=1&limit=5`, {
       revalidate: 60,
       tags: [`reviews:${slug}`],
     }),
-  /** Láº¥y slug cá»§a táº¥t cáº£ sáº£n pháº©m cho generateStaticParams + sitemap */
+  /** Lấy slug của tất cả sản phẩm cho generateStaticParams + sitemap */
   getAllProductSlugs: async () => {
     const res = await fetchJson<{ items: Array<{ slug: string; updatedAt?: string }> }>(
       "/products?limit=200",
@@ -76,4 +78,3 @@ export const serverApi = {
     return res?.items ?? [];
   },
 };
-

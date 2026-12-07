@@ -18,8 +18,22 @@ import { useUiStore } from "@/stores/ui-store";
 import { useTheme } from "@/components/theme-provider";
 import type { ProductCardData } from "@/components/product/product-card";
 
+export interface ShowcaseRunwayLookDTO {
+  id: string;
+  order: number;
+  lookNumber: string;
+  subtitleVi: string;
+  subtitleEn: string;
+  modelSrc: string;
+  piece1Product: ProductCardData;
+  piece2Product?: ProductCardData | null;
+  piece1StudioBg?: string | null;
+  piece2StudioBg?: string | null;
+}
+
 interface NaiadeCinemaStageProps {
   products: ProductCardData[];
+  runwayLooks?: ShowcaseRunwayLookDTO[];
 }
 
 interface LookPieceDef {
@@ -300,7 +314,7 @@ const runwayModelVariants: Variants = {
         },
 };
 
-export function NaiadeCinemaStage({ products }: NaiadeCinemaStageProps) {
+export function NaiadeCinemaStage({ products, runwayLooks }: NaiadeCinemaStageProps) {
   const locale = useLocale();
   const tDetail = useTranslations("productDetail");
   const { theme } = useTheme();
@@ -309,7 +323,42 @@ export function NaiadeCinemaStage({ products }: NaiadeCinemaStageProps) {
   const openQuickView = useUiStore((s) => s.openQuickView);
   const { addCartItem } = useCartMutations();
 
-  const total = RUNWAY_LOOKS.length;
+  const looks: RunwayLookDef[] = useMemo(() => {
+    if (!runwayLooks || runwayLooks.length === 0) return RUNWAY_LOOKS;
+    return runwayLooks.map((lk, idx) => {
+      const p1 = lk.piece1Product;
+      const p2 = lk.piece2Product ?? lk.piece1Product;
+      const toPiece = (p: ProductCardData, bg?: string | null): LookPieceDef => {
+        const base = Number(p.basePrice ?? p.price ?? 399000);
+        const sale = p.salePrice === null || p.salePrice === undefined ? null : Number(p.salePrice);
+        return {
+          slug: p.slug,
+          fallbackNameVi: p.name,
+          fallbackNameEn: localizeProductName(p.slug, p.name, "en"),
+          fallbackPrice: sale && sale < base ? sale : base,
+          fallbackThumb: resolveProductImage(p.thumbnail, p.slug),
+          studioBg:
+            bg ||
+            "linear-gradient(90deg, #ede9e0 0%, #ede9e0 24%, #e2ddd2 76%, #e2ddd2 100%)",
+          defaultSize: p.variants?.[0]?.size ?? "L",
+          defaultColor: p.variants?.[0]?.color ?? "Đen",
+        };
+      };
+      return {
+        id: lk.id || `look-${idx + 1}`,
+        number: lk.lookNumber || String(idx + 1).padStart(2, "0"),
+        modelSrc: lk.modelSrc,
+        subtitleVi: lk.subtitleVi,
+        subtitleEn: lk.subtitleEn,
+        pieces: [
+          toPiece(p1, lk.piece1StudioBg),
+          toPiece(p2, lk.piece2StudioBg),
+        ],
+      };
+    });
+  }, [runwayLooks]);
+
+  const total = looks.length;
   const stageRef = useRef<HTMLElement>(null);
   const dragRef = useRef<{
     active: boolean;
@@ -386,11 +435,17 @@ export function NaiadeCinemaStage({ products }: NaiadeCinemaStageProps) {
     for (const p of products) {
       map.set(p.slug, p);
     }
+    if (runwayLooks) {
+      for (const lk of runwayLooks) {
+        if (lk.piece1Product) map.set(lk.piece1Product.slug, lk.piece1Product);
+        if (lk.piece2Product) map.set(lk.piece2Product.slug, lk.piece2Product);
+      }
+    }
     return map;
-  }, [products]);
+  }, [products, runwayLooks]);
 
   const activeLookIdx = ((navState.step % total) + total) % total;
-  const currentLook = RUNWAY_LOOKS[activeLookIdx] ?? RUNWAY_LOOKS[0];
+  const currentLook = looks[activeLookIdx] ?? looks[0];
 
   const resolvedPieces = useMemo(
     () =>
@@ -530,13 +585,14 @@ export function NaiadeCinemaStage({ products }: NaiadeCinemaStageProps) {
   const transitionDuration = reducedMotion ? 0.2 : 0.82;
 
   // Build the 5 visible virtual runway models cleanly ordered by monotonic virtualIndex
-  const visibleModels = Array.from({ length: VISIBLE_SLOTS }, (_, slotIdx) => {
+  const visibleCount = Math.min(VISIBLE_SLOTS, Math.max(1, total));
+  const visibleModels = Array.from({ length: visibleCount }, (_, slotIdx) => {
     const virtualIdx = navState.step + slotIdx;
     const lookIdx = ((virtualIdx % total) + total) % total;
     return {
       virtualIdx,
       slotIdx,
-      look: RUNWAY_LOOKS[lookIdx],
+      look: looks[lookIdx],
     };
   });
 
@@ -835,7 +891,7 @@ export function NaiadeCinemaStage({ products }: NaiadeCinemaStageProps) {
               aria-label={locale === "en" ? "Runway looks" : "Chọn bộ trình diễn"}
               className="mt-1.5 flex items-center justify-end gap-1 sm:mt-3 sm:gap-1.5"
             >
-              {RUNWAY_LOOKS.map((look, idx) => {
+              {looks.map((look, idx) => {
                 const active = idx === activeLookIdx;
                 return (
                   <button

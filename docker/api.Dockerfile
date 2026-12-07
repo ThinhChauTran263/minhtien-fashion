@@ -60,10 +60,11 @@ COPY --from=builder /app/node_modules/@prisma ./node_modules/@prisma
 # `npm run search:sync-products` trong runbook — nếu không copy, lệnh thiếu file.
 COPY --from=builder /app/apps/api/scripts ./apps/api/scripts
 
-# Non-root user
+# Non-root user + writable local uploads & studio cutout volume mountpoint
 RUN addgroup --system --gid 1001 nodejs && \
     adduser --system --uid 1001 mtf && \
-    chown -R mtf:nodejs /opt/prodtools
+    mkdir -p /app/apps/api/public/uploads/studio && \
+    chown -R mtf:nodejs /opt/prodtools /app/apps/api/public
 USER mtf
 
 EXPOSE 4000

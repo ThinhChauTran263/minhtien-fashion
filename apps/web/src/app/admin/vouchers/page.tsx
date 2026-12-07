@@ -13,6 +13,7 @@ import { Button, Skeleton } from "@/components/ui";
 interface Voucher {
   id: string;
   code: string;
+  title?: string | null;
   description: string | null;
   type: string;
   value: number;
@@ -21,6 +22,7 @@ interface Voucher {
   usageLimit: number | null;
   usageCount: number;
   perUserLimit: number;
+  isPublic?: boolean;
   startsAt: string;
   expiresAt: string;
   isActive: boolean;
@@ -34,6 +36,7 @@ const typeLabels: Record<string, string> = {
 
 const defaultForm = {
   code: "",
+  title: "",
   description: "",
   type: "PERCENT" as string,
   value: 0,
@@ -41,6 +44,7 @@ const defaultForm = {
   maxDiscount: 0,
   usageLimit: 100,
   perUserLimit: 1,
+  isPublic: true,
   startsAt: "",
   expiresAt: "",
   isActive: true,
@@ -87,6 +91,7 @@ export default function AdminVoucherPage() {
     setEditingId(voucher.id);
     setForm({
       code: voucher.code,
+      title: voucher.title || "",
       description: voucher.description || "",
       type: voucher.type,
       value: Number(voucher.value),
@@ -94,6 +99,7 @@ export default function AdminVoucherPage() {
       maxDiscount: voucher.maxDiscount ? Number(voucher.maxDiscount) : 0,
       usageLimit: voucher.usageLimit || 100,
       perUserLimit: voucher.perUserLimit,
+      isPublic: voucher.isPublic !== false,
       startsAt: voucher.startsAt ? voucher.startsAt.slice(0, 16) : "",
       expiresAt: voucher.expiresAt ? voucher.expiresAt.slice(0, 16) : "",
       isActive: voucher.isActive,
@@ -109,11 +115,13 @@ export default function AdminVoucherPage() {
     try {
       const payload = {
         ...form,
+        title: form.title.trim() || undefined,
         value: Number(form.value),
         minOrder: form.minOrder ? Number(form.minOrder) : undefined,
         maxDiscount: form.maxDiscount ? Number(form.maxDiscount) : undefined,
         usageLimit: form.usageLimit ? Number(form.usageLimit) : undefined,
         perUserLimit: Number(form.perUserLimit),
+        isPublic: Boolean(form.isPublic),
       };
 
       if (editingId) {
@@ -126,7 +134,7 @@ export default function AdminVoucherPage() {
       setShowForm(false);
       fetchVouchers();
     } catch (err: any) {
-      setFormError(err.response?.data?.message || "Có lỗi xảy ra");
+      setFormError(err.response?.data?.error || err.response?.data?.message || "Có lỗi xảy ra");
     } finally {
       setSubmitting(false);
     }
@@ -290,6 +298,17 @@ export default function AdminVoucherPage() {
             </div>
             <div className="sm:col-span-2">
               <label className="mb-1.5 block text-sm font-medium text-fg-secondary">
+                Tên ưu đãi (hiển thị cho khách trên Ví Ưu Đãi)
+              </label>
+              <input
+                value={form.title}
+                onChange={(e) => setForm({ ...form, title: e.target.value })}
+                className="input"
+                placeholder="VD: Đặc quyền Mùa Đông · Giảm 10%"
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="mb-1.5 block text-sm font-medium text-fg-secondary">
                 Mô tả
               </label>
               <input
@@ -399,15 +418,26 @@ export default function AdminVoucherPage() {
             </div>
           </div>
 
-          <label className="flex min-h-[44px] cursor-pointer items-center gap-2.5 text-sm text-fg-secondary">
-            <input
-              type="checkbox"
-              checked={form.isActive}
-              onChange={(e) => setForm({ ...form, isActive: e.target.checked })}
-              className="h-4 w-4 rounded-[2px] accent-bronze"
-            />
-            <span>Kích hoạt</span>
-          </label>
+          <div className="flex flex-wrap items-center gap-6">
+            <label className="flex min-h-[44px] cursor-pointer items-center gap-2.5 text-sm text-fg-secondary">
+              <input
+                type="checkbox"
+                checked={form.isActive}
+                onChange={(e) => setForm({ ...form, isActive: e.target.checked })}
+                className="h-4 w-4 rounded-[2px] accent-bronze"
+              />
+              <span>Kích hoạt</span>
+            </label>
+            <label className="flex min-h-[44px] cursor-pointer items-center gap-2.5 text-sm text-fg-secondary">
+              <input
+                type="checkbox"
+                checked={form.isPublic}
+                onChange={(e) => setForm({ ...form, isPublic: e.target.checked })}
+                className="h-4 w-4 rounded-[2px] accent-bronze"
+              />
+              <span>Hiển thị công khai trên Ví Ưu Đãi & Thanh toán</span>
+            </label>
+          </div>
 
           <div className="flex justify-end gap-3 border-t border-line pt-4">
             <Button type="button" variant="secondary" onClick={() => setShowForm(false)}>

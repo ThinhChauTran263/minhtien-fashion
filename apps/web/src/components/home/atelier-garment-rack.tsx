@@ -36,8 +36,10 @@ import {
 } from "@/lib/catalog-i18n";
 import {
   RACK_SHOWCASE_ITEMS,
+  resolveProductImage,
   resolveRackCutout,
   type RackShowcaseItem,
+  type TurntableAngle,
 } from "@/lib/catalog-media";
 import { cn, formatPrice } from "@/lib/utils";
 import { trackAddToCart } from "@/lib/analytics";
@@ -56,8 +58,23 @@ import { CompleteTheLookPanel } from "./complete-the-look-panel";
 import { Garment360Spotlight } from "./garment-360-spotlight";
 import { GarmentRackBackdrop } from "./garment-rack-backdrop";
 
+export interface ShowcaseRackSlotDTO {
+  id: string;
+  order: number;
+  lookCode: string;
+  watermark: string;
+  cutoutSrc?: string | null;
+  angledCutoutSrc?: string | null;
+  backAngledSrc?: string | null;
+  turntableFrames?: Record<string, string> | null;
+  fabricSpec?: string | null;
+  fabricMacro?: string | null;
+  product: ProductCardData;
+}
+
 interface AtelierGarmentRackProps {
   products: ProductCardData[];
+  rackSlots?: ShowcaseRackSlotDTO[];
 }
 
 interface EnrichedRackItem extends RackShowcaseItem {
@@ -148,7 +165,7 @@ const HANGER_SPRING = {
   mass: 0.9,
 };
 
-export function AtelierGarmentRack({ products }: AtelierGarmentRackProps) {
+export function AtelierGarmentRack({ products, rackSlots }: AtelierGarmentRackProps) {
   const locale = useLocale();
   const tDetail = useTranslations("productDetail");
   const { theme } = useTheme();
@@ -236,8 +253,80 @@ export function AtelierGarmentRack({ products }: AtelierGarmentRackProps) {
     hoveredIndex !== null || manualEngaged || selectedIndex !== null;
 
   const rackItems: EnrichedRackItem[] = useMemo(() => {
-    return RACK_SHOWCASE_ITEMS.map((def) => {
-      const live = products.find((p) => p.slug === def.slug);
+    const defaultPalette = RACK_SHOWCASE_ITEMS[0];
+    const sourceDefs: Array<{ def: RackShowcaseItem; dbProduct?: ProductCardData }> =
+      rackSlots && rackSlots.length > 0
+        ? rackSlots.slice(0, 9).map((slot, idx) => {
+            const matchedStatic = RACK_SHOWCASE_ITEMS.find(
+              (s) => s.slug === slot.product.slug
+            );
+            const fallbackThumb = resolveProductImage(
+              slot.product.thumbnail,
+              slot.product.slug
+            );
+            const cutout =
+              slot.cutoutSrc ||
+              matchedStatic?.cutoutSrc ||
+              fallbackThumb;
+            const angled =
+              slot.angledCutoutSrc ||
+              matchedStatic?.angledCutoutSrc ||
+              cutout;
+            const backAngled =
+              slot.backAngledSrc ||
+              matchedStatic?.backAngledSrc ||
+              angled;
+            const rawFrames = slot.turntableFrames;
+            const turntableFrames: Record<TurntableAngle, string> =
+              matchedStatic?.turntableFrames ?? {
+                0: cutout,
+                45: angled,
+                90: angled,
+                135: backAngled,
+                180: backAngled,
+                225: backAngled,
+                270: angled,
+                315: angled,
+              };
+            if (rawFrames && typeof rawFrames === "object") {
+              for (const a of [0, 45, 90, 135, 180, 225, 270, 315] as const) {
+                if (rawFrames[String(a)]) {
+                  turntableFrames[a] = rawFrames[String(a)];
+                }
+              }
+            }
+            const paletteRef =
+              matchedStatic ??
+              RACK_SHOWCASE_ITEMS[idx % RACK_SHOWCASE_ITEMS.length] ??
+              defaultPalette;
+            return {
+              dbProduct: slot.product,
+              def: {
+                slug: slot.product.slug,
+                lookCode: slot.lookCode || `N°0${idx + 1}`,
+                watermark: slot.watermark || slot.product.name.slice(0, 10).toUpperCase(),
+                cutoutSrc: cutout,
+                angledCutoutSrc: angled,
+                backAngledSrc: backAngled,
+                turntableFrames,
+                fabricSpec:
+                  slot.fabricSpec ||
+                  slot.product.material ||
+                  matchedStatic?.fabricSpec ||
+                  "Atelier Cotton",
+                fabricMacro:
+                  slot.fabricMacro ||
+                  matchedStatic?.fabricMacro ||
+                  "/media/fabric-pique.png",
+                lightAtmosphere: paletteRef.lightAtmosphere,
+                darkAtmosphere: paletteRef.darkAtmosphere,
+              },
+            };
+          })
+        : RACK_SHOWCASE_ITEMS.map((def) => ({ def }));
+
+    return sourceDefs.map(({ def, dbProduct }) => {
+      const live = dbProduct ?? products.find((p) => p.slug === def.slug);
       const fb = FALLBACK_META[def.slug];
       const basePrice = Number(live?.basePrice ?? live?.price ?? fb?.basePrice ?? 399000);
       const saleRaw = live ? live.salePrice : fb?.salePrice;
@@ -289,7 +378,7 @@ export function AtelierGarmentRack({ products }: AtelierGarmentRackProps) {
         sizes,
       };
     });
-  }, [products, locale]);
+  }, [products, rackSlots, locale]);
 
   const total = rackItems.length;
 

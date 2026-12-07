@@ -23,6 +23,8 @@ import {
   CreditCard,
   Zap,
   Scissors,
+  Sparkles,
+  CalendarRange,
   X,
   Lock,
 } from "lucide-react";
@@ -65,6 +67,8 @@ const navGroups: Array<{ groupKey: string; items: NavItem[] }> = [
   {
     groupKey: "groupMarketing",
     items: [
+      { key: "showcase", href: "/admin/showcase", icon: Sparkles },
+      { key: "campaigns", href: "/admin/campaigns", icon: CalendarRange },
       { key: "flashSale", href: "/admin/flash-sale", icon: Zap },
       { key: "bundles", href: "/admin/bundles", icon: Layers },
       { key: "vouchers", href: "/admin/vouchers", icon: Ticket },

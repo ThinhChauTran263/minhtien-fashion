@@ -34,7 +34,8 @@ router.get("/", async (req, res, next) => {
 });
 
 const voucherSchema = z.object({
-  code: z.string().min(3).max(30),
+  code: z.string().min(3).max(30).transform((s) => s.trim().toUpperCase()),
+  title: z.string().max(120).optional(),
   description: z.string().optional(),
   type: z.enum(["PERCENT", "FIXED", "FREE_SHIPPING"]),
   value: z.number().min(0),
@@ -42,6 +43,7 @@ const voucherSchema = z.object({
   maxDiscount: z.number().min(0).optional(),
   usageLimit: z.number().int().min(1).optional(),
   perUserLimit: z.number().int().min(1).default(1),
+  isPublic: z.boolean().default(true),
   startsAt: z.string().transform((s) => new Date(s)),
   expiresAt: z.string().transform((s) => new Date(s)),
   isActive: z.boolean().default(true),
@@ -75,11 +77,12 @@ router.post("/", requireRole("ADMIN"), async (req, res, next) => {
 // H8: PATCH cấm đổi code, whitelist field qua schema.
 // removeDefault để PATCH thiếu field không reset về giá trị mặc định.
 const voucherUpdateSchema = voucherSchema
-  .omit({ code: true, perUserLimit: true, isActive: true })
+  .omit({ code: true, perUserLimit: true, isActive: true, isPublic: true })
   .partial()
   .extend({
     perUserLimit: voucherSchema.shape.perUserLimit.removeDefault().optional(),
     isActive: voucherSchema.shape.isActive.removeDefault().optional(),
+    isPublic: voucherSchema.shape.isPublic.removeDefault().optional(),
   });
 
 // PATCH /api/admin/vouchers/:id - chỉ ADMIN (C8).

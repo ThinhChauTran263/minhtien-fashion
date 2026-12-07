@@ -4,7 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { useEffect, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { ArrowRight, Minus, Plus, ShieldCheck, ShoppingBag, Trash2, Truck } from "lucide-react";
+import { ArrowRight, Minus, Plus, ShieldCheck, ShoppingBag, TicketPercent, Trash2, Truck } from "lucide-react";
 import { Sheet } from "@/components/ui/sheet";
 import { useUiStore } from "@/stores/ui-store";
 import {
@@ -13,7 +13,8 @@ import {
   type MonogramConfig,
 } from "@/stores/cart-store";
 import { useCartMutations } from "@/hooks/use-cart-mutations";
-import { cartApi } from "@/lib/api";
+import { cartApi, voucherApi } from "@/lib/api";
+import { savePreferredVoucher } from "@/components/layout/campaign-ribbon";
 import { localizeColorName, localizeProductName } from "@/lib/catalog-i18n";
 import { cn, formatPrice } from "@/lib/utils";
 import { toast } from "sonner";
@@ -40,10 +41,21 @@ export function CartDrawer() {
   const getCount = useCartStore((s) => s.getCount);
   const { removeCartItem } = useCartMutations();
   const [mounted, setMounted] = useState(false);
+  const [availableVouchers, setAvailableVouchers] = useState<
+    Array<{ id: string; code: string; minOrder: number; formulaVi: string; formulaEn: string }>
+  >([]);
 
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  useEffect(() => {
+    if (!open || availableVouchers.length > 0) return;
+    voucherApi
+      .getPublic()
+      .then((res) => setAvailableVouchers((res.data?.data || []).slice(0, 3)))
+      .catch(() => {});
+  }, [open, availableVouchers.length]);
 
   const count = mounted ? getCount() : 0;
   const subtotal = mounted ? getTotal() : 0;
@@ -273,6 +285,43 @@ export function CartDrawer() {
         {/* Sticky footer summary */}
         {mounted && items.length > 0 && (
           <div className="border-t border-line bg-elevated/90 px-6 py-5 backdrop-blur-xl">
+            {availableVouchers.length > 0 && (
+              <div className="mb-3.5 rounded-[2px] border border-bronze/30 bg-surface px-3 py-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-bronze">
+                    <TicketPercent className="h-3.5 w-3.5" aria-hidden="true" />
+                    {isEn ? "Available Privilege" : "Ưu đãi khả dụng"}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const best =
+                        availableVouchers.find((v) => subtotal >= v.minOrder) ||
+                        availableVouchers[0];
+                      savePreferredVoucher(best.code);
+                      toast.success(
+                        isEn
+                          ? `Saved ${best.code} for checkout`
+                          : `Đã lưu mã ${best.code} cho bước thanh toán`
+                      );
+                    }}
+                    className="font-mono text-[10px] font-semibold uppercase tracking-wider text-fg underline decoration-bronze underline-offset-4 hover:text-bronze"
+                  >
+                    {(availableVouchers.find((v) => subtotal >= v.minOrder) || availableVouchers[0])
+                      .code}
+                  </button>
+                </div>
+                <p className="mt-1 text-[11px] text-fg-secondary">
+                  {(() => {
+                    const best =
+                      availableVouchers.find((v) => subtotal >= v.minOrder) ||
+                      availableVouchers[0];
+                    return isEn ? best.formulaEn : best.formulaVi;
+                  })()}
+                </p>
+              </div>
+            )}
+
             <div className="flex items-center justify-between text-sm">
               <span className="text-fg-secondary">{t("subtotal")}</span>
               <span className="font-mono text-lg font-medium tabular-nums text-fg">

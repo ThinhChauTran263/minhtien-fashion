@@ -10,6 +10,7 @@ import { useAuthStore } from "@/stores/auth-store";
 import { useUiStore } from "@/stores/ui-store";
 import { LanguageSwitcher } from "@/components/layout/language-switcher";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
+import { CampaignRibbon } from "@/components/layout/campaign-ribbon";
 import { Sheet } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 
@@ -77,6 +78,7 @@ export function Header() {
   const pathname = usePathname() || "/";
   const { scrolled, progress } = useScrollMetrics();
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [ribbonDismissed, setRibbonDismissed] = useState(false);
   const [mounted, setMounted] = useState(false);
 
   const cartCount = useCartStore((s) => s.getCount());
@@ -102,10 +104,13 @@ export function Header() {
           scrolled
             ? "border-b border-line bg-canvas/95 backdrop-blur-xl"
             : isHome
-              ? "border-b border-transparent bg-transparent"
-              : "border-b border-line/60 bg-canvas/90 backdrop-blur-lg"
+              ? "border-b border-line bg-canvas/95 backdrop-blur-md"
+              : "border-b border-line bg-canvas/95 backdrop-blur-lg"
         )}
       >
+        {!ribbonDismissed && !scrolled && (
+          <CampaignRibbon onDismiss={() => setRibbonDismissed(true)} />
+        )}
         <div className="mx-auto grid h-16 max-w-wide grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1 px-2 sm:gap-2 sm:px-6 md:h-20">
           {/* Left column: Atelier Menu + Search + subtle XL category links */}
           <div className="flex min-w-0 items-center gap-0.5 sm:gap-2">

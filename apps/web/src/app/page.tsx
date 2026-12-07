@@ -104,11 +104,12 @@ async function getRecentPosts() {
 }
 
 export default async function HomePage() {
-  const [featured, newArrivals, catalogRes, posts] = await Promise.all([
+  const [featured, newArrivals, catalogRes, posts, showcase] = await Promise.all([
     serverApi.getFeaturedProducts(),
     serverApi.getNewArrivals(),
     serverApi.getProducts({ limit: 16 }),
     getRecentPosts(),
+    serverApi.getShowcase(),
   ]);
 
   const featuredList: ProductCardData[] =
@@ -133,17 +134,28 @@ export default async function HomePage() {
     []
   );
 
+  const rackSlots = Array.isArray(showcase?.rackSlots) ? showcase.rackSlots : undefined;
+  const runwayLooks = Array.isArray(showcase?.runwayLooks) ? showcase.runwayLooks : undefined;
+  const fabrics = Array.isArray(showcase?.fabrics) ? showcase.fabrics : undefined;
+  const heroBanners = Array.isArray(showcase?.heroBanners) ? showcase.heroBanners : undefined;
+
   return (
     <div className="bg-canvas text-fg">
-      <NoirHero />
-      <AtelierGarmentRack products={reelProducts.length > 0 ? reelProducts : FALLBACK_PRODUCTS} />
-      <NaiadeCinemaStage products={reelProducts.length > 0 ? reelProducts : featuredList} />
+      <NoirHero heroBanners={heroBanners} />
+      <AtelierGarmentRack
+        products={reelProducts.length > 0 ? reelProducts : FALLBACK_PRODUCTS}
+        rackSlots={rackSlots}
+      />
+      <NaiadeCinemaStage
+        products={reelProducts.length > 0 ? reelProducts : featuredList}
+        runwayLooks={runwayLooks}
+      />
       <SeleneLookbookReel products={reelProducts.length > 0 ? reelProducts : FALLBACK_PRODUCTS} />
       <AtelierSplit />
       <FlashSaleSpotlight />
       <BentoCollection featured={featuredList} newArrivals={newList} catalog={catalogList} />
       <SavoirFaireStage />
-      <FabricMacroLab />
+      <FabricMacroLab fabrics={fabrics} />
       <LookbookJournal posts={posts} />
     </div>
   );

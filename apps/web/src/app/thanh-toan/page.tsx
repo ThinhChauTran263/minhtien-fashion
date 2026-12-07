@@ -28,7 +28,9 @@ import {
   paymentApi,
   shippingApi,
   userApi,
+  voucherApi,
 } from "@/lib/api";
+import { getPreferredVoucher } from "@/components/layout/campaign-ribbon";
 import { useCartStore } from "@/stores/cart-store";
 import { useAuthStore } from "@/stores/auth-store";
 import { cn, formatPrice } from "@/lib/utils";
@@ -38,19 +40,41 @@ import { OrderSummary } from "@/components/cart/order-summary";
 import { CheckoutSteps } from "@/components/cart/checkout-steps";
 import { AddressSelect } from "@/components/checkout/address-select";
 
-const VOUCHER_PREVIEWS: Record<
-  string,
-  { labelKey: string; discount: (subtotal: number, shippingFee: number) => number }
-> = {
-  MTF10: {
-    labelKey: "voucher10",
-    discount: (subtotal) => Math.min(Math.round(subtotal * 0.1), 50_000),
-  },
-  FREESHIP: {
-    labelKey: "voucherFreeship",
-    discount: (_subtotal, shippingFee) => shippingFee,
-  },
-};
+interface PublicVoucher {
+  id: string;
+  code: string;
+  title: string;
+  description: string;
+  type: "PERCENT" | "FIXED" | "FREE_SHIPPING";
+  value: number;
+  minOrder: number;
+  maxDiscount: number | null;
+  remainingUses: number | null;
+  formulaVi: string;
+  formulaEn: string;
+}
+
+interface ValidatedVoucher {
+  code: string;
+  title: string;
+  type: "PERCENT" | "FIXED" | "FREE_SHIPPING";
+  discountAmount: number;
+  shippingDiscount: number;
+  totalSavings: number;
+  isFreeShip: boolean;
+  formulaVi: string;
+  formulaEn: string;
+}
+
+function estimateVoucherSavings(v: PublicVoucher, subtotal: number, shippingFee: number): number {
+  if (v.minOrder > 0 && subtotal < v.minOrder) return 0;
+  if (v.type === "PERCENT") {
+    const raw = Math.round((subtotal * v.value) / 100);
+    return Math.min(v.maxDiscount ? Math.min(raw, v.maxDiscount) : raw, subtotal);
+  }
+  if (v.type === "FIXED") return Math.min(v.value, subtotal);
+  return shippingFee;
+}
 
 const PAYMENT_ICONS: Record<string, typeof Banknote> = {
   COD: Banknote,
@@ -163,6 +187,10 @@ export default function CheckoutPage() {
 
   const [voucherInput, setVoucherInput] = useState("");
   const [voucherCode, setVoucherCode] = useState<string | null>(null);
+  const [publicVouchers, setPublicVouchers] = useState<PublicVoucher[]>([]);
+  const [appliedVoucher, setAppliedVoucher] = useState<ValidatedVoucher | null>(null);
+  const [validatingVoucher, setValidatingVoucher] = useState(false);
+  const [voucherError, setVoucherError] = useState<string | null>(null);
 
   const [giftCardInput, setGiftCardInput] = useState("");
   const [appliedGiftCard, setAppliedGiftCard] = useState<{
@@ -211,6 +239,19 @@ export default function CheckoutPage() {
         }
       })
       .catch(() => {});
+
+    voucherApi
+      .getPublic()
+      .then((res) => {
+        const list: PublicVoucher[] = res.data?.data || [];
+        setPublicVouchers(list);
+      })
+      .catch(() => {});
+
+    const saved = getPreferredVoucher();
+    if (saved) {
+      setVoucherInput(saved);
+    }
   }, []);
 
   useEffect(() => {
@@ -305,10 +346,36 @@ export default function CheckoutPage() {
     return () => window.clearTimeout(timer);
   }, [items.length, mounted, orderRedirecting, router]);
 
-  const discount = useMemo(() => {
-    if (!voucherCode) return 0;
-    return VOUCHER_PREVIEWS[voucherCode]?.discount(subtotal, shippingFee) ?? 0;
-  }, [shippingFee, subtotal, voucherCode]);
+  const discount = appliedVoucher?.totalSavings ?? 0;
+
+  // Keep applied voucher live-validated whenever subtotal or shippingFee changes
+  useEffect(() => {
+    if (!voucherCode || subtotal <= 0) return;
+    let active = true;
+    voucherApi
+      .validate({
+        code: voucherCode,
+        subtotal: Math.round(subtotal),
+        shippingFee: Math.round(shippingFee),
+        productIds: items.map((i) => i.productId).filter(Boolean),
+      })
+      .then((res) => {
+        if (active && res.data?.data) {
+          setAppliedVoucher(res.data.data);
+          setVoucherError(null);
+        }
+      })
+      .catch((err) => {
+        if (active) {
+          setAppliedVoucher(null);
+          setVoucherCode(null);
+          setVoucherError(err?.response?.data?.error || null);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [voucherCode, subtotal, shippingFee, items]);
 
   const maxRedeemablePoints = useMemo(() => {
     if (!pointsBalance) return 0;
@@ -333,23 +400,47 @@ export default function CheckoutPage() {
     setForm({ ...form, [event.target.name]: event.target.value });
   };
 
-  const applyVoucher = () => {
-    const code = voucherInput.trim().toUpperCase();
+  const applyVoucher = async (overrideCode?: string) => {
+    const code = (overrideCode ?? voucherInput).trim().toUpperCase();
     if (!code) {
       setVoucherCode(null);
+      setAppliedVoucher(null);
+      setVoucherError(null);
       toast.error(t("voucherInvalid"));
       return;
     }
-    setVoucherCode(code);
-    if (VOUCHER_PREVIEWS[code]) {
-      toast.success(t("voucherApplied", { code }));
-    } else {
-      toast.success(
-        isEn
-          ? `Voucher ${code} attached — verified at order confirmation`
-          : `Đã gắn mã ${code} — hệ thống sẽ xác thực khi đặt hàng`
-      );
+    setValidatingVoucher(true);
+    setVoucherError(null);
+    try {
+      const res = await voucherApi.validate({
+        code,
+        subtotal: Math.round(subtotal),
+        shippingFee: Math.round(shippingFee),
+        productIds: items.map((i) => i.productId).filter(Boolean),
+      });
+      const validated: ValidatedVoucher = res.data?.data;
+      setVoucherInput(code);
+      setVoucherCode(code);
+      setAppliedVoucher(validated);
+      toast.success(t("voucherApplied", { code }), {
+        description: isEn
+          ? `${validated.formulaEn} (−${formatPrice(validated.totalSavings)})`
+          : `${validated.formulaVi} (−${formatPrice(validated.totalSavings)})`,
+      });
+    } catch (err: any) {
+      const msg = err?.response?.data?.error || t("voucherInvalid");
+      setVoucherError(msg);
+      toast.error(msg);
+    } finally {
+      setValidatingVoucher(false);
     }
+  };
+
+  const removeVoucher = () => {
+    setVoucherCode(null);
+    setAppliedVoucher(null);
+    setVoucherInput("");
+    setVoucherError(null);
   };
 
   const applyGiftCard = async () => {
@@ -1134,14 +1225,24 @@ export default function CheckoutPage() {
             delay={0.05}
             className="space-y-4 rounded-[2px] border border-line bg-surface p-5"
           >
-            {/* Voucher */}
+            {/* Voucher + Live Boutique Privilege Wallet */}
             <div>
-              <div className="mb-2.5 flex items-center gap-2">
-                <TicketPercent className="h-4 w-4 text-bronze" aria-hidden="true" />
-                <h2 className="text-xs font-semibold uppercase tracking-[0.16em] text-fg">
-                  {t("voucherHeading")}
-                </h2>
+              <div className="mb-2.5 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <TicketPercent className="h-4 w-4 text-bronze" aria-hidden="true" />
+                  <h2 className="text-xs font-semibold uppercase tracking-[0.16em] text-fg">
+                    {t("voucherHeading")}
+                  </h2>
+                </div>
+                {publicVouchers.length > 0 && (
+                  <span className="font-mono text-[10px] uppercase tracking-wider text-bronze">
+                    {isEn
+                      ? `${publicVouchers.length} available`
+                      : `${publicVouchers.length} mã khả dụng`}
+                  </span>
+                )}
               </div>
+
               <div className="flex gap-2">
                 <label htmlFor="voucher" className="sr-only">
                   {t("voucherPlaceholder")}
@@ -1155,20 +1256,112 @@ export default function CheckoutPage() {
                 />
                 <button
                   type="button"
-                  onClick={applyVoucher}
+                  disabled={validatingVoucher}
+                  onClick={() => applyVoucher()}
                   className="btn-outline shrink-0 px-4 text-xs"
                 >
-                  {t("voucherApply")}
+                  {validatingVoucher ? "..." : t("voucherApply")}
                 </button>
               </div>
-              {voucherCode && (
-                <p className="mt-2 flex items-center gap-1.5 text-xs font-medium text-success">
-                  <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                  {voucherCode}
-                  {VOUCHER_PREVIEWS[voucherCode]
-                    ? `: ${t(VOUCHER_PREVIEWS[voucherCode].labelKey as any)}`
-                    : ""}
-                </p>
+
+              {voucherError && (
+                <p className="mt-2 text-xs text-error">{voucherError}</p>
+              )}
+
+              {appliedVoucher && (
+                <div className="mt-2.5 flex items-start justify-between gap-2 rounded-[2px] border border-success/30 bg-success-light px-3 py-2 text-xs">
+                  <div className="min-w-0">
+                    <p className="flex items-center gap-1.5 font-mono font-semibold text-success">
+                      <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      <span>{appliedVoucher.code}</span>
+                      <span>· −{formatPrice(appliedVoucher.totalSavings)}</span>
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-fg-secondary">
+                      {isEn ? appliedVoucher.formulaEn : appliedVoucher.formulaVi}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={removeVoucher}
+                    className="shrink-0 text-[11px] text-fg-muted underline hover:text-fg"
+                  >
+                    {isEn ? "Remove" : "Gỡ"}
+                  </button>
+                </div>
+              )}
+
+              {/* Public Boutique Privilege Wallet (1-Click Apply) */}
+              {publicVouchers.length > 0 && (
+                <div className="mt-3 space-y-2 border-t border-line pt-3">
+                  <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-fg-muted">
+                    {isEn ? "Maison Privileges" : "Ví Ưu Đãi Minh Tiến"}
+                  </p>
+                  <div className="max-h-52 space-y-2 overflow-y-auto pr-0.5">
+                    {publicVouchers.map((v) => {
+                      const eligible = v.minOrder <= 0 || subtotal >= v.minOrder;
+                      const shortfall = Math.max(0, v.minOrder - subtotal);
+                      const estSavings = estimateVoucherSavings(v, subtotal, shippingFee);
+                      const isApplied = voucherCode === v.code;
+                      return (
+                        <div
+                          key={v.id}
+                          className={cn(
+                            "flex items-center justify-between gap-2.5 rounded-[2px] border p-2.5 transition-colors",
+                            isApplied
+                              ? "border-bronze bg-bronze/10"
+                              : eligible
+                                ? "border-line bg-elevated/70 hover:border-line-strong"
+                                : "border-line/70 bg-canvas opacity-75"
+                          )}
+                        >
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="font-mono text-[11px] font-semibold tracking-wider text-bronze">
+                                {v.code}
+                              </span>
+                              {eligible && estSavings > 0 && (
+                                <span className="font-mono text-[10px] text-success">
+                                  −{formatPrice(estSavings)}
+                                </span>
+                              )}
+                            </div>
+                            <p className="mt-0.5 truncate text-[11px] text-fg-secondary">
+                              {isEn ? v.formulaEn : v.formulaVi}
+                            </p>
+                            {!eligible && (
+                              <p className="mt-0.5 text-[10px] text-bronze">
+                                {isEn
+                                  ? `Add ${formatPrice(shortfall)} more to unlock`
+                                  : `Mua thêm ${formatPrice(shortfall)} để mở khóa`}
+                              </p>
+                            )}
+                          </div>
+                          <button
+                            type="button"
+                            disabled={!eligible || isApplied || validatingVoucher}
+                            onClick={() => applyVoucher(v.code)}
+                            className={cn(
+                              "shrink-0 rounded-[2px] border px-2.5 py-1.5 font-mono text-[10px] uppercase tracking-wider transition-colors",
+                              isApplied
+                                ? "border-bronze bg-bronze text-on-accent"
+                                : eligible
+                                  ? "border-cta bg-cta text-cta-fg hover:opacity-90"
+                                  : "cursor-not-allowed border-line text-fg-muted"
+                            )}
+                          >
+                            {isApplied
+                              ? isEn
+                                ? "Applied"
+                                : "Đang dùng"
+                              : isEn
+                                ? "Apply"
+                                : "Áp dụng"}
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
               )}
             </div>
 

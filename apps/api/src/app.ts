@@ -34,6 +34,8 @@ import { referralRoutes } from "./routes/referral.routes";
 import { restockRoutes } from "./routes/restock.routes";
 import { healthRoutes } from "./routes/health.routes";
 import { tailoringRoutes } from "./routes/tailoring.routes";
+import { voucherRoutes } from "./routes/vouchers.routes";
+import { showcaseRoutes } from "./routes/showcase.routes";
 import { requestLogger } from "./config/logger";
 
 const app = express();
@@ -56,7 +58,7 @@ app.use(cors({
   origin: env.corsOrigin.split(",").map((origin) => origin.trim()),
   credentials: true,
   methods: ["GET", "POST", "PUT", "PATCH", "DELETE"],
-  allowedHeaders: ["Content-Type", "Authorization", "x-idempotency-key"],
+  allowedHeaders: ["Content-Type", "Authorization", "x-idempotency-key", "x-guest-token"],
   maxAge: 600,
 }));
 
@@ -100,6 +102,8 @@ app.use("/api/blog", blogRoutes);
 app.use("/api/bundles", bundleRoutes);
 app.use("/api/gift-cards", giftCardRoutes);
 app.use("/api/referral", referralRoutes);
+app.use("/api/vouchers", voucherRoutes);
+app.use("/api/showcase", showcaseRoutes);
 app.use("/api/products", restockRoutes);
 app.use("/api/admin", adminRoutes);
 

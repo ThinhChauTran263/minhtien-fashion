@@ -11,6 +11,7 @@ import { shippingService } from "./shipping.service";
 import { stockService } from "./stock.service";
 import { bundleService } from "./bundle.service";
 import { giftCardService } from "./giftcard.service";
+import { cacheService } from "./cache.service";
 import { emailQueueService } from "./email-queue.service";
 import { cacheQueue, emailQueue } from "../config/queue";
 import { eventBus } from "../events/event-bus";
@@ -438,21 +439,19 @@ export const orderService = {
       shippingFee = afterDiscount >= FREE_SHIP_THRESHOLD ? 0 : SHIPPING_FEE;
     }
 
-    let finalDiscount = totalDiscount;
+    const finalDiscount = totalDiscount;
     let shippingDiscount = 0;
     if (isFreeShipVoucher && shippingFee > 0) {
       shippingDiscount = shippingFee;
-      finalDiscount += shippingFee;
       shippingFee = 0;
     }
 
     const total = Math.max(0, subtotal + shippingFee - finalDiscount);
 
     // Prorate discount across items (for accurate refunds)
-    // F37: chỉ prorate phần giảm giá HÀNG (goods discount = finalDiscount -
-    // shippingDiscount). Voucher FREE_SHIPPING không được phồng discountAllocated
-    // — nếu gộp cả phí ship vào từng dòng thì refund hàng sẽ trừ luôn tiền ship.
-    const goodsDiscount = Math.max(0, finalDiscount - shippingDiscount);
+    // F37: chỉ prorate phần giảm giá HÀNG (goodsDiscount). Miễn phí vận chuyển
+    // đã trừ trực tiếp bằng shippingFee = 0 (không trừ đúp vào finalDiscount).
+    const goodsDiscount = Math.max(0, finalDiscount);
     const itemWeights = orderItemsData.map((i) => i.subtotal);
     const proratedDiscounts = prorate(goodsDiscount, itemWeights);
 
@@ -877,7 +876,7 @@ export const orderService = {
         voucherId: locked.voucherId,
       });
 
-      return tx.order.update({
+      const cancelled = await tx.order.update({
         where: { id: order.id },
         data: {
           status: "CANCELLED",
@@ -885,7 +884,17 @@ export const orderService = {
           stockRestored: true,
           reservedUntil: null,
         },
+        include: { items: { select: { productSlug: true } } },
       });
+      return cancelled;
+    }).then(async (cancelled) => {
+      if (cancelled && "items" in cancelled && Array.isArray((cancelled as any).items)) {
+        const slugs = Array.from(new Set<string>((cancelled as any).items.map((i: any) => i.productSlug).filter(Boolean)));
+        if (slugs.length > 0) {
+          await cacheService.del(...slugs.map(cacheService.keys.productBySlug));
+        }
+      }
+      return cancelled;
     });
   },
 

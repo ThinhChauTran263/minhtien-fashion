@@ -4,6 +4,8 @@ import { Cormorant_Garamond, JetBrains_Mono, Plus_Jakarta_Sans } from "next/font
 import "glisse/styles.css";
 import "./globals.css";
 import { ThemeProvider, type Theme } from "@/components/theme-provider";
+import { CampaignProvider, DEFAULT_CAMPAIGN, type ActiveCampaignDTO } from "@/components/campaign-provider";
+import { serverApi } from "@/lib/server-api";
 import { Providers } from "@/components/providers";
 import { StorefrontShell } from "@/components/layout/storefront-shell";
 import { AnalyticsLoader } from "@/components/analytics/analytics-loader";
@@ -100,10 +102,16 @@ export default async function RootLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const locale = await getLocale();
-  const messages = await getMessages();
+  const [locale, messages, cookieStore, campaignRes] = await Promise.all([
+    getLocale(),
+    getMessages(),
+    cookies(),
+    serverApi.getActiveCampaign(),
+  ]);
   const initialTheme: Theme =
-    (await cookies()).get("mtf_theme")?.value === "dark" ? "dark" : "light";
+    cookieStore.get("mtf_theme")?.value === "dark" ? "dark" : "light";
+  const activeCampaign: ActiveCampaignDTO =
+    (campaignRes?.campaign as ActiveCampaignDTO | undefined) ?? DEFAULT_CAMPAIGN;
 
   const orgLd = {
     "@context": "https://schema.org",
@@ -131,17 +139,20 @@ export default async function RootLayout({
     <html
       lang={locale}
       data-theme={initialTheme}
+      data-campaign={activeCampaign.themeKey || "classic"}
       className={`${cormorant.variable} ${jakarta.variable} ${jetbrains.variable}`}
     >
       <body className="bg-canvas font-sans text-fg antialiased">
         <NextIntlClientProvider locale={locale} messages={messages}>
           <ThemeProvider initialTheme={initialTheme}>
-            <Providers>
-              <StorefrontShell>{children}</StorefrontShell>
-              <AnalyticsLoader />
-              <ServiceWorkerRegister />
-              <TawkChat />
-            </Providers>
+            <CampaignProvider campaign={activeCampaign}>
+              <Providers>
+                <StorefrontShell>{children}</StorefrontShell>
+                <AnalyticsLoader />
+                <ServiceWorkerRegister />
+                <TawkChat />
+              </Providers>
+            </CampaignProvider>
           </ThemeProvider>
         </NextIntlClientProvider>
         <script

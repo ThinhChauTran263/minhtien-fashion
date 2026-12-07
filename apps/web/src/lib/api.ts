@@ -339,6 +339,48 @@ export const adminApi = {
   getMaterialRolls: () => api.get("/admin/manufacturing/rolls"),
   getProductions: () => api.get("/admin/manufacturing/productions"),
   createProduction: (data: any) => api.post("/admin/manufacturing/productions", data),
+
+  // Luxury Showroom CMS, Seasonal Campaigns & Studio Pipeline
+  getShowcaseOverview: () => api.get("/admin/showcase/overview"),
+  createRackSlot: (data: any) => api.post("/admin/showcase/rack", data),
+  updateRackSlot: (id: string, data: any) => api.patch(`/admin/showcase/rack/${id}`, data),
+  deleteRackSlot: (id: string) => api.delete(`/admin/showcase/rack/${id}`),
+  createRunwayLook: (data: any) => api.post("/admin/showcase/runway", data),
+  updateRunwayLook: (id: string, data: any) => api.patch(`/admin/showcase/runway/${id}`, data),
+  deleteRunwayLook: (id: string) => api.delete(`/admin/showcase/runway/${id}`),
+  createFabricSpecimen: (data: any) => api.post("/admin/showcase/fabrics", data),
+  updateFabricSpecimen: (id: string, data: any) => api.patch(`/admin/showcase/fabrics/${id}`, data),
+  deleteFabricSpecimen: (id: string) => api.delete(`/admin/showcase/fabrics/${id}`),
+  createCampaign: (data: any) => api.post("/admin/showcase/campaigns", data),
+  updateCampaign: (id: string, data: any) => api.patch(`/admin/showcase/campaigns/${id}`, data),
+  deleteCampaign: (id: string) => api.delete(`/admin/showcase/campaigns/${id}`),
+  setCampaignMode: (data: { mode: "AUTO" | "MANUAL"; overrideSlug?: string }) =>
+    api.post("/admin/showcase/campaigns/mode", data),
+  seedShowcaseDefaults: () => api.post("/admin/showcase/seed-defaults"),
+  getStudioStatus: () => api.get("/admin/showcase/studio/status"),
+  generateStudioCutout: (imageUrl: string) =>
+    api.post("/admin/showcase/studio/cutout", { imageUrl }),
+  generateVirtualTryOn: (data: {
+    garmentImageUrl: string;
+    modelPoseId: string;
+    category?: "tops" | "bottoms" | "one-pieces";
+  }) => api.post("/admin/showcase/studio/try-on", data),
+};
+
+export const voucherApi = {
+  getPublic: () => api.get("/vouchers/public"),
+  validate: (data: {
+    code: string;
+    subtotal: number;
+    shippingFee?: number;
+    productIds?: string[];
+    categoryIds?: string[];
+  }) => api.post("/vouchers/validate", data),
+};
+
+export const showcaseApi = {
+  getPublic: () => api.get("/showcase"),
+  getActiveCampaign: () => api.get("/showcase/campaign"),
 };
 
 

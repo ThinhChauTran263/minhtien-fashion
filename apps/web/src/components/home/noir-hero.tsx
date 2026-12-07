@@ -8,6 +8,7 @@ import { ArrowRight, Film } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import { useTheme } from "@/components/theme-provider";
+import { useCampaign } from "@/components/campaign-provider";
 import {
   COUTURE_FILM_SCENES,
   FashionFilmLightbox,
@@ -17,8 +18,17 @@ import {
 const FILM_GRAIN_SVG =
   "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E\")";
 
+interface HeroBannerOverride {
+  id: string;
+  title: string;
+  image: string;
+  imageMobile?: string | null;
+  link?: string | null;
+}
+
 interface NoirHeroProps {
   campaignVideoSrc?: string;
+  heroBanners?: HeroBannerOverride[];
 }
 
 const SCENE_LABELS_VI: Record<string, string> = {
@@ -30,10 +40,12 @@ const SCENE_LABELS_VI: Record<string, string> = {
 
 export function NoirHero({
   campaignVideoSrc = process.env.NEXT_PUBLIC_CAMPAIGN_VIDEO_URL,
+  heroBanners = [],
 }: NoirHeroProps) {
   const t = useTranslations("home");
   const locale = useLocale();
   const { theme } = useTheme();
+  const campaign = useCampaign();
   const reducedMotion = useReducedMotion();
 
   const [mounted, setMounted] = useState(false);
@@ -54,6 +66,18 @@ export function NoirHero({
   }, [reducedMotion, campaignVideoSrc, lightboxOpen]);
 
   const isDark = mounted && theme === "dark";
+  const activeBanner = heroBanners[0];
+  // Default seeded DB banner `/media/hero-desktop.png` is the dark-mode studio portrait;
+  // in Light Mode, preserve the warm sunlit editorial portrait unless Admin sets a custom banner/campaign image.
+  const customBannerDesktop =
+    activeBanner?.image && activeBanner.image !== "/media/hero-desktop.png"
+      ? activeBanner.image
+      : null;
+  const heroOverrideDesktop = campaign.heroImageDesktop || customBannerDesktop || null;
+  const heroOverrideMobile =
+    campaign.heroImageMobile ||
+    (customBannerDesktop ? activeBanner?.imageMobile || customBannerDesktop : null) ||
+    heroOverrideDesktop;
   const activeScene =
     COUTURE_FILM_SCENES[activeSceneIdx] ?? COUTURE_FILM_SCENES[0];
   const totalScenes = COUTURE_FILM_SCENES.length;
@@ -82,11 +106,21 @@ export function NoirHero({
         ) : (
           COUTURE_FILM_SCENES.map((scene, idx) => {
             const isActive = idx === activeSceneIdx;
-            const desktopSrc = isDark ? scene.darkDesktop : scene.lightDesktop;
-            const mobileSrc = isDark
-              ? (scene.darkMobile ?? scene.darkDesktop)
-              : (scene.lightMobile ?? scene.lightDesktop);
-            const hasDistinctMobile = Boolean(scene.lightMobile || scene.darkMobile);
+            const desktopSrc =
+              idx === 0 && heroOverrideDesktop
+                ? heroOverrideDesktop
+                : isDark
+                  ? scene.darkDesktop
+                  : scene.lightDesktop;
+            const mobileSrc =
+              idx === 0 && heroOverrideMobile
+                ? heroOverrideMobile
+                : isDark
+                  ? (scene.darkMobile ?? scene.darkDesktop)
+                  : (scene.lightMobile ?? scene.lightDesktop);
+            const hasDistinctMobile = Boolean(
+              (idx === 0 && heroOverrideMobile) || scene.lightMobile || scene.darkMobile
+            );
 
             return (
               <div
@@ -157,11 +191,11 @@ export function NoirHero({
       </div>
 
       {/* Centered Lower-Third Dior / YSL Typography + Cinema HUD (pb-[76px] clears mobile BottomNav) */}
-      <div className="container-page relative z-10 flex w-full flex-col items-center pb-[76px] pt-24 text-center md:pb-12 md:pt-32">
+      <div className="container-page relative z-10 flex w-full flex-col items-center pb-[76px] pt-28 text-center md:pb-12 md:pt-36">
         <p className="font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-fg-secondary sm:text-[11px] sm:tracking-[0.26em]">
           {locale === "en"
-            ? "MAISON MINH TIEN · CAMPAIGN FILM 2026"
-            : "MINH TIẾN · PHIM CHIẾN DỊCH 2026"}
+            ? campaign.heroOverlineEn || "MAISON MINH TIEN · CAMPAIGN FILM 2026"
+            : campaign.heroOverlineVi || "MINH TIẾN · PHIM CHIẾN DỊCH 2026"}
         </p>
 
         <h1 className="mt-2.5 max-w-4xl font-display text-[2.15rem] font-normal leading-[0.98] tracking-[-0.025em] text-fg sm:mt-4 sm:text-6xl lg:text-[5rem]">

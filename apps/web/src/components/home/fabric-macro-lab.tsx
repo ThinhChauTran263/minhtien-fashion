@@ -18,33 +18,79 @@ const TELEMETRY_METRICS: Record<
   linen: { weaveDensity: 72, breathability: 98, structure: 74, weaveLabel: "European Slub" },
 };
 
-export function FabricMacroLab() {
-  const locale = useLocale();
-  const [selectedId, setSelectedId] = useState(FABRIC_MACROS[0]?.id ?? "pique");
+export interface FabricSpecimenDTO {
+  id: string;
+  slug: string;
+  nameVi: string;
+  nameEn: string;
+  gsm: string;
+  specVi: string;
+  specEn: string;
+  descriptionVi: string;
+  descriptionEn: string;
+  weaveLabelVi: string;
+  weaveLabelEn: string;
+  image: string;
+  weaveDensity: number;
+  breathability: number;
+  structure: number;
+}
 
-  const active = FABRIC_MACROS.find((f) => f.id === selectedId) ?? FABRIC_MACROS[0];
-  const metrics = TELEMETRY_METRICS[active.id] ?? TELEMETRY_METRICS.pique;
-  const localizedActive = localizeFabricMacro(
-    active.id,
-    { ...active, weaveLabel: metrics.weaveLabel },
-    locale
-  );
+export function FabricMacroLab({ fabrics }: { fabrics?: FabricSpecimenDTO[] }) {
+  const locale = useLocale();
+  const isEn = locale === "en";
+
+  const items: FabricSpecimenDTO[] =
+    fabrics && fabrics.length > 0
+      ? fabrics
+      : FABRIC_MACROS.map((f) => {
+          const m = TELEMETRY_METRICS[f.id] ?? TELEMETRY_METRICS.pique;
+          const viLoc = localizeFabricMacro(f.id, { ...f, weaveLabel: m.weaveLabel }, "vi");
+          const enLoc = localizeFabricMacro(f.id, { ...f, weaveLabel: m.weaveLabel }, "en");
+          return {
+            id: f.id,
+            slug: f.id,
+            nameVi: viLoc.name,
+            nameEn: enLoc.name,
+            gsm: f.gsm,
+            specVi: viLoc.spec,
+            specEn: enLoc.spec,
+            descriptionVi: viLoc.description,
+            descriptionEn: enLoc.description,
+            weaveLabelVi: viLoc.weaveLabel,
+            weaveLabelEn: enLoc.weaveLabel,
+            image: f.image,
+            weaveDensity: m.weaveDensity,
+            breathability: m.breathability,
+            structure: m.structure,
+          };
+        });
+
+  const [selectedId, setSelectedId] = useState(items[0]?.id ?? "pique");
+
+  const active = items.find((f) => f.id === selectedId) ?? items[0];
+  const localizedActive = {
+    name: isEn ? active.nameEn : active.nameVi,
+    spec: isEn ? active.specEn : active.specVi,
+    description: isEn ? active.descriptionEn : active.descriptionVi,
+    weaveLabel: isEn ? active.weaveLabelEn : active.weaveLabelVi,
+  };
 
   const bars = [
     {
       icon: Layers,
-      label: locale === "en" ? "Weave Density" : "Mật độ sợi dệt",
-      value: metrics.weaveDensity,
+      label: isEn ? "Weave Density" : "Mật độ sợi dệt",
+      value: active.weaveDensity,
     },
     {
       icon: Wind,
-      label: locale === "en" ? "Breathability" : "Độ thoáng khí",
-      value: metrics.breathability,
+      label: isEn ? "Breathability" : "Độ thoáng khí",
+      value: active.breathability,
     },
     {
       icon: Scale,
-      label: locale === "en" ? "Collar & Form Hold" : "Độ đứng phom",
-      value: metrics.structure,
+      label: isEn ? "Collar & Form Hold" : "Độ đứng phom",
+      value: active.structure,
     },
   ];
 
@@ -104,9 +150,9 @@ export function FabricMacroLab() {
               aria-label={locale === "en" ? "Fabric specimens" : "Mẫu chất liệu"}
               className="grid grid-cols-2 gap-2.5"
             >
-              {FABRIC_MACROS.map((fabric, idx) => {
+              {items.map((fabric, idx) => {
                 const isSelected = fabric.id === active.id;
-                const locFabric = localizeFabricMacro(fabric.id, fabric, locale);
+                const displayName = isEn ? fabric.nameEn : fabric.nameVi;
                 return (
                   <button
                     key={fabric.id}
@@ -130,7 +176,7 @@ export function FabricMacroLab() {
                       </span>
                     </div>
                     <p className="mt-1 font-display text-lg font-medium leading-tight text-fg">
-                      {locFabric.name}
+                      {displayName}
                     </p>
                   </button>
                 );

@@ -111,6 +111,129 @@
   --lg-corner-shape: round;
 }
 
+/* ============ LUXURY SEASONAL & HOLIDAY CAMPAIGN PALETTES (Dior / LV / Gucci / Cartier) ============ */
+
+/* Tết Nguyên Đán — Imperial Lacquer Vermilion & Brushed Heritage Gold */
+[data-campaign="tet"][data-theme="light"],
+[data-campaign="tet"]:not([data-theme="dark"]) {
+  --rgb-accent: 148 34 28;
+  --rgb-accent-bright: 196 154 78;
+  --rgb-accent-deep: 112 22 18;
+}
+[data-campaign="tet"][data-theme="dark"] {
+  --rgb-accent: 214 176 102;
+  --rgb-accent-bright: 234 202 134;
+  --rgb-accent-deep: 164 42 34;
+}
+
+/* Giáng Sinh (Noël) — Atelier of Dreams Champagne Celestial Gold */
+[data-campaign="christmas"][data-theme="light"],
+[data-campaign="christmas"]:not([data-theme="dark"]) {
+  --rgb-accent: 162 128 62;
+  --rgb-accent-bright: 198 166 98;
+  --rgb-accent-deep: 28 66 52;
+}
+[data-campaign="christmas"][data-theme="dark"] {
+  --rgb-accent: 224 196 130;
+  --rgb-accent-bright: 244 222 164;
+  --rgb-accent-deep: 158 130 68;
+}
+
+/* Valentine 14/2 — Burgundy Velvet & Rose Gold */
+[data-campaign="valentine"][data-theme="light"],
+[data-campaign="valentine"]:not([data-theme="dark"]) {
+  --rgb-accent: 136 44 64;
+  --rgb-accent-bright: 186 112 122;
+  --rgb-accent-deep: 102 30 46;
+}
+[data-campaign="valentine"][data-theme="dark"] {
+  --rgb-accent: 212 146 156;
+  --rgb-accent-bright: 234 178 186;
+  --rgb-accent-deep: 152 64 82;
+}
+
+/* Quốc tế Phụ nữ 8/3 — Champagne Rose */
+[data-campaign="womens-day"][data-theme="light"],
+[data-campaign="womens-day"]:not([data-theme="dark"]) {
+  --rgb-accent: 156 96 108;
+  --rgb-accent-bright: 196 142 152;
+  --rgb-accent-deep: 120 68 78;
+}
+[data-campaign="womens-day"][data-theme="dark"] {
+  --rgb-accent: 218 164 174;
+  --rgb-accent-bright: 236 194 202;
+  --rgb-accent-deep: 164 106 118;
+}
+
+/* Black Friday — Private Archive Noir & Brushed Platinum */
+[data-campaign="black-friday"][data-theme="light"],
+[data-campaign="black-friday"]:not([data-theme="dark"]) {
+  --rgb-accent: 32 32 36;
+  --rgb-accent-bright: 88 88 94;
+  --rgb-accent-deep: 14 14 16;
+}
+[data-campaign="black-friday"][data-theme="dark"] {
+  --rgb-accent: 214 212 206;
+  --rgb-accent-bright: 240 238 232;
+  --rgb-accent-deep: 146 144 138;
+}
+
+/* Xuân (Spring) — Sage Mist & Limestone */
+[data-campaign="spring"][data-theme="light"],
+[data-campaign="spring"]:not([data-theme="dark"]) {
+  --rgb-accent: 98 118 92;
+  --rgb-accent-bright: 136 156 128;
+  --rgb-accent-deep: 72 88 68;
+}
+[data-campaign="spring"][data-theme="dark"] {
+  --rgb-accent: 168 188 162;
+  --rgb-accent-bright: 196 214 190;
+  --rgb-accent-deep: 118 138 112;
+}
+
+/* Hạ (Summer) — Riviera Terracotta Sand */
+[data-campaign="summer"][data-theme="light"],
+[data-campaign="summer"]:not([data-theme="dark"]) {
+  --rgb-accent: 162 112 76;
+  --rgb-accent-bright: 194 148 112;
+  --rgb-accent-deep: 126 84 54;
+}
+[data-campaign="summer"][data-theme="dark"] {
+  --rgb-accent: 214 168 130;
+  --rgb-accent-bright: 234 194 158;
+  --rgb-accent-deep: 166 122 86;
+}
+
+/* Đông (Winter) — Frosted Slate & Espresso Gold */
+[data-campaign="winter"][data-theme="light"],
+[data-campaign="winter"]:not([data-theme="dark"]) {
+  --rgb-accent: 92 104 120;
+  --rgb-accent-bright: 134 146 164;
+  --rgb-accent-deep: 64 74 88;
+}
+[data-campaign="winter"][data-theme="dark"] {
+  --rgb-accent: 184 196 212;
+  --rgb-accent-bright: 212 222 236;
+  --rgb-accent-deep: 130 144 162;
+}
+
+@keyframes maisonAmbientDrift {
+  0% {
+    transform: translate3d(0, -8vh, 0) rotate(0deg);
+    opacity: 0;
+  }
+  12% {
+    opacity: var(--p-opacity, 0.32);
+  }
+  88% {
+    opacity: var(--p-opacity, 0.28);
+  }
+  100% {
+    transform: translate3d(var(--p-sway, 28px), 104vh, 0) rotate(220deg);
+    opacity: 0;
+  }
+}
+
 @layer base {
   html,
   body,

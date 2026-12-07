@@ -6,6 +6,7 @@ import { isUniqueViolationOn } from "../utils/slug";
 import { emailService } from "./email.service";
 import { emailQueueService } from "./email-queue.service";
 import { stockService } from "./stock.service";
+import { cacheService } from "./cache.service";
 import { refundOrderValue } from "./order.service";
 
 interface CreateReturnInput {
@@ -210,7 +211,7 @@ export const returnService = {
       );
     }
 
-    return request;
+    return updatedRequest;
   },
 
   /**
@@ -304,7 +305,7 @@ export const returnService = {
       }
 
       // Cập nhật return request
-      return tx.returnRequest.update({
+      const updated = await tx.returnRequest.update({
         where: { id },
         data: {
           status: "INSPECTING",
@@ -313,6 +314,15 @@ export const returnService = {
         },
         include: { user: { select: { email: true } } },
       });
+      return { updated, slugs: Array.from(new Set(dbOrderItems.map((o) => o.productSlug).filter(Boolean))) };
+    }).then(async (res) => {
+      if (res && "updated" in res) {
+        if (res.slugs.length > 0) {
+          await cacheService.del(...res.slugs.map(cacheService.keys.productBySlug));
+        }
+        return res.updated;
+      }
+      return res;
     });
   },
 

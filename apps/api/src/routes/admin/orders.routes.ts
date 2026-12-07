@@ -6,6 +6,8 @@ import { loyaltyService } from "../../services/loyalty.service";
 import { shippingService } from "../../services/shipping.service";
 import { referralService } from "../../services/referral.service";
 import { stockService } from "../../services/stock.service";
+import { cacheService } from "../../services/cache.service";
+import { refundOrderValue } from "../../services/order.service";
 import { invoiceQueue, notificationQueue } from "../../config/queue";
 import { logger } from "../../config/logger";
 
@@ -73,8 +75,18 @@ router.patch("/:id/status", async (req, res, next) => {
     const order = await prisma.$transaction(async (tx) => {
       // Lock order row Ä‘á»ƒ idempotent
       const [locked] = await tx.$queryRaw<
-        Array<{ id: string; stockDeducted: boolean; stockRestored: boolean; status: string; paymentStatus: string }>
-      >`SELECT id, "stockDeducted", "stockRestored", status, "paymentStatus" FROM "Order" WHERE id = ${req.params.id} FOR UPDATE`;
+        Array<{
+          id: string;
+          stockDeducted: boolean;
+          stockRestored: boolean;
+          status: string;
+          paymentStatus: string;
+          paymentMethod: string;
+          userId: string | null;
+          pointsUsed: number;
+          voucherId: string | null;
+        }>
+      >`SELECT id, "stockDeducted", "stockRestored", status, "paymentStatus", "paymentMethod", "userId", "pointsUsed", "voucherId" FROM "Order" WHERE id = ${req.params.id} FOR UPDATE`;
 
       if (!locked) throw new AppError("ÄÆ¡n hÃ ng khÃ´ng tá»“n táº¡i", 404);
 
@@ -91,21 +103,21 @@ router.patch("/:id/status", async (req, res, next) => {
       // F18: DELIVERED yêu cầu paymentStatus PAID. Không còn ép PAID ở dưới:
       // đơn online PENDING bấm DELIVERED → 400 (tránh kho treo reserved + doanh thu ảo).
       // COD/BANK_TRANSFER (stockDeducted ở create, tiền thu khi giao) cho qua.
-      if (status === "DELIVERED" && locked.paymentStatus !== "PAID") {
-        const [methodRow] = await tx.$queryRaw<
-          Array<{ paymentMethod: string; stockDeducted: boolean }>
-        >`SELECT "paymentMethod", "stockDeducted" FROM "Order" WHERE id = ${req.params.id}`;
-        const isOfflinePaid =
-          methodRow?.paymentMethod === "COD" || methodRow?.paymentMethod === "BANK_TRANSFER";
-        if (!isOfflinePaid) {
-          throw new AppError("Đơn chưa thanh toán — không thể giao hàng", 400);
-        }
+      const isOfflinePaid =
+        locked.paymentMethod === "COD" || locked.paymentMethod === "BANK_TRANSFER";
+      if (status === "DELIVERED" && locked.paymentStatus !== "PAID" && !isOfflinePaid) {
+        throw new AppError("Đơn chưa thanh toán — không thể giao hàng", 400);
       }
 
       const updateData: any = { status };
       if (status === "SHIPPING") updateData.shippedAt = new Date();
       if (status === "DELIVERED") {
         updateData.deliveredAt = new Date();
+        // COD thu tiền mặt khi giao thành công → ghi nhận PAID để đồng bộ doanh thu & hóa đơn
+        if (locked.paymentMethod === "COD" && locked.paymentStatus !== "PAID") {
+          updateData.paymentStatus = "PAID";
+          updateData.paidAt = new Date();
+        }
       }
       if (status === "CANCELLED") updateData.cancelledAt = new Date();
 
@@ -128,6 +140,12 @@ router.patch("/:id/status", async (req, res, next) => {
             await stockService.release(tx, item.variantId, item.quantity, locked.id);
           }
         }
+        await refundOrderValue(tx, {
+          id: locked.id,
+          userId: locked.userId,
+          pointsUsed: locked.pointsUsed,
+          voucherId: locked.voucherId,
+        });
         await tx.order.update({
           where: { id: locked.id },
           data: { stockRestored: true, reservedUntil: null },
@@ -136,6 +154,14 @@ router.patch("/:id/status", async (req, res, next) => {
 
       return updated;
     });
+
+    // Invalidate cached product stock immediately on admin cancellation
+    if (status === "CANCELLED" && order.items?.length) {
+      const slugs = Array.from(new Set(order.items.map((it) => it.productSlug).filter(Boolean)));
+      if (slugs.length > 0) {
+        await cacheService.del(...slugs.map(cacheService.keys.productBySlug));
+      }
+    }
 
     // Huá»· Ä‘Æ¡n GHN náº¿u cÃ³
     if (status === "CANCELLED" && order.ghnOrderCode) {
