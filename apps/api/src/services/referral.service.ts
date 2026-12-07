@@ -59,6 +59,7 @@ async function createReferralVoucherTx(
           perUserLimit: 1,
           startsAt: now,
           expiresAt: addDays(now, 30),
+          isPublic: false,
           isActive: true,
         },
       });
