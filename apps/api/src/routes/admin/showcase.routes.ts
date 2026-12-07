@@ -8,6 +8,7 @@ import {
   VALID_AMBIENT_EFFECTS,
   VALID_THEME_KEYS,
 } from "../../services/showcase.service";
+import { campaignStreamService } from "../../services/campaign-stream.service";
 import { studioPipelineService } from "../../services/studio-pipeline.service";
 
 const router = Router();
@@ -307,6 +308,7 @@ router.patch("/campaigns/:id", requireRole("ADMIN"), async (req, res, next) => {
       where: { id: req.params.id },
       data,
     });
+    void campaignStreamService.broadcastCurrent();
     res.json({ success: true, data: updated });
   } catch (err) {
     if (err instanceof z.ZodError) return next(new AppError(err.errors[0].message, 400));
@@ -334,6 +336,7 @@ router.post("/campaigns/mode", requireRole("ADMIN"), async (req, res, next) => {
     const parsed = schema.parse(req.body);
     await showcaseService.setCampaignMode(parsed.mode, parsed.overrideSlug);
     const resolved = await showcaseService.resolveActiveCampaign();
+    campaignStreamService.broadcast(resolved);
     res.json({ success: true, data: resolved });
   } catch (err) {
     if (err instanceof z.ZodError) return next(new AppError(err.errors[0].message, 400));
@@ -368,6 +371,7 @@ router.put("/campaigns/:themeKey/audio", requireRole("ADMIN"), async (req, res, 
     }
     const parsed = audioPlaylistSchema.parse(req.body);
     const saved = await showcaseService.setThemeAudioPlaylist(themeKey, parsed);
+    void campaignStreamService.broadcastCurrent();
     res.json({ success: true, data: saved });
   } catch (err) {
     if (err instanceof z.ZodError) return next(new AppError(err.errors[0].message, 400));
@@ -378,6 +382,7 @@ router.put("/campaigns/:themeKey/audio", requireRole("ADMIN"), async (req, res, 
 router.post("/seed-defaults", requireRole("ADMIN"), async (_req, res, next) => {
   try {
     await showcaseService.ensureDefaultsSeeded(true);
+    void campaignStreamService.broadcastCurrent();
     res.json({ success: true, message: "Đã khôi phục preset mặc định" });
   } catch (err) {
     next(err);

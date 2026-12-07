@@ -29,6 +29,7 @@ import type {
   CampaignThemeKey,
   CustomAudioTrackDTO,
 } from "@/components/campaign-provider";
+import { broadcastCampaignChange } from "@/components/campaign-provider";
 import { resolveThemePlaylist, THEME_AUDIO_PLAYLISTS } from "@/lib/festive-audio";
 
 const THEME_SWATCHES: Record<
@@ -124,7 +125,8 @@ export default function AdminCampaignsPage() {
       setMode("AUTO");
       setActiveCampaign(d?.campaign || null);
       setResolvedBy(d?.resolvedBy || "calendar");
-      toast.success("Đã bật chế độ Tự động theo Lịch lễ hội & 4 Mùa");
+      broadcastCampaignChange(d?.campaign);
+      toast.success("Đã bật chế độ Tự động — mọi khách đang xem web sẽ tự đổi giao diện ngay!");
     } catch (err: any) {
       toast.error(err?.response?.data?.error || "Không đổi được chế độ");
     } finally {
@@ -140,7 +142,8 @@ export default function AdminCampaignsPage() {
       setMode("MANUAL");
       setActiveCampaign(d?.campaign || null);
       setResolvedBy("manual");
-      toast.success(`Đã kích hoạt giao diện "${name}" lên toàn bộ Storefront!`);
+      broadcastCampaignChange(d?.campaign);
+      toast.success(`Đã kích hoạt "${name}" — toàn bộ web đang mở tự chuyển giao diện ngay không cần tải lại!`);
     } catch (err: any) {
       toast.error(err?.response?.data?.error || "Không kích hoạt được");
     } finally {

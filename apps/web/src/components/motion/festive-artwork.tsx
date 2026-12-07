@@ -176,79 +176,253 @@ export function ChristmasCornerGarland({ side }: { side: "left" | "right" }) {
   );
 }
 
-/** Flying Santa Sleigh & Reindeer Silhouette in Champagne Gold gliding across the sky */
+/** Articulated Galloping Reindeer & Santa Sleigh SVG — real 4-leg stride, bounding torso pitch, nodding antlers & stardust wake */
+export function GallopingReindeerSleighSvg({ className = "h-14 w-64 md:h-16 md:w-80" }: { className?: string }) {
+  const reindeerTeam = [
+    { tx: 146, ty: 24, s: 0.9, delay: "-0.38s", isLead: false },
+    { tx: 218, ty: 17, s: 0.95, delay: "-0.19s", isLead: false },
+    { tx: 292, ty: 10, s: 1.02, delay: "0s", isLead: true },
+  ];
+
+  return (
+    <svg
+      viewBox="0 0 375 88"
+      aria-hidden="true"
+      className={`${className} overflow-visible drop-shadow-[0_4px_12px_rgba(202,158,64,0.52)]`}
+    >
+      <defs>
+        <linearGradient id="mtf-sleigh-gold" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stopColor="#8F671E" />
+          <stop offset="45%" stopColor="#F5DA92" />
+          <stop offset="82%" stopColor="#D6A848" />
+          <stop offset="100%" stopColor="#9E7324" />
+        </linearGradient>
+        <linearGradient id="mtf-sleigh-gold-deep" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor="#7C5618" />
+          <stop offset="60%" stopColor="#C49535" />
+          <stop offset="100%" stopColor="#6D4B14" />
+        </linearGradient>
+        <radialGradient id="mtf-rudolph-halo" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stopColor="#FF3B4E" stopOpacity="1" />
+          <stop offset="45%" stopColor="#FF5A67" stopOpacity="0.6" />
+          <stop offset="100%" stopColor="#FF3B4E" stopOpacity="0" />
+        </radialGradient>
+      </defs>
+
+      {/* Sparkling stardust wake drifting behind runners */}
+      <g className="maison-stardust-wake">
+        {[
+          { cx: -28, cy: 64, r: 1.4, d: "0s" },
+          { cx: -14, cy: 56, r: 2.0, d: "0.25s" },
+          { cx: 2, cy: 66, r: 1.6, d: "0.5s" },
+          { cx: -22, cy: 48, r: 1.2, d: "0.75s" },
+          { cx: 12, cy: 52, r: 1.9, d: "0.15s" },
+          { cx: 118, cy: 36, r: 1.5, d: "0.4s" },
+          { cx: 194, cy: 52, r: 1.6, d: "0.65s" },
+          { cx: 266, cy: 20, r: 1.5, d: "0.3s" },
+        ].map((sp, i) => (
+          <g key={i} className="maison-sparkle-drift" style={{ animationDelay: sp.d }}>
+            <circle cx={sp.cx} cy={sp.cy} r={sp.r} fill="#FFF5CC" />
+            <path
+              d={`M${sp.cx},${sp.cy - sp.r * 2.2} L${sp.cx},${sp.cy + sp.r * 2.2} M${sp.cx - sp.r * 2.2},${sp.cy} L${sp.cx + sp.r * 2.2},${sp.cy}`}
+              stroke="#FFE49C"
+              strokeWidth="0.65"
+              opacity="0.85"
+            />
+          </g>
+        ))}
+      </g>
+
+      {/* Dynamic undulating golden reins from Santa's hands across all 3 reindeer */}
+      <path
+        d="M84,42 Q126,51 174,38 Q212,30 248,32 Q288,33 324,26"
+        fill="none"
+        stroke="#F6DF9F"
+        strokeWidth="1.25"
+        strokeLinecap="round"
+        opacity="0.9"
+        className="maison-reins-wave"
+      />
+      <path
+        d="M84,44 Q128,55 174,41 Q216,33 248,35 Q288,36 324,29"
+        fill="none"
+        stroke="#C89B3C"
+        strokeWidth="0.75"
+        opacity="0.65"
+        className="maison-reins-wave"
+      />
+
+      {/* Santa & Ornate Golden Sleigh with gentle buoyant suspension rock */}
+      <g className="maison-sleigh-rock" style={{ transformOrigin: "62px 54px" }}>
+        {/* Curved ornate sleigh runners + support struts */}
+        <path
+          d="M16,69 C32,72 86,71 104,63 C111,59 114,51 108,49 C104,48 100,53 96,58 C82,63 36,64 20,62 Z"
+          fill="url(#mtf-sleigh-gold)"
+        />
+        <path d="M36,60 L34,66 M78,59 L80,65" stroke="#C89B3C" strokeWidth="2.2" strokeLinecap="round" />
+        {/* Sleigh body */}
+        <path
+          d="M24,61 C21,45 27,34 37,34 C47,34 50,47 63,47 C77,47 88,38 99,42 C97,53 90,61 81,61 Z"
+          fill="url(#mtf-sleigh-gold)"
+        />
+        <path
+          d="M28,56 C46,57 74,56 91,51"
+          fill="none"
+          stroke="#FFF3C4"
+          strokeWidth="1"
+          opacity="0.6"
+        />
+        {/* Overflowing Velvet Gift Sack */}
+        <ellipse cx="43" cy="34" rx="12" ry="9.5" fill="url(#mtf-sleigh-gold-deep)" />
+        <path d="M37,25 L49,25 L45,21 Z" fill="#C89B3C" />
+        {/* Fluttering scarf behind Santa */}
+        <path
+          d="M58,34 C48,33 41,37 33,34 C40,39 48,40 57,38 Z"
+          fill="#C9182B"
+          className="maison-scarf-wave"
+          style={{ transformOrigin: "58px 36px" }}
+        />
+        {/* Santa silhouette holding reins */}
+        <path d="M56,46 C57,35 71,34 75,45 Z" fill="url(#mtf-sleigh-gold)" />
+        <path d="M72,39 L84,42" stroke="#F4D78B" strokeWidth="2.4" strokeLinecap="round" />
+        <circle cx="65" cy="29" r="5.6" fill="url(#mtf-sleigh-gold)" />
+        {/* Santa hat & pom-pom */}
+        <path d="M58,26 C60,17 70,16 76,22 L69,24 Z" fill="#C9182B" />
+        <circle cx="76" cy="22" r="2.2" fill="#FFFDF5" />
+      </g>
+
+      {/* 3 Independently Articulated Galloping Reindeer (staggered stride phases!) */}
+      {reindeerTeam.map((r, idx) => (
+        <g key={idx} transform={`translate(${r.tx}, ${r.ty}) scale(${r.s})`}>
+          <g
+            className="maison-reindeer-gallop"
+            style={{ transformOrigin: "26px 30px", animationDelay: r.delay }}
+          >
+            {/* FAR HIND LEG (darker shade for 3D depth, offset stride) */}
+            <g
+              className="maison-leg-hind"
+              style={{
+                transformOrigin: "15px 30px",
+                animationDelay: `calc(${r.delay} - 0.1s)`,
+              }}
+            >
+              <path
+                d="M15,30 L10,39 L3,46"
+                fill="none"
+                stroke="url(#mtf-sleigh-gold-deep)"
+                strokeWidth="2.6"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </g>
+
+            {/* FAR FRONT LEG (darker shade for 3D depth, offset stride) */}
+            <g
+              className="maison-leg-front"
+              style={{
+                transformOrigin: "37px 29px",
+                animationDelay: `calc(${r.delay} - 0.11s)`,
+              }}
+            >
+              <path
+                d="M37,29 L45,35 L52,32"
+                fill="none"
+                stroke="url(#mtf-sleigh-gold-deep)"
+                strokeWidth="2.4"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </g>
+
+            {/* SCULPTED REINDEER TORSO & CHEST + JAUNTY TAIL */}
+            <path
+              d="M9,27 C13,22 22,22 31,24 C36,24 41,22 44,26 C44,32 37,35 28,35 C19,35 12,34 9,31 Z"
+              fill="url(#mtf-sleigh-gold)"
+            />
+            {/* Short white-gold deer tail */}
+            <path d="M9,27 C5,24 4,22 7,21 C9,22 10,25 10,27 Z" fill="#FFF3C4" />
+            {/* Harness collar */}
+            <path d="M36,23 C38,27 38,31 35,34" fill="none" stroke="#B91C2E" strokeWidth="1.8" strokeLinecap="round" />
+
+            {/* ARTICULATED NECK, HEAD & BRANCHED ANTLERS */}
+            <g
+              className="maison-reindeer-head"
+              style={{ transformOrigin: "40px 25px", animationDelay: r.delay }}
+            >
+              {/* Graceful arched neck & muzzle */}
+              <path
+                d="M36,26 C40,21 43,14 48,11 C52,9.5 57,11.5 56.5,14.5 C56,16.5 52,17 49,17.5 C46,20.5 45,25 42,29 Z"
+                fill="url(#mtf-sleigh-gold)"
+              />
+              {/* Ear */}
+              <path d="M46,12 L42,9.5 L45,14 Z" fill="#D4A649" />
+              {/* Branched royal antlers */}
+              <path
+                d="M47,11 L43,2 M45,7 L39,5.5 M44,4.5 L46.5,1 M49,10.5 L51,2 M50,6.5 L55.5,4 M51,4 L54,1.5"
+                fill="none"
+                stroke="#F7E1A4"
+                strokeWidth="1.45"
+                strokeLinecap="round"
+              />
+              {/* Rudolph's glowing pulsing red nose on lead reindeer! */}
+              {r.isLead && (
+                <g className="maison-rudolph-glow">
+                  <circle cx="56.8" cy="13.8" r="6.5" fill="url(#mtf-rudolph-halo)" />
+                  <circle cx="56.8" cy="13.8" r="2.2" fill="#FF2A3E" />
+                  <circle cx="56.2" cy="13.2" r="0.7" fill="#FFFFFF" opacity="0.85" />
+                </g>
+              )}
+            </g>
+
+            {/* NEAR HIND LEG (articulated hip + hock kick!) */}
+            <g
+              className="maison-leg-hind"
+              style={{ transformOrigin: "17px 31px", animationDelay: r.delay }}
+            >
+              <path
+                d="M17,31 L13,40 L6,48"
+                fill="none"
+                stroke="url(#mtf-sleigh-gold)"
+                strokeWidth="2.9"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              <circle cx="6" cy="48" r="1.3" fill="#7C5618" />
+            </g>
+
+            {/* NEAR FRONT LEG (articulated shoulder + bent knee reach!) */}
+            <g
+              className="maison-leg-front"
+              style={{ transformOrigin: "39px 30px", animationDelay: r.delay }}
+            >
+              <path
+                d="M39,30 L47,36 L54,39"
+                fill="none"
+                stroke="url(#mtf-sleigh-gold)"
+                strokeWidth="2.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              <circle cx="54" cy="39" r="1.25" fill="#7C5618" />
+            </g>
+          </g>
+        </g>
+      ))}
+    </svg>
+  );
+}
+
+/** Flying Santa Sleigh & Galloping Reindeer Team soaring across the upper sky */
 export function ChristmasReindeerSleigh() {
   return (
     <div
       aria-hidden="true"
-      className="maison-reindeer-flight pointer-events-none fixed left-0 top-[134px] z-[42] hidden sm:block md:top-[146px]"
+      className="maison-reindeer-flight pointer-events-none fixed left-0 top-[92px] z-[42] hidden sm:block md:top-[106px]"
     >
       <div className="relative flex items-center">
-        {/* Sparkling golden stardust tail behind the sleigh */}
-        <div className="mr-1 h-[2px] w-24 bg-gradient-to-l from-[#E8C56C] via-[#E8C56C]/45 to-transparent blur-[0.4px]" />
-        <svg viewBox="0 0 340 76" className="h-12 w-56 md:h-14 md:w-64 drop-shadow-[0_3px_10px_rgba(214,173,82,0.5)]">
-          <defs>
-            <linearGradient id="mtf-sleigh-gold" x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stopColor="#9E7628" />
-              <stop offset="50%" stopColor="#F4D78B" />
-              <stop offset="100%" stopColor="#C89B3C" />
-            </linearGradient>
-          </defs>
-          {/* Reins connecting sleigh to 3 galloping reindeer */}
-          <path
-            d="M84,36 Q155,44 218,32 Q256,28 296,26"
-            fill="none"
-            stroke="#F4D78B"
-            strokeWidth="1.2"
-            opacity="0.85"
-          />
-          {/* Santa & Sleigh */}
-          <g fill="url(#mtf-sleigh-gold)">
-            {/* Sleigh runner */}
-            <path d="M14,62 C26,64 78,64 94,58 C100,55 103,48 98,46 C94,45 91,50 88,54 C74,58 32,58 18,56 Z" />
-            {/* Sleigh body */}
-            <path d="M22,55 C20,40 26,30 34,30 C44,30 46,42 58,42 C72,42 82,34 92,38 C90,48 84,55 76,55 Z" />
-            {/* Gift sack */}
-            <ellipse cx="40" cy="30" rx="11" ry="9" />
-            {/* Santa silhouette with hat */}
-            <circle cx="62" cy="24" r="5.5" />
-            <path d="M55,21 C57,13 67,12 72,18 L66,19 Z" />
-            <circle cx="72" cy="18" r="2" fill="#FFF8E1" />
-            <path d="M55,39 C56,30 68,29 72,38 Z" />
-          </g>
-          {/* 3 Galloping Reindeer */}
-          {[
-            { tx: 148, ty: 18, s: 0.92 },
-            { tx: 214, ty: 12, s: 0.96 },
-            { tx: 280, ty: 8, s: 1.0 },
-          ].map((r, idx) => (
-            <g key={idx} transform={`translate(${r.tx}, ${r.ty}) scale(${r.s})`} fill="url(#mtf-sleigh-gold)">
-              {/* Body */}
-              <path d="M8,28 C16,22 30,22 38,26 C42,20 45,14 50,12 C54,11 56,14 53,17 C49,19 46,24 44,30 C35,34 18,34 10,32 Z" />
-              {/* Antlers */}
-              <path
-                d="M46,12 L42,4 M44,8 L39,7 M49,11 L50,3 M50,7 L55,5"
-                stroke="#F4D78B"
-                strokeWidth="1.5"
-                strokeLinecap="round"
-              />
-              {/* Galloping legs */}
-              <path
-                d="M14,31 L4,42 M18,32 L13,44 M36,30 L47,40 M40,29 L52,34"
-                stroke="url(#mtf-sleigh-gold)"
-                strokeWidth="2.4"
-                strokeLinecap="round"
-              />
-              {/* Rudolph's glowing red nose on lead reindeer! */}
-              {idx === 2 && <circle cx="55.5" cy="15.5" r="2.3" fill="#FF3B4E" />}
-            </g>
-          ))}
-          {/* Tiny sparkles */}
-          <circle cx="8" cy="48" r="1.8" fill="#FFF4C2" />
-          <circle cx="118" cy="24" r="1.6" fill="#FFF4C2" />
-          <circle cx="192" cy="46" r="1.4" fill="#FFF4C2" />
-          <circle cx="256" cy="14" r="1.7" fill="#FFF4C2" />
-        </svg>
+        {/* Shimmering champagne-gold stardust jet stream behind the sleigh */}
+        <div className="mr-0.5 h-[2px] w-28 bg-gradient-to-l from-[#F4D78B] via-[#E8C56C]/40 to-transparent blur-[0.5px]" />
+        <GallopingReindeerSleighSvg className="h-14 w-64 md:h-16 md:w-80" />
       </div>
     </div>
   );
