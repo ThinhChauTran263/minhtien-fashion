@@ -12,6 +12,7 @@ import {
   ChristmasFairyLights,
   ChristmasReindeerSleigh,
   ChristmasTeddyMascot,
+  ReunificationStarMedalMascot,
   SeasonalCornerVignette,
   TetLuckyEnvelopeMascot,
 } from "./festive-artwork";
@@ -28,7 +29,7 @@ interface Particle {
   wobble: number;
   wobbleSpeed: number;
   color: string;
-  kind: "snowflake" | "mai" | "dao" | "sakura" | "heart" | "leaf" | "spark" | "sunmote" | "frost";
+  kind: "snowflake" | "mai" | "dao" | "sakura" | "heart" | "leaf" | "spark" | "sunmote" | "frost" | "star";
 }
 
 interface FireworkSpark {
@@ -50,6 +51,8 @@ function getThemeAudioLabel(theme: CampaignThemeKey, isEn: boolean): string {
       return isEn ? "Christmas Music Box" : "Nhạc Giáng Sinh";
     case "tet":
       return isEn ? "Tết Spring Melody" : "Nhạc Xuân Tết";
+    case "reunification":
+      return isEn ? "April 30th Anthem" : "Hòa Tấu 30/4";
     case "valentine":
       return isEn ? "Valentine Waltz" : "Nhạc Valentine";
     case "womens-day":
@@ -122,6 +125,20 @@ function drawHeart(ctx: CanvasRenderingContext2D, r: number) {
   ctx.fill();
 }
 
+function drawFivePointStar(ctx: CanvasRenderingContext2D, r: number) {
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const rad = i % 2 === 0 ? r : r * 0.42;
+    const ang = -Math.PI / 2 + (i * Math.PI) / 5;
+    const x = Math.cos(ang) * rad;
+    const y = Math.sin(ang) * rad;
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.closePath();
+  ctx.fill();
+}
+
 function createParticle(theme: CampaignThemeKey, w: number, h: number, randomY: boolean): Particle {
   const x = Math.random() * w;
   const y = randomY ? Math.random() * h : -24 - Math.random() * 60;
@@ -168,6 +185,24 @@ function createParticle(theme: CampaignThemeKey, w: number, h: number, randomY: 
         alpha: 0.65 + Math.random() * 0.3,
         color: isMai ? (Math.random() < 0.5 ? "#F6C23E" : "#FFD966") : "#F59BB3",
         kind: isMai ? "mai" : "dao",
+      };
+    }
+    case "reunification": {
+      const isStar = Math.random() < 0.6;
+      return {
+        ...base,
+        vx: (Math.random() - 0.5) * 0.45,
+        vy: 0.45 + Math.random() * 0.75,
+        size: isStar ? 4.2 + Math.random() * 4.5 : 2.2 + Math.random() * 3,
+        alpha: 0.58 + Math.random() * 0.36,
+        color: isStar
+          ? Math.random() < 0.75
+            ? "#FFE066"
+            : "#F5C242"
+          : Math.random() < 0.5
+            ? "#FF6B6B"
+            : "#FFF3C4",
+        kind: isStar ? "star" : "spark",
       };
     }
     case "spring": {
@@ -249,6 +284,7 @@ function getParticleCount(theme: CampaignThemeKey, isMobile: boolean): number {
     case "christmas":
       return Math.round(78 * scale);
     case "tet":
+    case "reunification":
       return Math.round(54 * scale);
     case "winter":
       return Math.round(62 * scale);
@@ -376,16 +412,20 @@ export function SeasonalAmbientLayer() {
       createParticle(theme, width, height, true)
     );
 
-    // Subtle periodic Tết golden fireworks in upper sky
+    // Subtle periodic celebratory golden fireworks in upper sky (Tết & Saigon April 30th!)
     let fwTimer: number | null = null;
-    if (theme === "tet") {
+    if (theme === "tet" || theme === "reunification") {
+      const fwPalette =
+        theme === "reunification"
+          ? ["#FFE066", "#FF4D4F", "#FFF5C2", "#F5B82E"]
+          : ["#FFD966", "#FF9E4F", "#FF5A5F", "#FFF4C2"];
       const launchFw = () => {
         const fx = width * (0.18 + Math.random() * 0.64);
         const fy = height * (0.14 + Math.random() * 0.24);
-        triggerSparkBurst(fx, fy, ["#FFD966", "#FF9E4F", "#FF5A5F", "#FFF4C2"]);
+        triggerSparkBurst(fx, fy, fwPalette);
       };
-      window.setTimeout(launchFw, 1800);
-      fwTimer = window.setInterval(launchFw, 7500);
+      window.setTimeout(launchFw, 1600);
+      fwTimer = window.setInterval(launchFw, 7000);
     }
 
     const render = () => {
@@ -426,6 +466,10 @@ export function SeasonalAmbientLayer() {
           drawMapleLeaf(ctx, p.size);
         } else if (p.kind === "heart") {
           drawHeart(ctx, p.size);
+        } else if (p.kind === "star") {
+          ctx.shadowColor = "rgba(255,224,102,0.55)";
+          ctx.shadowBlur = 6;
+          drawFivePointStar(ctx, p.size);
         } else if (p.kind === "sunmote" || p.kind === "spark") {
           ctx.shadowColor = p.color;
           ctx.shadowBlur = 8;
@@ -481,8 +525,8 @@ export function SeasonalAmbientLayer() {
   const handleMascotClick = (e: React.MouseEvent) => {
     festiveAudio.playFestiveChime(theme);
     const palette =
-      theme === "tet"
-        ? ["#FFD966", "#FF6B6B", "#FFF4C2", "#E4B547"]
+      theme === "tet" || theme === "reunification"
+        ? ["#FFE066", "#FF4D4F", "#FFF4C2", "#E4B547"]
         : theme === "black-friday"
           ? ["#F5D88A", "#FFFFFF", "#E2E8F0", "#C89B3C"]
           : ["#FFFFFF", "#F5D786", "#E63946", "#A8DADC"];
@@ -542,8 +586,12 @@ export function SeasonalAmbientLayer() {
 
       {/* 4. Interactive Luxury Festive Corner Dock (cleared above Hero Cinema HUD & mobile BottomNav) */}
       <div className="fixed bottom-[86px] left-3 z-[65] flex flex-col items-start gap-2 md:bottom-[92px] md:left-6">
-        {/* Popover Gift Card when clicking Christmas Bear, Tết Bao Lì Xì, or Black Friday VIP Card */}
-        {mascotOpen && (theme === "christmas" || theme === "tet" || theme === "black-friday") && (
+        {/* Popover Gift Card when clicking Christmas Bear, Tết Bao Lì Xì, April 30th Medal, or Black Friday VIP Card */}
+        {mascotOpen &&
+          (theme === "christmas" ||
+            theme === "tet" ||
+            theme === "reunification" ||
+            theme === "black-friday") && (
           <div className="mb-1 w-64 rounded-[3px] border border-bronze/40 bg-surface/95 p-3.5 text-fg shadow-xl backdrop-blur-xl">
             <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-bronze">
               {theme === "christmas"
@@ -554,9 +602,13 @@ export function SeasonalAmbientLayer() {
                   ? isEn
                     ? "Tết Lucky Red Envelope"
                     : "Lì Xì Khai Xuân Nhà Mốt"
-                  : isEn
-                    ? "Black Friday · Private Vault"
-                    : "Thẻ Đen Black Friday · -20%"}
+                  : theme === "reunification"
+                    ? isEn
+                      ? "April 30th · Saigon Heritage"
+                      : "Đặc Quyền Đại Lễ 30/4 – 1/5"
+                    : isEn
+                      ? "Black Friday · Private Vault"
+                      : "Thẻ Đen Black Friday · -20%"}
             </p>
             <p className="mt-1 font-serif text-sm leading-snug text-fg">
               {theme === "christmas"
@@ -567,9 +619,13 @@ export function SeasonalAmbientLayer() {
                   ? isEn
                     ? "Wishing you prosperity & elegance this Lunar New Year."
                     : "Khai xuân An Khang Thịnh Vượng — Nhận ngay lộc ưu đãi đầu năm."
-                  : isEn
-                    ? "Exclusive Private Vault access — enjoy 20% off signature pieces on orders from 500K."
-                    : "Đặc quyền tuần lễ Black Friday — giảm ngay 20% các thiết kế biểu tượng cho đơn từ 500K."}
+                  : theme === "reunification"
+                    ? isEn
+                      ? "Celebrating Vietnam's Reunification Day — enjoy 15% off our Saigon capsule on orders from 399K."
+                      : "Chào mừng Đại Lễ 30/4 – 1/5 — giảm ngay 15% toàn bộ bộ sưu tập Sài Gòn cho đơn từ 399K."
+                    : isEn
+                      ? "Exclusive Private Vault access — enjoy 20% off signature pieces on orders from 500K."
+                      : "Đặc quyền tuần lễ Black Friday — giảm ngay 20% các thiết kế biểu tượng cho đơn từ 500K."}
             </p>
             <button
               type="button"
@@ -586,8 +642,12 @@ export function SeasonalAmbientLayer() {
         )}
 
         <div className="flex items-end gap-2">
-          {/* Interactive Festive Mascot: Christmas Bear (Noël), Lucky Envelope (Tết), or VIP Black Card (Black Friday) */}
-          {fxEnabled && (theme === "christmas" || theme === "tet" || theme === "black-friday") && (
+          {/* Interactive Festive Mascot: Christmas Bear, Tết Envelope, April 30th Star Medal, or VIP Black Card */}
+          {fxEnabled &&
+            (theme === "christmas" ||
+              theme === "tet" ||
+              theme === "reunification" ||
+              theme === "black-friday") && (
             <button
               type="button"
               onClick={handleMascotClick}
@@ -600,9 +660,13 @@ export function SeasonalAmbientLayer() {
                     ? isEn
                       ? "Open your Tết Lucky Envelope!"
                       : "Mở Bao Lì Xì Khai Xuân!"
-                    : isEn
-                      ? "Unlock your Black Friday -20% VIP Vault Pass!"
-                      : "Mở Thẻ Đen Black Friday nhận mã giảm 20%!"
+                    : theme === "reunification"
+                      ? isEn
+                        ? "Claim your April 30th 15% privilege code!"
+                        : "Nhận ngay mã ưu đãi Đại Lễ 30/4 giảm 15%!"
+                      : isEn
+                        ? "Unlock your Black Friday -20% VIP Vault Pass!"
+                        : "Mở Thẻ Đen Black Friday nhận mã giảm 20%!"
               }
               className="group relative flex flex-col items-center transition-transform duration-300 hover:-translate-y-1 active:scale-95"
             >
@@ -620,6 +684,8 @@ export function SeasonalAmbientLayer() {
                 )
               ) : theme === "tet" ? (
                 <TetLuckyEnvelopeMascot className="h-20 w-16 drop-shadow-[0_8px_16px_rgba(148,34,28,0.38)] sm:h-24 sm:w-20" />
+              ) : theme === "reunification" ? (
+                <ReunificationStarMedalMascot className="h-20 w-20 drop-shadow-[0_10px_18px_rgba(128,12,18,0.48)] sm:h-24 sm:w-24" />
               ) : (
                 <BlackFridayVipCardMascot className="h-[72px] w-24 drop-shadow-[0_10px_20px_rgba(0,0,0,0.55)] sm:h-20 sm:w-28" />
               )}
@@ -632,9 +698,13 @@ export function SeasonalAmbientLayer() {
                     ? isEn
                       ? "Lì Xì"
                       : "Mở Lì Xì"
-                    : isEn
-                      ? "VIP -20%"
-                      : "Thẻ Đen -20%"}
+                    : theme === "reunification"
+                      ? isEn
+                        ? "30/4 -15%"
+                        : "Quà 30/4"
+                      : isEn
+                        ? "VIP -20%"
+                        : "Thẻ Đen -20%"}
               </span>
             </button>
           )}

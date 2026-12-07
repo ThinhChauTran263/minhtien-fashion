@@ -9,6 +9,7 @@ export const VALID_THEME_KEYS = [
   "tet",
   "valentine",
   "womens-day",
+  "reunification",
   "black-friday",
   "christmas",
   "spring",
@@ -23,6 +24,7 @@ export const VALID_AMBIENT_EFFECTS = [
   "none",
   "snow-gold",
   "petals-gold",
+  "stars-gold",
   "hearts-silk",
   "shimmer-noir",
 ] as const;
@@ -50,7 +52,11 @@ export function detectAutoCalendarThemeKey(now: Date = new Date()): CampaignThem
   if ((m === 12 && d >= 10) || (m === 1 && d <= 2)) {
     return "christmas";
   }
-  // 3. Black Friday · Private Archive Access (Nov 20 – Nov 30)
+  // 3. Đại Lễ 30/4 – 1/5 (Giải phóng miền Nam & Thống nhất đất nước: Apr 24 – May 2)
+  if ((m === 4 && d >= 24) || (m === 5 && d <= 2)) {
+    return "reunification";
+  }
+  // 4. Black Friday · Private Archive Access (Nov 20 – Nov 30)
   if (m === 11 && d >= 20 && d <= 30) {
     return "black-friday";
   }
@@ -394,6 +400,26 @@ export const DEFAULT_SEASONAL_CAMPAIGNS = [
     voucherCode: "FREESHIP",
     ambientEffect: "none",
     priority: 90,
+  },
+  {
+    slug: "reunification",
+    themeKey: "reunification",
+    nameVi: "Đại Lễ 30/4 – 1/5 · Tự Hào Sài Gòn",
+    nameEn: "Reunification Day 30/4 · Saigon Heritage",
+    ribbonTextVi: "ĐẠI LỄ 30/4 – 1/5 · TỰ HÀO THỐNG NHẤT — GIẢM NGAY 15% TOÀN BỘ BỘ SƯU TẬP SÀI GÒN",
+    ribbonTextEn: "APRIL 30TH REUNIFICATION DAY · SAIGON HERITAGE — ENJOY 15% OFF TAILORED ESSENTIALS",
+    ribbonLink: "/products",
+    curtainSubVi: "ĐẠI LỄ 30/4 – 1/5 · TỰ HÀO DI SẢN SÀI GÒN",
+    curtainSubEn: "APRIL 30TH · SAIGON HERITAGE EDITION",
+    heroOverlineVi: "ĐẠI LỄ 30/4 – 1/5 · ẤN PHẨM DI SẢN SÀI GÒN",
+    heroOverlineEn: "APRIL 30TH · SAIGON HERITAGE CAPSULE",
+    heroBadgeVi: "Đại Lễ 30/4 · -15%",
+    heroBadgeEn: "April 30th · -15%",
+    heroImageDesktop: "/media/campaigns/hero-reunification.webp",
+    heroImageMobile: "/media/campaigns/hero-reunification.webp",
+    voucherCode: "VN304",
+    ambientEffect: "stars-gold",
+    priority: 102,
   },
   {
     slug: "black-friday",

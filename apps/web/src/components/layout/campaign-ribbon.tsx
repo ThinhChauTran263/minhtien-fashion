@@ -59,6 +59,13 @@ const RIBBON_THEMES: Record<
     icon: "text-[#F7CCD2]",
     badgeSymbol: "❀",
   },
+  reunification: {
+    bar: "border-b border-[#F5CE5E]/55 bg-gradient-to-r from-[#6B0B0F] via-[#9E161B] to-[#6B0B0F] text-[#FFF9EC]",
+    text: "text-[#FFF4DC] hover:text-[#FFE17D]",
+    pill: "border-[#F7D368]/85 bg-[#F7D368]/20 text-[#FFE899] hover:bg-[#F7D368] hover:text-[#6B0B0F]",
+    icon: "text-[#FFE066]",
+    badgeSymbol: "★",
+  },
   "black-friday": {
     bar: "border-b border-[#E8C56C]/45 bg-gradient-to-r from-[#050507] via-[#141418] to-[#050507] text-[#FFFDF7]",
     text: "text-[#F2ECE0] hover:text-[#F5D88A]",

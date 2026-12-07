@@ -24,6 +24,7 @@ const THEME_SWATCHES: Record<
 > = {
   christmas: { light: "#F7F5F0", dark: "#0A0A0B", accent: "#A2803E", group: "HOLIDAY" },
   tet: { light: "#FAF6EF", dark: "#120B0B", accent: "#94221C", group: "HOLIDAY" },
+  reunification: { light: "#FDF6F5", dark: "#16090A", accent: "#B81D24", group: "HOLIDAY" },
   valentine: { light: "#FAF6F6", dark: "#120D0F", accent: "#882C40", group: "HOLIDAY" },
   "womens-day": { light: "#FAF7F8", dark: "#120F11", accent: "#9C606C", group: "HOLIDAY" },
   "black-friday": { light: "#F4F4F5", dark: "#080809", accent: "#202024", group: "HOLIDAY" },
@@ -38,6 +39,7 @@ const AMBIENT_LABELS: Record<string, string> = {
   none: "Tĩnh lặng Gallery",
   "snow-gold": "Tuyết vàng Champagne (Noël)",
   "petals-gold": "Cánh hoa vàng Tết",
+  "stars-gold": "Sao vàng & Pháo hoa 30/4",
   "hearts-silk": "Ánh hồng lụa (Valentine)",
   "shimmer-noir": "Viền sáng Platinum Noir",
 };
@@ -167,7 +169,7 @@ export default function AdminCampaignsPage() {
       <AdminPageHeader
         overline="DIOR / LV / GUCCI PLAYBOOK"
         title="Chiến dịch Lễ hội & 4 Mùa"
-        subtitle="Tự động chuyển bảng màu Luxury Accent, hiệu ứng không gian tinh tế, ruy-băng sự kiện & mã ưu đãi theo lịch lễ hội Việt Nam (Tết, Giáng Sinh, Valentine, 8/3, Black Friday) và 4 mùa Xuân – Hạ – Thu – Đông."
+        subtitle="Tự động chuyển bảng màu Luxury Accent, hiệu ứng không gian tinh tế, ruy-băng sự kiện & mã ưu đãi theo lịch lễ hội Việt Nam (Tết, 30/4 – 1/5, Giáng Sinh, Valentine, 8/3, Black Friday) và 4 mùa Xuân – Hạ – Thu – Đông."
         actions={
           <Link
             href="/"

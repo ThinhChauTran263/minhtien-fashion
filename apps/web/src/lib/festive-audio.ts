@@ -118,6 +118,29 @@ const TET_MELODY: NoteStep[] = [
   { freq: 0, beats: 1 },
 ];
 
+// Uplifting Ceremonial Vietnamese Heritage Fanfare for April 30th (Đại Lễ 30/4)
+const REUNIFICATION_MELODY: NoteStep[] = [
+  { freq: N.C5, beats: 1, harmony: N.C4, bell: true },
+  { freq: N.E5, beats: 1 },
+  { freq: N.G5, beats: 1.5, harmony: N.E4, bell: true },
+  { freq: N.A5, beats: 0.5 },
+  { freq: N.G5, beats: 2, harmony: N.C4 },
+  { freq: N.E5, beats: 1, harmony: N.G3 },
+  { freq: N.G5, beats: 1 },
+  { freq: N.C6, beats: 2, harmony: N.C4, bell: true },
+  { freq: N.A5, beats: 1, harmony: N.F3 },
+  { freq: N.G5, beats: 1 },
+  { freq: N.E5, beats: 1.5, harmony: N.C4 },
+  { freq: N.D5, beats: 0.5 },
+  { freq: N.E5, beats: 2, harmony: N.G3, bell: true },
+  { freq: N.D5, beats: 1, harmony: N.G3 },
+  { freq: N.E5, beats: 1 },
+  { freq: N.G5, beats: 1, harmony: N.E4 },
+  { freq: N.A5, beats: 1 },
+  { freq: N.C6, beats: 3, harmony: N.C4, bell: true },
+  { freq: 0, beats: 1 },
+];
+
 // Romantic Parisian Waltz for Valentine
 const VALENTINE_MELODY: NoteStep[] = [
   { freq: N.E5, beats: 2, harmony: N.C4 },
@@ -180,6 +203,7 @@ class FestiveAudioPlayer {
   private getScore(theme: CampaignThemeKey): { notes: NoteStep[]; bpm: number; plucked: boolean } {
     if (theme === "christmas") return { notes: CHRISTMAS_MELODY, bpm: 138, plucked: false };
     if (theme === "tet") return { notes: TET_MELODY, bpm: 124, plucked: true };
+    if (theme === "reunification") return { notes: REUNIFICATION_MELODY, bpm: 118, plucked: false };
     if (theme === "valentine") return { notes: VALENTINE_MELODY, bpm: 104, plucked: false };
     return { notes: SPRING_HARP_MELODY, bpm: 108, plucked: true };
   }
@@ -244,7 +268,7 @@ class FestiveAudioPlayer {
     const ctx = this.ensureContext();
     if (!ctx) return;
     const notes =
-      theme === "tet"
+      theme === "tet" || theme === "reunification"
         ? [N.C5, N.E5, N.G5, N.C6]
         : theme === "christmas"
           ? [N.E5, N.G5, N.C6]

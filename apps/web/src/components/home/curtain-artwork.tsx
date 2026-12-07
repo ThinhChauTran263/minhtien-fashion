@@ -17,15 +17,22 @@ export function CurtainDoorArtwork({
 }) {
   const isRight = side === "right";
 
-  // 1, 2 & 3. TẾT NGUYÊN ĐÁN, GIÁNG SINH (NOËL) & BLACK FRIDAY (Private Vault)
+  // 1, 2, 3 & 4. TẾT NGUYÊN ĐÁN, GIÁNG SINH (NOËL), ĐẠI LỄ 30/4 & BLACK FRIDAY (Private Vault)
   // Full-bleed 8K museum-grade artworks split seamlessly down the center seam of the double doors!
-  if (theme === "tet" || theme === "christmas" || theme === "black-friday") {
+  if (
+    theme === "tet" ||
+    theme === "christmas" ||
+    theme === "black-friday" ||
+    theme === "reunification"
+  ) {
     const src =
       theme === "tet"
         ? "/media/campaigns/curtain-tet.webp"
         : theme === "christmas"
           ? "/media/campaigns/curtain-christmas.webp"
-          : "/media/campaigns/curtain-black-friday.webp";
+          : theme === "reunification"
+            ? "/media/campaigns/curtain-reunification.webp"
+            : "/media/campaigns/curtain-black-friday.webp";
 
     return (
       <div className="pointer-events-none absolute inset-0 overflow-hidden">

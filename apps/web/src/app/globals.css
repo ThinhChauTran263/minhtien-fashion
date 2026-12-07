@@ -165,6 +165,19 @@
   --rgb-accent-deep: 164 106 118;
 }
 
+/* Đại Lễ 30/4 – 1/5 — Heritage Ceremonial Crimson & Vietnamese Star Gold */
+[data-campaign="reunification"][data-theme="light"],
+[data-campaign="reunification"]:not([data-theme="dark"]) {
+  --rgb-accent: 166 26 30;
+  --rgb-accent-bright: 218 168 62;
+  --rgb-accent-deep: 112 14 18;
+}
+[data-campaign="reunification"][data-theme="dark"] {
+  --rgb-accent: 238 194 88;
+  --rgb-accent-bright: 248 218 124;
+  --rgb-accent-deep: 178 34 38;
+}
+
 /* Black Friday — Private Archive Noir & Brushed Platinum */
 [data-campaign="black-friday"][data-theme="light"],
 [data-campaign="black-friday"]:not([data-theme="dark"]) {

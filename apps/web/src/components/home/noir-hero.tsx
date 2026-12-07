@@ -99,6 +99,17 @@ const CAMPAIGN_HERO_MEDIA: Partial<
     subVi: "Gói quà thủ công, thiệp viết tay và những thiết kế tinh giản thanh lịch gửi trọn yêu thương ngày 8/3.",
     subEn: "Handcrafted gift wrapping, bespoke handwritten cards, and timeless pieces curated for Women's Day.",
   },
+  reunification: {
+    src: "/media/campaigns/hero-reunification.webp",
+    darkBackdrop: true,
+    accentHex: "#F7D368",
+    scrim: "linear-gradient(to top, rgba(48,8,11,0.9) 0%, rgba(48,8,11,0.48) 48%, rgba(48,8,11,0.14) 100%)",
+    badgeIcon: "★",
+    headlineVi: { pre: "Đại Lễ 30/4", accent: "Tự Hào", post: "Sài Gòn." },
+    headlineEn: { pre: "April 30th", accent: "Saigon", post: "Heritage." },
+    subVi: "Kỷ niệm Ngày Thống Nhất Đất Nước 30/4 & Quốc Tế Lao Động 1/5 — nhập mã VN304 giảm ngay 15% bộ sưu tập may đo Sài Gòn.",
+    subEn: "Celebrating Vietnam's April 30th Reunification Day — apply VN304 for 15% off our Saigon tailored capsule.",
+  },
   "black-friday": {
     src: "/media/campaigns/hero-black-friday.webp",
     darkBackdrop: true,

@@ -7,6 +7,7 @@ export type CampaignThemeKey =
   | "tet"
   | "valentine"
   | "womens-day"
+  | "reunification"
   | "black-friday"
   | "christmas"
   | "spring"

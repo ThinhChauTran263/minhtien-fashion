@@ -550,6 +550,110 @@ export function TetLuckyEnvelopeMascot({ className = "h-20 w-16" }: { className?
   );
 }
 
+/** Proud Embossed Vietnamese Crimson & Gold 5-Pointed Star Medal for April 30th (Huy Hiệu Đại Lễ 30/4) */
+export function ReunificationStarMedalMascot({ className = "h-20 w-20" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 100 108" aria-hidden="true" className={className}>
+      <defs>
+        <radialGradient id="mtf-304-crimson" cx="40%" cy="32%" r="68%">
+          <stop offset="0%" stopColor="#DC2626" />
+          <stop offset="55%" stopColor="#A61419" />
+          <stop offset="100%" stopColor="#66090D" />
+        </radialGradient>
+        <linearGradient id="mtf-304-gold" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor="#FFF4BE" />
+          <stop offset="50%" stopColor="#F0C24B" />
+          <stop offset="100%" stopColor="#A37214" />
+        </linearGradient>
+      </defs>
+      {/* Ground shadow */}
+      <ellipse cx="50" cy="102" rx="30" ry="4.5" fill="rgba(0,0,0,0.28)" />
+      {/* Ceremonial Crimson & Gold Ribbon Tails below medallion */}
+      <path d="M36,72 L24,98 L36,92 L46,100 L48,74 Z" fill="#8C0F14" stroke="url(#mtf-304-gold)" strokeWidth="1.2" />
+      <path d="M64,72 L76,98 L64,92 L54,100 L52,74 Z" fill="#A61419" stroke="url(#mtf-304-gold)" strokeWidth="1.2" />
+      {/* Scalloped Gilded Laurel Rim */}
+      <circle cx="50" cy="46" r="36" fill="url(#mtf-304-gold)" filter="drop-shadow(0 6px 12px rgba(96,8,12,0.45))" />
+      <circle cx="50" cy="46" r="31.5" fill="url(#mtf-304-crimson)" stroke="#6B0B0F" strokeWidth="1" />
+      <circle cx="50" cy="46" r="27" fill="none" stroke="rgba(255,232,148,0.58)" strokeWidth="0.9" strokeDasharray="3 2.5" />
+      {/* Gleaming 5-Pointed Vietnamese Golden Star */}
+      <polygon
+        points="50,24 55.2,39.2 71.2,39.4 58.3,48.8 63.1,64 50,54.8 36.9,64 41.7,48.8 28.8,39.4 44.8,39.2"
+        fill="url(#mtf-304-gold)"
+        stroke="#8C5D0E"
+        strokeWidth="0.8"
+      />
+      {/* Bottom 30/4 Plaque Ribbon */}
+      <rect x="26" y="70" width="48" height="15" rx="3" fill="#54080B" stroke="url(#mtf-304-gold)" strokeWidth="1.4" />
+      <text x="50" y="80.5" textAnchor="middle" fill="#FFE694" fontSize="8.8" fontWeight="700" letterSpacing="1.6">
+        30 / 04
+      </text>
+    </svg>
+  );
+}
+
+/** Ceremonial Saigon Crimson-Gold Silk Banners, Blooming Golden Lotus & Starlight for April 30th */
+export function ReunificationCornerScenography({ side }: { side: "left" | "right" }) {
+  const isRight = side === "right";
+  return (
+    <svg
+      viewBox="0 0 260 220"
+      aria-hidden="true"
+      className={`pointer-events-none h-36 w-44 sm:h-48 sm:w-56 md:h-56 md:w-64 ${
+        isRight ? "-scale-x-100" : ""
+      }`}
+    >
+      <defs>
+        <linearGradient id={`mtf-304-silk-${side}`} x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor="#C4161C" />
+          <stop offset="55%" stopColor="#8F0E13" />
+          <stop offset="100%" stopColor="#58070A" />
+        </linearGradient>
+        <linearGradient id={`mtf-304-g-${side}`} x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor="#FFF2B8" />
+          <stop offset="50%" stopColor="#EBBF4E" />
+          <stop offset="100%" stopColor="#9C6B14" />
+        </linearGradient>
+      </defs>
+      {/* Draped ceremonial crimson silk streamer with gold trim */}
+      <path
+        d="M-6,4 C58,34 128,38 208,6 L196,24 C122,56 54,50 -6,26 Z"
+        fill={`url(#mtf-304-silk-${side})`}
+        opacity="0.92"
+        filter="drop-shadow(0 6px 10px rgba(0,0,0,0.3))"
+      />
+      <path d="M-6,24 C54,48 122,54 196,22" fill="none" stroke={`url(#mtf-304-g-${side})`} strokeWidth="1.8" />
+      {/* Gilded Vietnamese heritage corner frame */}
+      <path d="M14,150 L14,14 L152,14" fill="none" stroke={`url(#mtf-304-g-${side})`} strokeWidth="1.8" opacity="0.72" />
+      {/* Swaying miniature ceremonial crimson-gold pennant with golden star */}
+      <g className="maison-gentle-sway" style={{ transformOrigin: "72px 32px" }}>
+        <line x1="72" y1="30" x2="72" y2="54" stroke="#F0C24B" strokeWidth="1.6" />
+        <path d="M54,54 L90,54 L90,104 L72,92 L54,104 Z" fill={`url(#mtf-304-silk-${side})`} stroke={`url(#mtf-304-g-${side})`} strokeWidth="1.6" />
+        <polygon points="72,64 74.4,71.2 82,71.3 75.9,75.8 78.2,83 72,78.6 65.8,83 68.1,75.8 62,71.3 69.6,71.2" fill="#FFE066" />
+        <line x1="72" y1="92" x2="72" y2="118" stroke="#F0C24B" strokeWidth="1.8" />
+      </g>
+      {/* Glowing Golden Lotus Blossom accent at top-left corner */}
+      <g transform="translate(32, 34)">
+        <ellipse cx="0" cy="-12" rx="6" ry="11" fill={`url(#mtf-304-g-${side})`} opacity="0.95" />
+        <ellipse cx="-10" cy="-6" rx="5.5" ry="10" transform="rotate(-38 -10 -6)" fill="#F2C85B" opacity="0.88" />
+        <ellipse cx="10" cy="-6" rx="5.5" ry="10" transform="rotate(38 10 -6)" fill="#F2C85B" opacity="0.88" />
+        <ellipse cx="-15" cy="3" rx="5" ry="9" transform="rotate(-70 -15 3)" fill="#D99B30" opacity="0.82" />
+        <ellipse cx="15" cy="3" rx="5" ry="9" transform="rotate(70 15 3)" fill="#D99B30" opacity="0.82" />
+        <circle cx="0" cy="0" r="4.5" fill="#9E161B" stroke="#FFF2B8" strokeWidth="1" />
+      </g>
+      {/* Floating golden 5-pointed star sparkles */}
+      {[[138, 48, 7], [174, 34, 5], [34, 108, 6]].map(([sx, sy, sr], idx) => (
+        <polygon
+          key={idx}
+          transform={`translate(${sx}, ${sy}) scale(${sr / 10})`}
+          points="0,-10 2.6,-3 10,-3 4,1.5 6.2,9 0,4.5 -6.2,9 -4,1.5 -10,-3 -2.6,-3"
+          fill="#FFE484"
+          opacity="0.85"
+        />
+      ))}
+    </svg>
+  );
+}
+
 /** Luxury Obsidian & Champagne-Gold VIP Private Vault Card for Black Friday (-20%) */
 export function BlackFridayVipCardMascot({ className = "h-20 w-24" }: { className?: string }) {
   return (
@@ -611,6 +715,7 @@ export function SeasonalCornerVignette({
 
   if (theme === "christmas") return <ChristmasCornerGarland side={side} />;
   if (theme === "tet") return <TetCornerScenography side={side} />;
+  if (theme === "reunification") return <ReunificationCornerScenography side={side} />;
 
   // Valentine 14/2: Crimson Velvet Roses & Silk Ribbon
   if (theme === "valentine") {

@@ -138,6 +138,15 @@ export function MaisonCurtainEntrance() {
       greetingEn: "INTERNATIONAL WOMEN'S DAY · MARCH 8TH",
       emblem: "❀  ✦  ❀",
     },
+    reunification: {
+      door: "bg-gradient-to-b from-[#54090C] via-[#7E1216] to-[#54090C] border-[#F5CE5E]/50",
+      crest: "border-[#F5CE5E]/85 bg-[#4D080B] shadow-[0_20px_70px_rgba(0,0,0,0.75),0_0_45px_rgba(245,206,94,0.28)] ring-1 ring-inset ring-[#F5CE5E]/35",
+      title: "text-[#FFF9EC]",
+      sub: "text-[#FFE17D]",
+      greetingVi: "ĐẠI LỄ 30/4 – 1/5 · TỰ HÀO THỐNG NHẤT",
+      greetingEn: "APRIL 30TH · SAIGON REUNIFICATION DAY",
+      emblem: "★  30 / 04  ★",
+    },
     "black-friday": {
       door: "bg-gradient-to-b from-[#040406] via-[#0C0D10] to-[#040406] border-[#E8C56C]/45",
       crest: "border-[#E8C56C]/80 bg-[#08080A] shadow-[0_20px_70px_rgba(0,0,0,0.85),0_0_45px_rgba(232,197,108,0.24)] ring-1 ring-inset ring-[#E8C56C]/35",

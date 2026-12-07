@@ -100,6 +100,7 @@ export function Header() {
   const darkCampaignHeroes = new Set([
     "christmas",
     "tet",
+    "reunification",
     "valentine",
     "black-friday",
     "autumn",
