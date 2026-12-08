@@ -60,7 +60,8 @@ export function LanguageSwitcher() {
       {open && (
         <div
           role="menu"
-          className="liquid-glass absolute right-0 top-full z-[120] mt-2 min-w-[152px] overflow-hidden rounded-[2px] p-1 shadow-elevated animate-slideUp"
+          data-surface-reset=""
+          className="absolute right-0 top-full z-[120] mt-2 min-w-[158px] overflow-hidden rounded-[2px] border border-line-strong bg-surface/95 p-1 text-fg shadow-elevated backdrop-blur-xl animate-slideUp"
         >
           {locales.map((l) => {
             const active = locale === l;
@@ -74,8 +75,8 @@ export function LanguageSwitcher() {
                 className={cn(
                   "flex min-h-[44px] w-full items-center justify-between rounded-[2px] px-3 py-2 text-left text-sm transition-colors duration-150",
                   active
-                    ? "bg-tint font-medium text-fg"
-                    : "text-fg-secondary [@media(hover:hover)_and_(pointer:fine)]:hover:bg-tint [@media(hover:hover)_and_(pointer:fine)]:hover:text-fg"
+                    ? "bg-tint font-semibold text-fg"
+                    : "font-normal text-fg-secondary [@media(hover:hover)_and_(pointer:fine)]:hover:bg-tint [@media(hover:hover)_and_(pointer:fine)]:hover:text-fg"
                 )}
               >
                 <span>{t(l)}</span>

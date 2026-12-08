@@ -12,6 +12,7 @@ import { LanguageSwitcher } from "@/components/layout/language-switcher";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { CampaignRibbon } from "@/components/layout/campaign-ribbon";
 import { useCampaign } from "@/components/campaign-provider";
+import { useTheme } from "@/components/theme-provider";
 import { Sheet } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 
@@ -123,6 +124,8 @@ export function Header() {
 
   const isHome = pathname === "/";
   const campaign = useCampaign();
+  const { theme } = useTheme();
+  const isDarkTheme = mounted && theme === "dark";
   const darkCampaignHeroes = new Set([
     "christmas",
     "tet",
@@ -132,9 +135,13 @@ export function Header() {
     "autumn",
     "winter",
   ]);
+  const isDarkHeroBackdrop =
+    campaign.themeKey === "classic"
+      ? isDarkTheme
+      : darkCampaignHeroes.has(campaign.themeKey);
   const isTransparentHeroHeader = isHome && !scrolled;
   const heroOverlayTone = isTransparentHeroHeader
-    ? darkCampaignHeroes.has(campaign.themeKey)
+    ? isDarkHeroBackdrop
       ? "dark"
       : "light"
     : undefined;
@@ -160,11 +167,11 @@ export function Header() {
         />
 
         {/* Subtle dark-hero top gradient veil at scrollY=0 that crossfades gently out as solid backdrop enters */}
-        {isHome && darkCampaignHeroes.has(campaign.themeKey) && (
+        {isHome && isDarkHeroBackdrop && (
           <div
             aria-hidden="true"
             className={cn(
-              "pointer-events-none absolute inset-0 -z-20 bg-gradient-to-b from-black/40 via-black/15 to-transparent will-change-[opacity]",
+              "pointer-events-none absolute inset-0 -z-20 bg-gradient-to-b from-black/45 via-black/20 to-transparent will-change-[opacity]",
               "transition-opacity duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]",
               scrolled ? "opacity-0" : "opacity-100"
             )}
@@ -326,7 +333,16 @@ export function Header() {
             >
               <ShoppingBag className="h-[18px] w-[18px] stroke-[1.6]" aria-hidden="true" />
               {mounted && cartCount > 0 && (
-                <span className="absolute right-0.5 top-0.5 flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-cta px-1 font-mono text-[10px] font-semibold tabular-nums text-cta-fg">
+                <span
+                  className={cn(
+                    "absolute right-0.5 top-0.5 flex h-[17px] min-w-[17px] items-center justify-center rounded-full px-1 font-mono text-[10px] font-semibold tabular-nums",
+                    heroOverlayTone === "dark"
+                      ? "bg-[#FAF6EC] text-[#0A0A0B]"
+                      : heroOverlayTone === "light"
+                        ? "bg-[#0A0A0B] text-[#FFFFFF]"
+                        : "bg-cta text-cta-fg"
+                  )}
+                >
                   {cartCount > 99 ? "99+" : cartCount}
                 </span>
               )}

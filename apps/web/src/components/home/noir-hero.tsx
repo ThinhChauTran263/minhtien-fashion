@@ -91,8 +91,8 @@ const CAMPAIGN_HERO_MEDIA: Partial<
   "womens-day": {
     src: "/media/campaigns/hero-womens-day.webp",
     darkBackdrop: false,
-    accentHex: "#9E4652",
-    scrim: "linear-gradient(to top, rgba(250,246,244,0.92) 0%, rgba(250,246,244,0.64) 30%, rgba(250,246,244,0.22) 54%, rgba(250,246,244,0) 78%)",
+    accentHex: "#8F3B47",
+    scrim: "linear-gradient(to top, rgba(250,246,244,0.96) 0%, rgba(250,246,244,0.8) 34%, rgba(250,246,244,0.38) 58%, rgba(250,246,244,0) 82%)",
     badgeIcon: "❀",
     headlineVi: { pre: "Nghệ Thuật", accent: "Trao Quà", post: "tháng Ba." },
     headlineEn: { pre: "The Art of", accent: "March 8th", post: "Gifting." },
@@ -124,8 +124,8 @@ const CAMPAIGN_HERO_MEDIA: Partial<
   spring: {
     src: "/media/campaigns/hero-spring.webp",
     darkBackdrop: false,
-    accentHex: "#466343",
-    scrim: "linear-gradient(to top, rgba(248,249,245,0.92) 0%, rgba(248,249,245,0.62) 30%, rgba(248,249,245,0.2) 54%, rgba(248,249,245,0) 78%)",
+    accentHex: "#3C5939",
+    scrim: "linear-gradient(to top, rgba(248,249,245,0.96) 0%, rgba(248,249,245,0.8) 34%, rgba(248,249,245,0.36) 58%, rgba(248,249,245,0) 82%)",
     badgeIcon: "❀",
     headlineVi: { pre: "Khúc Giao Mùa", accent: "Xuân", post: "thanh khiết." },
     headlineEn: { pre: "Fresh", accent: "Spring", post: "Tailoring." },
@@ -135,8 +135,8 @@ const CAMPAIGN_HERO_MEDIA: Partial<
   summer: {
     src: "/media/campaigns/hero-summer.webp",
     darkBackdrop: false,
-    accentHex: "#B55D30",
-    scrim: "linear-gradient(to top, rgba(251,247,240,0.9) 0%, rgba(251,247,240,0.58) 28%, rgba(251,247,240,0.18) 52%, rgba(251,247,240,0) 76%)",
+    accentHex: "#9E4B22",
+    scrim: "linear-gradient(to top, rgba(251,247,240,0.96) 0%, rgba(251,247,240,0.78) 34%, rgba(251,247,240,0.36) 58%, rgba(251,247,240,0) 82%)",
     badgeIcon: "☀",
     headlineVi: { pre: "Nắng Hạ", accent: "Riviera", post: "phóng khoáng." },
     headlineEn: { pre: "Sun-Drenched", accent: "Riviera", post: "Summer." },
@@ -222,9 +222,15 @@ export function NoirHero({
     COUTURE_FILM_SCENES[activeSceneIdx] ?? COUTURE_FILM_SCENES[0];
   const totalScenes = COUTURE_FILM_SCENES.length;
 
-  // Use crisp luminous ivory typography on rich dark festive photography (Christmas, Tết, Valentine, Black Friday, Autumn, Winter)
-  const useDarkBackdropTypography =
-    activeSceneIdx === 0 && Boolean(campaignPreset?.darkBackdrop);
+  // Match typography & top scrim to the ACTUAL rendered hero photo brightness in both Light & Dark Mode:
+  // - Dark campaign heroes (Tết, Noel, 30/4, Valentine, Black Friday, Autumn, Winter) -> ALWAYS dark surface + ivory ink
+  // - Daylight campaign heroes (Spring, Summer, Women's Day) -> ALWAYS light surface + charcoal ink (even in Dark Mode!)
+  // - Classic / secondary Couture Film scenes -> follows active Light/Dark photography
+  const isDarkHeroSurface =
+    activeSceneIdx === 0 && campaignPreset ? campaignPreset.darkBackdrop : isDark;
+  const isLightCampaignHero =
+    activeSceneIdx === 0 && Boolean(campaignPreset && !campaignPreset.darkBackdrop);
+  const useDarkBackdropTypography = isDarkHeroSurface;
 
   const badgeText = isEn
     ? campaign.heroBadgeEn || campaign.nameEn
@@ -340,9 +346,9 @@ export function NoirHero({
           aria-hidden="true"
           className="pointer-events-none absolute inset-x-0 top-0 h-44"
           style={{
-            background: useDarkBackdropTypography
+            background: isDarkHeroSurface
               ? "linear-gradient(to bottom, rgba(0,0,0,0.62) 0%, rgba(0,0,0,0.24) 55%, transparent 100%)"
-              : "linear-gradient(to bottom, rgba(255,255,255,0.68) 0%, rgba(255,255,255,0.24) 58%, transparent 100%)",
+              : "linear-gradient(to bottom, rgba(255,255,255,0.74) 0%, rgba(255,255,255,0.3) 58%, transparent 100%)",
           }}
         />
 
@@ -369,9 +375,12 @@ export function NoirHero({
             className={cn(
               "mb-3 inline-flex items-center gap-2 rounded-full border px-3.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-[0.22em] backdrop-blur-md",
               useDarkBackdropTypography
-                ? "border-white/25 bg-black/35 text-[#FAF6EC]"
-                : "border-bronze/40 bg-surface/85 text-bronze"
+                ? "border-white/25 bg-black/45 text-[#FAF6EC]"
+                : isLightCampaignHero
+                  ? "border-black/15 bg-white/90 shadow-sm"
+                  : "border-bronze/40 bg-surface/85 text-bronze"
             )}
+            style={isLightCampaignHero ? { color: campaignPreset.accentHex } : undefined}
           >
             <span aria-hidden="true">{campaignPreset.badgeIcon}</span>
             <span>{badgeText}</span>
@@ -382,7 +391,11 @@ export function NoirHero({
         <p
           className={cn(
             "font-mono text-[10px] font-medium uppercase tracking-[0.16em] sm:text-[11px] sm:tracking-[0.26em]",
-            useDarkBackdropTypography ? "text-[#EFE7D8]/90" : "text-fg-secondary"
+            useDarkBackdropTypography
+              ? "text-[#EFE7D8]/95"
+              : isLightCampaignHero
+                ? "text-[#2E2E32]"
+                : "text-fg-secondary"
           )}
         >
           {isEn
@@ -395,7 +408,9 @@ export function NoirHero({
             "mt-2.5 max-w-4xl font-display text-[2.15rem] font-normal leading-[0.98] tracking-[-0.025em] sm:mt-4 sm:text-6xl lg:text-[5rem]",
             useDarkBackdropTypography
               ? "text-[#FAF8F3] drop-shadow-[0_4px_24px_rgba(0,0,0,0.45)]"
-              : "text-fg"
+              : isLightCampaignHero
+                ? "text-[#111113] drop-shadow-[0_2px_14px_rgba(255,255,255,0.65)]"
+                : "text-fg"
           )}
         >
           {campaignPreset ? (
@@ -430,7 +445,11 @@ export function NoirHero({
         <p
           className={cn(
             "mt-2.5 max-w-xl text-sm leading-relaxed sm:mt-4 sm:text-base",
-            useDarkBackdropTypography ? "text-[#F2ECE0]/90" : "text-fg-secondary"
+            useDarkBackdropTypography
+              ? "text-[#F2ECE0]/95"
+              : isLightCampaignHero
+                ? "text-[#2E2E32]"
+                : "text-fg-secondary"
           )}
         >
           {campaignPreset
@@ -447,7 +466,9 @@ export function NoirHero({
               "inline-flex min-h-[48px] items-center justify-center gap-2.5 rounded-[2px] border px-8 text-xs font-medium uppercase tracking-[0.2em] transition-all duration-200 hover:opacity-90",
               useDarkBackdropTypography
                 ? "border-[#FAF6EC] bg-[#FAF6EC] text-[#111111]"
-                : "border-cta bg-cta text-cta-fg"
+                : isLightCampaignHero
+                  ? "border-[#111113] bg-[#111113] text-[#FAF8F3]"
+                  : "border-cta bg-cta text-cta-fg"
             )}
           >
             <span>
@@ -462,7 +483,9 @@ export function NoirHero({
               "inline-flex min-h-[44px] items-center border-b pb-1 font-mono text-xs uppercase tracking-[0.18em] transition-opacity hover:opacity-75",
               useDarkBackdropTypography
                 ? "border-white/50 text-[#FAF6EC]"
-                : "border-fg/40 text-fg"
+                : isLightCampaignHero
+                  ? "border-[#111113]/50 text-[#111113]"
+                  : "border-fg/40 text-fg"
             )}
           >
             {t("collared")}
@@ -473,22 +496,42 @@ export function NoirHero({
         <div
           className={cn(
             "mt-5 flex w-full flex-row items-center justify-between gap-3 border-t pt-3 text-left sm:mt-8 sm:pt-4",
-            useDarkBackdropTypography ? "border-white/20" : "border-line"
+            useDarkBackdropTypography
+              ? "border-white/20"
+              : isLightCampaignHero
+                ? "border-black/15"
+                : "border-line"
           )}
         >
           {/* Bottom-left: 01 / 04 readout + chapter title + 4 hairline progress bars */}
           <div className="flex min-w-0 flex-col gap-1 sm:flex-row sm:items-center sm:gap-5">
             <div className="flex items-center gap-2 font-mono text-[11px] tabular-nums sm:gap-3 sm:text-xs">
-              <span className={cn("font-semibold", useDarkBackdropTypography ? "text-white" : "text-fg")}>
+              <span
+                className={cn(
+                  "font-semibold",
+                  useDarkBackdropTypography
+                    ? "text-white"
+                    : isLightCampaignHero
+                      ? "text-[#111113]"
+                      : "text-fg"
+                )}
+              >
                 {activeScene.code} / {String(totalScenes).padStart(2, "0")}
               </span>
-              <span style={useDarkBackdropTypography && campaignPreset ? { color: campaignPreset.accentHex } : undefined} className="text-bronze">
+              <span
+                style={campaignPreset ? { color: campaignPreset.accentHex } : undefined}
+                className="text-bronze"
+              >
                 ·
               </span>
               <span
                 className={cn(
                   "truncate uppercase tracking-[0.16em] sm:tracking-[0.2em]",
-                  useDarkBackdropTypography ? "text-white/80" : "text-fg-secondary"
+                  useDarkBackdropTypography
+                    ? "text-white/85"
+                    : isLightCampaignHero
+                      ? "text-[#3A3A3E]"
+                      : "text-fg-secondary"
                 )}
               >
                 {isEn
@@ -518,7 +561,11 @@ export function NoirHero({
                     <span
                       className={cn(
                         "relative block h-[2px] w-full overflow-hidden",
-                        useDarkBackdropTypography ? "bg-white/25" : "bg-line"
+                        useDarkBackdropTypography
+                          ? "bg-white/25"
+                          : isLightCampaignHero
+                            ? "bg-black/20"
+                            : "bg-line"
                       )}
                     >
                       <motion.span
@@ -541,7 +588,7 @@ export function NoirHero({
                           ease: "linear",
                         }}
                         style={
-                          isActive && useDarkBackdropTypography && campaignPreset
+                          isActive && campaignPreset
                             ? { backgroundColor: campaignPreset.accentHex }
                             : undefined
                         }
@@ -552,7 +599,9 @@ export function NoirHero({
                             : isDone
                               ? useDarkBackdropTypography
                                 ? "bg-white"
-                                : "bg-fg"
+                                : isLightCampaignHero
+                                  ? "bg-[#111113]"
+                                  : "bg-fg"
                               : "bg-transparent"
                         )}
                       />
@@ -572,8 +621,10 @@ export function NoirHero({
               className={cn(
                 "inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-[2px] border px-3 font-mono text-[10px] font-medium uppercase tracking-[0.14em] transition-opacity hover:opacity-90 sm:min-h-[44px] sm:gap-2 sm:px-4 sm:text-[11px] sm:tracking-[0.16em]",
                 useDarkBackdropTypography
-                  ? "border-white/40 bg-black/45 text-white backdrop-blur-md"
-                  : "border-cta bg-cta text-cta-fg"
+                  ? "border-white/40 bg-black/50 text-white backdrop-blur-md"
+                  : isLightCampaignHero
+                    ? "border-[#111113] bg-[#111113] text-[#FAF8F3]"
+                    : "border-cta bg-cta text-cta-fg"
               )}
             >
               <Film className="h-3.5 w-3.5" aria-hidden="true" />

@@ -982,7 +982,7 @@ export function SeasonalAmbientLayer() {
             data-audio-src={activeTrackMeta?.src ?? ""}
             data-audio-track-index={String(trackIndex)}
             data-audio-playlist-length={String(playlist.length)}
-            className="group/audio flex h-10 items-center rounded-full border border-line/80 bg-surface/90 text-fg shadow-[0_6px_22px_rgba(0,0,0,0.2)] backdrop-blur-xl transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-bronze/50 hover:bg-surface/95"
+            className="group/audio flex h-10 items-center rounded-full border border-line-strong bg-surface/95 text-fg shadow-[0_6px_22px_rgba(0,0,0,0.22)] backdrop-blur-xl transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-bronze hover:bg-surface"
           >
             <button
               type="button"
@@ -1037,7 +1037,7 @@ export function SeasonalAmbientLayer() {
                   onClick={handleNextTrack}
                   aria-label={isEn ? "Next track" : "Chuyển bài tiếp theo"}
                   title={isEn ? "Next track in playlist" : "Chuyển sang bài tiếp theo"}
-                  className="mr-1 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-fg-muted transition-colors hover:text-bronze active:scale-95"
+                  className="mr-1 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-fg-secondary transition-colors hover:text-bronze active:scale-95"
                 >
                   <SkipForward className="h-3.5 w-3.5" />
                 </button>
@@ -1056,7 +1056,7 @@ export function SeasonalAmbientLayer() {
                       ? "Show festive visuals"
                       : "Hiện hiệu ứng lễ hội"
                 }
-                className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-fg-muted transition-colors hover:text-bronze"
+                className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-fg-secondary transition-colors hover:text-bronze"
               >
                 {fxEnabled ? <Sparkles className="h-3.5 w-3.5 text-bronze" /> : <EyeOff className="h-3.5 w-3.5" />}
               </button>

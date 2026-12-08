@@ -117,7 +117,7 @@ export function SavoirFaireStage() {
           sizes="100vw"
           className="object-cover opacity-15"
         />
-        <div className="absolute inset-0 bg-gradient-to-b from-elevated via-elevated/82 to-elevated" />
+        <div className="absolute inset-0 bg-gradient-to-b from-elevated via-elevated/80 to-elevated" />
       </div>
 
       <div className="container-page relative z-10 w-full space-y-6">

@@ -156,6 +156,7 @@ export function CampaignRibbon({
   return (
     <div
       data-testid="campaign-ribbon"
+      data-surface-reset=""
       className={`relative backdrop-blur-md transition-colors duration-300 ${style.bar}`}
     >
       <div className="mx-auto flex min-h-[36px] max-w-wide items-center justify-center gap-2.5 px-8 py-1 text-center">
