@@ -569,16 +569,23 @@
   }
 }
 
+/* Pure GPU-composited bulb twinkle (ZERO CSS filter repaint!) */
 @keyframes maisonBulbTwinkle {
   0%,
   100% {
     opacity: 0.98;
-    filter: brightness(1.15);
+    transform: scale(1.04);
   }
   50% {
-    opacity: 0.62;
-    filter: brightness(0.85);
+    opacity: 0.58;
+    transform: scale(0.95);
   }
+}
+
+/* Pause offscreen sky animations when scrolled below Hero */
+.maison-paused-subtree,
+.maison-paused-subtree * {
+  animation-play-state: paused !important;
 }
 
 .maison-gentle-sway {

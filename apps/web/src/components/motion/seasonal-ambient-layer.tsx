@@ -16,6 +16,16 @@ import { WinterLivingDiorama } from "./winter-living-diorama";
 import { DroneLightShow } from "./drone-light-show";
 import { SeasonalSkySpectacles } from "./seasonal-sky-spectacles";
 import {
+  createGlowOrbSprite,
+  createHeartSprite,
+  createMapleLeafSprite,
+  createPetalSprite,
+  createSnowflakeSprite,
+  createStarSprite,
+  SpriteAtlasCache,
+  type SpriteBitmap,
+} from "@/lib/canvas-sprite-atlas";
+import {
   BlackFridayVipCardMascot,
   ChristmasFairyLights,
   ChristmasReindeerSleigh,
@@ -78,73 +88,6 @@ interface FireworkFlash {
 }
 
 const FX_PREF_KEY = "mtf_festive_fx_off";
-
-function drawSnowflake(ctx: CanvasRenderingContext2D, r: number) {
-  ctx.beginPath();
-  for (let i = 0; i < 6; i++) {
-    const a = (i * Math.PI) / 3;
-    ctx.moveTo(0, 0);
-    ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
-    // Tiny crystalline branch on larger flakes
-    if (r >= 4.5) {
-      const bx = Math.cos(a) * r * 0.62;
-      const by = Math.sin(a) * r * 0.62;
-      ctx.moveTo(bx, by);
-      ctx.lineTo(bx + Math.cos(a + 0.6) * r * 0.28, by + Math.sin(a + 0.6) * r * 0.28);
-      ctx.moveTo(bx, by);
-      ctx.lineTo(bx + Math.cos(a - 0.6) * r * 0.28, by + Math.sin(a - 0.6) * r * 0.28);
-    }
-  }
-  ctx.stroke();
-}
-
-function drawBlossomPetal(ctx: CanvasRenderingContext2D, r: number) {
-  ctx.beginPath();
-  ctx.moveTo(0, -r);
-  ctx.bezierCurveTo(r * 0.9, -r * 0.5, r * 0.75, r * 0.7, 0, r);
-  ctx.bezierCurveTo(-r * 0.75, r * 0.7, -r * 0.9, -r * 0.5, 0, -r);
-  ctx.fill();
-}
-
-function drawMapleLeaf(ctx: CanvasRenderingContext2D, r: number) {
-  ctx.beginPath();
-  ctx.moveTo(0, -r * 1.15);
-  ctx.lineTo(r * 0.28, -r * 0.45);
-  ctx.lineTo(r * 0.95, -r * 0.65);
-  ctx.lineTo(r * 0.52, -r * 0.05);
-  ctx.lineTo(r * 1.05, r * 0.45);
-  ctx.lineTo(r * 0.3, r * 0.42);
-  ctx.lineTo(0, r * 1.1);
-  ctx.lineTo(-r * 0.3, r * 0.42);
-  ctx.lineTo(-r * 1.05, r * 0.45);
-  ctx.lineTo(-r * 0.52, -r * 0.05);
-  ctx.lineTo(-r * 0.95, -r * 0.65);
-  ctx.lineTo(-r * 0.28, -r * 0.45);
-  ctx.closePath();
-  ctx.fill();
-}
-
-function drawHeart(ctx: CanvasRenderingContext2D, r: number) {
-  ctx.beginPath();
-  ctx.moveTo(0, r * 0.35);
-  ctx.bezierCurveTo(-r, -r * 0.35, -r * 0.65, -r * 1.1, 0, -r * 0.45);
-  ctx.bezierCurveTo(r * 0.65, -r * 1.1, r, -r * 0.35, 0, r * 0.35);
-  ctx.fill();
-}
-
-function drawFivePointStar(ctx: CanvasRenderingContext2D, r: number) {
-  ctx.beginPath();
-  for (let i = 0; i < 10; i++) {
-    const rad = i % 2 === 0 ? r : r * 0.42;
-    const ang = -Math.PI / 2 + (i * Math.PI) / 5;
-    const x = Math.cos(ang) * rad;
-    const y = Math.sin(ang) * rad;
-    if (i === 0) ctx.moveTo(x, y);
-    else ctx.lineTo(x, y);
-  }
-  ctx.closePath();
-  ctx.fill();
-}
 
 function createParticle(theme: CampaignThemeKey, w: number, h: number, randomY: boolean): Particle {
   const x = Math.random() * w;
@@ -489,7 +432,7 @@ export function SeasonalAmbientLayer() {
     }
   };
 
-  // 60fps HTML5 Canvas Particle + Real Ballistic Tết & 30/4 Fireworks Engine
+  // 60/144fps GPU-Sprite-Blitted Particle + Real Ballistic Tết & 30/4 Fireworks Engine (ZERO shadowBlur!)
   useEffect(() => {
     if (!isFestiveTheme || !fxEnabled) return;
     if (typeof window === "undefined") return;
@@ -497,13 +440,45 @@ export function SeasonalAmbientLayer() {
 
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const ctx = canvas.getContext("2d");
+    const ctx = canvas.getContext("2d", { alpha: true }) || canvas.getContext("2d");
     if (!ctx) return;
+
+    const atlas = new SpriteAtlasCache();
+    const getParticleSprite = (p: Particle): SpriteBitmap => {
+      if (p.kind === "snowflake") {
+        const detailed = p.size >= 4.5;
+        return atlas.getOrCreate(`snow:${p.color}:${detailed ? 1 : 0}`, () =>
+          createSnowflakeSprite(p.color, detailed)
+        );
+      }
+      if (p.kind === "mai" || p.kind === "dao" || p.kind === "sakura") {
+        return atlas.getOrCreate(`petal:${p.color}`, () => createPetalSprite(p.color));
+      }
+      if (p.kind === "leaf") {
+        return atlas.getOrCreate(`leaf:${p.color}`, () => createMapleLeafSprite(p.color));
+      }
+      if (p.kind === "heart") {
+        return atlas.getOrCreate(`heart:${p.color}`, () => createHeartSprite(p.color));
+      }
+      if (p.kind === "star") {
+        return atlas.getOrCreate(`star:${p.color}`, () => createStarSprite(p.color));
+      }
+      return atlas.getOrCreate(`orb:${p.color}`, () => createGlowOrbSprite(p.color, 22, true));
+    };
+
+    const getSparkSprite = (color: string) =>
+      atlas.getOrCreate(`spark:${color}`, () => createGlowOrbSprite(color, 20, true));
+    const getFlashSprite = (color: string) =>
+      atlas.getOrCreate(`flash:${color}`, () => createGlowOrbSprite(color, 64, false));
+    const rocketHeadSprite = atlas.getOrCreate("rocket:gold", () =>
+      createGlowOrbSprite("#FFD966", 26, true)
+    );
 
     let rafId = 0;
     let width = window.innerWidth;
     let height = window.innerHeight;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    // Cap ambient particle canvas DPR at 1.5 (pre-baked HiDPI sprites stay crystal sharp with ~44% less fill-rate!)
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
 
     const resize = () => {
       width = window.innerWidth;
@@ -518,8 +493,19 @@ export function SeasonalAmbientLayer() {
     window.addEventListener("resize", resize);
 
     const count = getParticleCount(theme, width < 768);
-    const particles: Particle[] = Array.from({ length: count }, () =>
-      createParticle(theme, width, height, true)
+    const particles: Array<Particle & { sprite: SpriteBitmap; drawScale: number }> = Array.from(
+      { length: count },
+      () => {
+        const p = createParticle(theme, width, height, true);
+        const sprite = getParticleSprite(p);
+        const drawScale =
+          p.kind === "sunmote" || p.kind === "spark"
+            ? p.size * 5.2
+            : p.kind === "snowflake" || p.kind === "star"
+              ? p.size * 3.1
+              : p.size * 2.6;
+        return { ...p, sprite, drawScale };
+      }
     );
 
     // Real Ballistic Fireworks (rockets shoot upward from bottom horizon -> detonate into multi-pattern bursts!)
@@ -548,7 +534,7 @@ export function SeasonalAmbientLayer() {
       ];
 
       const launchRocket = (side?: "left" | "right") => {
-        // Keep fireworks primarily framing left/right upper sky (around Drone Show!)
+        if (document.hidden) return;
         const useLeft = side ? side === "left" : Math.random() < 0.5;
         const startX = useLeft
           ? width * (0.08 + Math.random() * 0.22)
@@ -556,7 +542,6 @@ export function SeasonalAmbientLayer() {
         const startY = height * 0.94;
         const targetY = height * (0.14 + Math.random() * 0.24);
         const travel = startY - targetY;
-        // Compute realistic initial upward velocity to reach apex near targetY
         const vy = -Math.sqrt(2 * 0.14 * travel);
         const vx = useLeft ? 0.4 + Math.random() * 0.9 : -(0.4 + Math.random() * 0.9);
         const palette = palettes[Math.floor(Math.random() * palettes.length)];
@@ -575,12 +560,10 @@ export function SeasonalAmbientLayer() {
         });
       };
 
-      // Opening paired celebratory salvo immediately on landing!
       fwTimers.push(window.setTimeout(() => launchRocket("left"), 450));
       fwTimers.push(window.setTimeout(() => launchRocket("right"), 1050));
       const iv = window.setInterval(() => {
-        // Pause automatic rockets when scrolled deep below Hero so product cards stay calm
-        if (window.scrollY > 360) return;
+        if (document.hidden || window.scrollY > 360) return;
         launchRocket();
         if (Math.random() < 0.45) {
           fwTimers.push(window.setTimeout(() => launchRocket(), 420));
@@ -589,14 +572,28 @@ export function SeasonalAmbientLayer() {
       fwTimers.push(iv);
     }
 
-    const render = () => {
+    let lastTs = performance.now();
+
+    const render = (now: number) => {
+      if (document.hidden) {
+        rafId = 0;
+        return;
+      }
+
+      // True delta-time normalization (identical gentle physics on 60Hz, 120Hz, 144Hz, 240Hz!)
+      const dt = Math.min(Math.max((now - lastTs) / 16.6667, 0.25), 2.5);
+      lastTs = now;
+
       ctx.clearRect(0, 0, width, height);
 
-      for (const p of particles) {
-        p.wobble += p.wobbleSpeed;
-        p.x += p.vx + Math.sin(p.wobble) * 0.55;
-        p.y += p.vy;
-        p.angle += p.spin;
+      // 1. Hardware-blitted ambient particles (ZERO shadowBlur, lazy setTransform reset!)
+      let transformDirty = false;
+      for (let i = 0; i < particles.length; i++) {
+        const p = particles[i];
+        p.wobble += p.wobbleSpeed * dt;
+        p.x += (p.vx + Math.sin(p.wobble) * 0.55) * dt;
+        p.y += p.vy * dt;
+        p.angle += p.spin * dt;
 
         if (p.vy > 0 && p.y > height + 30) {
           p.y = -20;
@@ -608,73 +605,53 @@ export function SeasonalAmbientLayer() {
         if (p.x > width + 30) p.x = -20;
         if (p.x < -30) p.x = width + 20;
 
-        ctx.save();
-        ctx.translate(p.x, p.y);
-        ctx.rotate(p.angle);
         ctx.globalAlpha = p.alpha;
-        ctx.fillStyle = p.color;
-        ctx.strokeStyle = p.color;
-
-        if (p.kind === "snowflake") {
-          ctx.lineWidth = p.size > 5 ? 1.25 : 1;
-          ctx.shadowColor = "rgba(255,255,255,0.55)";
-          ctx.shadowBlur = 4;
-          drawSnowflake(ctx, p.size);
-        } else if (p.kind === "mai" || p.kind === "dao" || p.kind === "sakura") {
-          drawBlossomPetal(ctx, p.size);
-        } else if (p.kind === "leaf") {
-          drawMapleLeaf(ctx, p.size);
-        } else if (p.kind === "heart") {
-          drawHeart(ctx, p.size);
-        } else if (p.kind === "star") {
-          ctx.shadowColor = "rgba(255,224,102,0.55)";
-          ctx.shadowBlur = 6;
-          drawFivePointStar(ctx, p.size);
-        } else if (p.kind === "sunmote" || p.kind === "spark") {
-          ctx.shadowColor = p.color;
-          ctx.shadowBlur = 8;
-          ctx.beginPath();
-          ctx.arc(0, 0, p.size, 0, Math.PI * 2);
-          ctx.fill();
+        const size = p.drawScale;
+        const half = size * 0.5;
+        if (p.kind === "sunmote" || p.kind === "spark") {
+          if (transformDirty) {
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            transformDirty = false;
+          }
+          // Axis-aligned orb: fastest possible GPU blit
+          ctx.drawImage(p.sprite.canvas, p.x - half, p.y - half, size, size);
+        } else {
+          const cos = Math.cos(p.angle);
+          const sin = Math.sin(p.angle);
+          ctx.setTransform(dpr * cos, dpr * sin, -dpr * sin, dpr * cos, dpr * p.x, dpr * p.y);
+          ctx.drawImage(p.sprite.canvas, -half, -half, size, size);
+          transformDirty = true;
         }
-        ctx.restore();
+      }
+      if (transformDirty) {
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       }
 
-      // Render ascending firework rockets with glowing golden comet tails
+      // 2. Ascending firework rockets with glowing tapered tails
       for (let i = rockets.length - 1; i >= 0; i--) {
         const r = rockets[i];
         r.trail.push({ x: r.x, y: r.y });
         if (r.trail.length > 10) r.trail.shift();
-        r.x += r.vx;
-        r.y += r.vy;
-        r.vy += 0.14; // gravity slows ascent gracefully
+        r.x += r.vx * dt;
+        r.y += r.vy * dt;
+        r.vy += 0.14 * dt;
 
-        // Draw rocket tail
+        ctx.lineCap = "round";
         for (let j = 1; j < r.trail.length; j++) {
           const prog = j / r.trail.length;
-          ctx.save();
           ctx.globalAlpha = prog * 0.78;
           ctx.strokeStyle = prog > 0.7 ? "#FFF8DC" : "#FFD966";
           ctx.lineWidth = prog * 2.4;
-          ctx.lineCap = "round";
           ctx.beginPath();
           ctx.moveTo(r.trail[j - 1].x, r.trail[j - 1].y);
           ctx.lineTo(r.trail[j].x, r.trail[j].y);
           ctx.stroke();
-          ctx.restore();
         }
 
-        // Rocket head spark
-        ctx.save();
-        ctx.fillStyle = "#FFFDF0";
-        ctx.shadowColor = "#FFD966";
-        ctx.shadowBlur = 10;
-        ctx.beginPath();
-        ctx.arc(r.x, r.y, 2.4, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
+        // Pre-baked glowing rocket head sprite (ZERO shadowBlur!)
+        ctx.globalAlpha = 1;
+        ctx.drawImage(rocketHeadSprite.canvas, r.x - 13, r.y - 13, 26, 26);
 
-        // Detonate at apex!
         if (r.vy >= -0.6 || r.y <= r.targetY) {
           flashes.push({
             x: r.x,
@@ -689,78 +666,102 @@ export function SeasonalAmbientLayer() {
         }
       }
 
-      // Render soft radial sky bloom flash at firework detonation center
+      // 3. Pre-baked sky-bloom detonation flashes (ZERO per-frame createRadialGradient!)
       for (let i = flashes.length - 1; i >= 0; i--) {
         const fl = flashes[i];
-        fl.life += 1;
+        fl.life += dt;
         const p = fl.life / fl.maxLife;
         if (p >= 1) {
           flashes.splice(i, 1);
           continue;
         }
         const rad = fl.radius + p * 74;
-        ctx.save();
-        const grad = ctx.createRadialGradient(fl.x, fl.y, 0, fl.x, fl.y, rad);
-        grad.addColorStop(0, fl.color);
-        grad.addColorStop(1, "rgba(255,217,102,0)");
-        ctx.globalAlpha = (1 - p) * 0.36;
-        ctx.fillStyle = grad;
-        ctx.beginPath();
-        ctx.arc(fl.x, fl.y, rad, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
+        const sp = getFlashSprite(fl.color);
+        ctx.globalAlpha = (1 - p) * 0.42;
+        ctx.drawImage(sp.canvas, fl.x - rad, fl.y - rad, rad * 2, rad * 2);
       }
 
-      // Render firework / click burst sparks with glowing streaked motion trails & crackle tips
+      // 4. Firework / click burst sparks (2-pass GPU batching: Pass 1 streaks -> Pass 2 glow sprites!)
       const sparks = fireworksRef.current;
-      for (let i = sparks.length - 1; i >= 0; i--) {
-        const s = sparks[i];
-        s.life += 1;
-        s.px = s.x;
-        s.py = s.y;
-        s.x += s.vx;
-        s.y += s.vy;
-        s.vy += s.gravity;
-        s.vx *= s.drag;
-        s.vy *= s.drag;
-        const t = 1 - s.life / s.maxLife;
-        if (t <= 0) {
-          sparks.splice(i, 1);
-          continue;
-        }
-        const flicker = s.crackle && t < 0.45 ? (Math.sin(s.life * 2.1) > 0 ? 1 : 0.25) : 1;
-        ctx.save();
-        ctx.globalAlpha = t * 0.92 * flicker;
-        ctx.strokeStyle = s.color;
-        ctx.lineWidth = Math.max(0.8, s.size * t);
+      if (sparks.length > 0) {
         ctx.lineCap = "round";
-        ctx.shadowColor = s.color;
-        ctx.shadowBlur = 9;
-        ctx.beginPath();
-        ctx.moveTo(s.px, s.py);
-        ctx.lineTo(s.x, s.y);
-        ctx.stroke();
+        // Pass 1: physics step + O(1) swap-remove + motion streaks
+        for (let i = sparks.length - 1; i >= 0; i--) {
+          const s = sparks[i];
+          s.life += dt;
+          s.px = s.x;
+          s.py = s.y;
+          s.x += s.vx * dt;
+          s.y += s.vy * dt;
+          s.vy += s.gravity * dt;
+          const dragStep = Math.pow(s.drag, dt);
+          s.vx *= dragStep;
+          s.vy *= dragStep;
+          const t = 1 - s.life / s.maxLife;
+          if (t <= 0) {
+            sparks[i] = sparks[sparks.length - 1];
+            sparks.pop();
+            continue;
+          }
+          const flicker = s.crackle && t < 0.45 ? (Math.sin(s.life * 2.1) > 0 ? 1 : 0.25) : 1;
+          const alpha = t * 0.92 * flicker;
 
-        // Bright pinpoint core tip
-        ctx.fillStyle = "#FFFDF4";
-        ctx.beginPath();
-        ctx.arc(s.x, s.y, Math.max(0.6, s.size * t * 0.55), 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
+          ctx.globalAlpha = alpha * 0.82;
+          ctx.strokeStyle = s.color;
+          ctx.lineWidth = Math.max(0.85, s.size * t);
+          ctx.beginPath();
+          ctx.moveTo(s.px, s.py);
+          ctx.lineTo(s.x, s.y);
+          ctx.stroke();
+        }
+
+        // Pass 2: uninterrupted GPU texture batch for all glowing spark tips!
+        for (let i = 0; i < sparks.length; i++) {
+          const s = sparks[i];
+          const t = 1 - s.life / s.maxLife;
+          const flicker = s.crackle && t < 0.45 ? (Math.sin(s.life * 2.1) > 0 ? 1 : 0.25) : 1;
+          const sp = getSparkSprite(s.color);
+          const orbSize = Math.max(5, s.size * t * 5.2);
+          const half = orbSize * 0.5;
+          ctx.globalAlpha = t * 0.92 * flicker;
+          ctx.drawImage(sp.canvas, s.x - half, s.y - half, orbSize, orbSize);
+        }
       }
 
+      ctx.globalAlpha = 1;
       rafId = window.requestAnimationFrame(render);
     };
 
-    rafId = window.requestAnimationFrame(render);
+    const startLoop = () => {
+      if (!rafId && !document.hidden) {
+        lastTs = performance.now();
+        rafId = window.requestAnimationFrame(render);
+      }
+    };
+
+    const onVisibility = () => {
+      if (document.hidden) {
+        if (rafId) {
+          window.cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      } else {
+        startLoop();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+
+    startLoop();
 
     return () => {
-      window.cancelAnimationFrame(rafId);
+      if (rafId) window.cancelAnimationFrame(rafId);
       fwTimers.forEach((id) => {
         window.clearTimeout(id);
         window.clearInterval(id);
       });
       window.removeEventListener("resize", resize);
+      document.removeEventListener("visibilitychange", onVisibility);
+      atlas.clear();
     };
   }, [theme, isFestiveTheme, fxEnabled]);
 
@@ -802,11 +803,12 @@ export function SeasonalAmbientLayer() {
       {/* 0. Signature Atmospheric Sky Spectacles (Aurora, Runway Beams, Sky Lanterns, Swallows, Sunbeams, North Star) */}
       {fxEnabled && <SeasonalSkySpectacles theme={theme} />}
 
-      {/* 1. 60fps Full-Screen Physics Particle & Ballistic Fireworks Canvas */}
+      {/* 1. 60/144fps GPU-Sprite-Blitted Particle & Ballistic Fireworks Canvas */}
       {fxEnabled && (
         <canvas
           ref={canvasRef}
           aria-hidden="true"
+          style={{ contain: "strict", transform: "translateZ(0)" }}
           className="pointer-events-none fixed inset-0 z-[41]"
         />
       )}

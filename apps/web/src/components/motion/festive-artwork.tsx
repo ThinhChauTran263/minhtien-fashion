@@ -35,13 +35,21 @@ export function ChristmasFairyLights() {
       className="pointer-events-none h-9 w-full sm:h-11"
     >
       <defs>
-        <filter id="mtf-bulb-glow" x="-60%" y="-60%" width="220%" height="220%">
-          <feGaussianBlur stdDeviation="3.2" result="blur" />
-          <feMerge>
-            <feMergeNode in="blur" />
-            <feMergeNode in="SourceGraphic" />
-          </feMerge>
-        </filter>
+        <radialGradient id="mtf-bulb-halo-gold" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stopColor="#FFE599" stopOpacity="0.65" />
+          <stop offset="55%" stopColor="#FFD97D" stopOpacity="0.18" />
+          <stop offset="100%" stopColor="#FFD97D" stopOpacity="0" />
+        </radialGradient>
+        <radialGradient id="mtf-bulb-halo-red" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stopColor="#FF6B77" stopOpacity="0.6" />
+          <stop offset="55%" stopColor="#E63946" stopOpacity="0.16" />
+          <stop offset="100%" stopColor="#E63946" stopOpacity="0" />
+        </radialGradient>
+        <radialGradient id="mtf-bulb-halo-teal" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stopColor="#64DFDF" stopOpacity="0.58" />
+          <stop offset="55%" stopColor="#2A9D8F" stopOpacity="0.16" />
+          <stop offset="100%" stopColor="#2A9D8F" stopOpacity="0" />
+        </radialGradient>
       </defs>
       {/* Draped evergreen-gold garland wire */}
       <path
@@ -56,21 +64,27 @@ export function ChristmasFairyLights() {
         stroke="rgba(214, 177, 94, 0.55)"
         strokeWidth="0.9"
       />
-      {bulbs.map((b, i) => (
-        <g key={i} className="maison-bulb-twinkle" style={{ animationDelay: b.d }}>
-          <rect x={b.x - 2} y={b.y - 5} width="4" height="4" rx="1" fill="#3B4D42" />
-          <ellipse
-            cx={b.x}
-            cy={b.y + 3}
-            rx="4.6"
-            ry="6.2"
-            fill={b.c}
-            filter="url(#mtf-bulb-glow)"
-            opacity="0.95"
-          />
-          <ellipse cx={b.x - 1.3} cy={b.y + 1.2} rx="1.4" ry="2.2" fill="#FFFFFF" opacity="0.7" />
-        </g>
-      ))}
+      {bulbs.map((b, i) => {
+        const haloId =
+          b.c === "#E63946"
+            ? "url(#mtf-bulb-halo-red)"
+            : b.c === "#2A9D8F"
+              ? "url(#mtf-bulb-halo-teal)"
+              : "url(#mtf-bulb-halo-gold)";
+        return (
+          <g
+            key={i}
+            className="maison-bulb-twinkle"
+            style={{ animationDelay: b.d, transformOrigin: `${b.x}px ${b.y + 3}px` }}
+          >
+            {/* Pre-composited radial glow halo (replaces expensive feGaussianBlur filter!) */}
+            <circle cx={b.x} cy={b.y + 3} r="13" fill={haloId} />
+            <rect x={b.x - 2} y={b.y - 5} width="4" height="4" rx="1" fill="#3B4D42" />
+            <ellipse cx={b.x} cy={b.y + 3} rx="4.6" ry="6.2" fill={b.c} opacity="0.95" />
+            <ellipse cx={b.x - 1.3} cy={b.y + 1.2} rx="1.4" ry="2.2" fill="#FFFFFF" opacity="0.72" />
+          </g>
+        );
+      })}
     </svg>
   );
 }

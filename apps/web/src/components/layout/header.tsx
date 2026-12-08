@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { ChevronRight, Menu, Search, ShoppingBag, User } from "lucide-react";
 import { useCartStore } from "@/stores/cart-store";
@@ -36,38 +36,62 @@ const rightLinks = [
   { href: "/blog", key: "blog" },
 ] as const;
 
-function useScrollMetrics(enterThreshold = 24, exitThreshold = 10) {
+function useScrollMetrics(
+  progressBarRef: RefObject<HTMLDivElement | null>,
+  enterThreshold = 24,
+  exitThreshold = 10
+) {
   const [scrolled, setScrolled] = useState(false);
-  const [progress, setProgress] = useState(0);
 
   useEffect(() => {
     let rafId: number | null = null;
+    let cachedMaxScroll = Math.max(
+      1,
+      document.documentElement.scrollHeight - window.innerHeight
+    );
+
+    const refreshMaxScroll = () => {
+      cachedMaxScroll = Math.max(
+        1,
+        document.documentElement.scrollHeight - window.innerHeight
+      );
+    };
+
     const measure = () => {
       rafId = null;
       const y = window.scrollY;
       // Hysteresis eliminates flicker when hovering near the threshold
       setScrolled((prev) => (prev ? y > exitThreshold : y > enterThreshold));
-      const maxScroll = Math.max(
-        1,
-        document.documentElement.scrollHeight - window.innerHeight
-      );
-      setProgress(Math.min(1, Math.max(0, y / maxScroll)));
+      // Direct GPU transform update — ZERO React re-renders while scrolling!
+      const bar = progressBarRef.current;
+      if (bar) {
+        const p = Math.min(1, Math.max(0, y / cachedMaxScroll));
+        bar.style.transform = `scaleX(${p.toFixed(4)})`;
+      }
     };
     const onScroll = () => {
       if (rafId !== null) return;
       rafId = window.requestAnimationFrame(measure);
     };
+    const onResize = () => {
+      refreshMaxScroll();
+      onScroll();
+    };
+
     measure();
+    const ro = new ResizeObserver(refreshMaxScroll);
+    ro.observe(document.documentElement);
     window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onScroll, { passive: true });
+    window.addEventListener("resize", onResize, { passive: true });
     return () => {
       if (rafId !== null) window.cancelAnimationFrame(rafId);
+      ro.disconnect();
       window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", onScroll);
+      window.removeEventListener("resize", onResize);
     };
-  }, [enterThreshold, exitThreshold]);
+  }, [progressBarRef, enterThreshold, exitThreshold]);
 
-  return { scrolled, progress };
+  return scrolled;
 }
 
 export function Header() {
@@ -78,7 +102,8 @@ export function Header() {
   const tGift = useTranslations("giftCard");
   const locale = useLocale();
   const pathname = usePathname() || "/";
-  const { scrolled, progress } = useScrollMetrics();
+  const progressBarRef = useRef<HTMLDivElement>(null);
+  const scrolled = useScrollMetrics(progressBarRef);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [ribbonDismissed, setRibbonDismissed] = useState(false);
   const [mounted, setMounted] = useState(false);
@@ -318,8 +343,9 @@ export function Header() {
           )}
         >
           <div
+            ref={progressBarRef}
             className="h-full w-full origin-left bg-bronze/80 will-change-transform"
-            style={{ transform: `scaleX(${progress.toFixed(4)})` }}
+            style={{ transform: "scaleX(0)" }}
           />
         </div>
       </header>

@@ -135,37 +135,65 @@ export function Garment360Spotlight({
     setLoupeActive(false);
   }, [item.slug]);
 
-  // Smooth inertial + quick-jump animation loop
+  // On-demand smooth inertial + quick-jump animation loop (0% CPU when idle!)
+  const startAnimRef = useRef<() => void>(() => {});
+
   useEffect(() => {
     let active = true;
-    const step = () => {
-      if (!active) return;
+    let lastTs = performance.now();
+
+    const step = (now: number) => {
+      if (!active) {
+        rafRef.current = null;
+        return;
+      }
+
+      const dt = Math.min(Math.max((now - lastTs) / 16.6667, 0.25), 2.5);
+      lastTs = now;
+      let keepRunning = false;
 
       if (targetAngleRef.current !== null) {
         const diff = targetAngleRef.current - angleRef.current;
-        if (Math.abs(diff) < 0.35) {
+        if (Math.abs(diff) < 0.35 || reducedMotion) {
           angleRef.current = targetAngleRef.current;
           targetAngleRef.current = null;
           setAngleDeg(angleRef.current);
         } else {
-          angleRef.current += diff * (reducedMotion ? 1 : 0.22);
+          const factor = 1 - Math.pow(0.78, dt);
+          angleRef.current += diff * factor;
           setAngleDeg(angleRef.current);
+          keepRunning = true;
         }
       } else if (!dragRef.current.active && Math.abs(velocityRef.current) > 0.04) {
-        angleRef.current += velocityRef.current;
-        velocityRef.current *= 0.92;
+        angleRef.current += velocityRef.current * dt;
+        velocityRef.current *= Math.pow(0.92, dt);
         setAngleDeg(angleRef.current);
+        keepRunning = Math.abs(velocityRef.current) > 0.04;
       } else {
         velocityRef.current = 0;
       }
 
-      rafRef.current = window.requestAnimationFrame(step);
+      if (keepRunning) {
+        rafRef.current = window.requestAnimationFrame(step);
+      } else {
+        rafRef.current = null;
+      }
     };
 
-    rafRef.current = window.requestAnimationFrame(step);
+    startAnimRef.current = () => {
+      if (active && rafRef.current === null) {
+        lastTs = performance.now();
+        rafRef.current = window.requestAnimationFrame(step);
+      }
+    };
+
     return () => {
       active = false;
-      if (rafRef.current !== null) window.cancelAnimationFrame(rafRef.current);
+      startAnimRef.current = () => {};
+      if (rafRef.current !== null) {
+        window.cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
     };
   }, [reducedMotion]);
 
@@ -179,6 +207,7 @@ export function Garment360Spotlight({
         setAngleDeg(angleRef.current);
       } else {
         targetAngleRef.current = angleRef.current + delta;
+        startAnimRef.current();
       }
     },
     [reducedMotion]
@@ -266,6 +295,9 @@ export function Garment360Spotlight({
     }
     dragRef.current.active = false;
     dragRef.current.pointerId = null;
+    if (Math.abs(velocityRef.current) > 0.04) {
+      startAnimRef.current();
+    }
   };
 
   const normDeg = normalizeAngle(angleDeg);

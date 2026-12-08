@@ -8,6 +8,15 @@ import {
 } from "@/components/campaign-provider";
 import { GallopingReindeerSleighSvg } from "@/components/motion/festive-artwork";
 import { festiveAudio } from "@/lib/festive-audio";
+import {
+  createGlowOrbSprite,
+  createHeartSprite,
+  createMapleLeafSprite,
+  createPetalSprite,
+  createSnowflakeSprite,
+  createStarSprite,
+  SpriteAtlasCache,
+} from "@/lib/canvas-sprite-atlas";
 
 interface ThemeTransitionStyle {
   backdrop: string;
@@ -230,62 +239,6 @@ interface MorphParticle {
   maxLife?: number;
 }
 
-function drawPetal(ctx: CanvasRenderingContext2D, r: number) {
-  ctx.beginPath();
-  ctx.moveTo(0, -r);
-  ctx.bezierCurveTo(r * 0.9, -r * 0.5, r * 0.75, r * 0.7, 0, r);
-  ctx.bezierCurveTo(-r * 0.75, r * 0.7, -r * 0.9, -r * 0.5, 0, -r);
-  ctx.fill();
-}
-
-function drawStar(ctx: CanvasRenderingContext2D, r: number) {
-  ctx.beginPath();
-  for (let i = 0; i < 10; i++) {
-    const rad = i % 2 === 0 ? r : r * 0.42;
-    const ang = -Math.PI / 2 + (i * Math.PI) / 5;
-    if (i === 0) ctx.moveTo(Math.cos(ang) * rad, Math.sin(ang) * rad);
-    else ctx.lineTo(Math.cos(ang) * rad, Math.sin(ang) * rad);
-  }
-  ctx.closePath();
-  ctx.fill();
-}
-
-function drawHeart(ctx: CanvasRenderingContext2D, r: number) {
-  ctx.beginPath();
-  ctx.moveTo(0, r * 0.35);
-  ctx.bezierCurveTo(-r, -r * 0.35, -r * 0.65, -r * 1.1, 0, -r * 0.45);
-  ctx.bezierCurveTo(r * 0.65, -r * 1.1, r, -r * 0.35, 0, r * 0.35);
-  ctx.fill();
-}
-
-function drawLeaf(ctx: CanvasRenderingContext2D, r: number) {
-  ctx.beginPath();
-  ctx.moveTo(0, -r * 1.15);
-  ctx.lineTo(r * 0.3, -r * 0.45);
-  ctx.lineTo(r * 0.95, -r * 0.6);
-  ctx.lineTo(r * 0.5, -r * 0.05);
-  ctx.lineTo(r * 1.0, r * 0.45);
-  ctx.lineTo(r * 0.28, r * 0.4);
-  ctx.lineTo(0, r * 1.05);
-  ctx.lineTo(-r * 0.28, r * 0.4);
-  ctx.lineTo(-r * 1.0, r * 0.45);
-  ctx.lineTo(-r * 0.5, -r * 0.05);
-  ctx.lineTo(-r * 0.95, -r * 0.6);
-  ctx.lineTo(-r * 0.3, -r * 0.45);
-  ctx.closePath();
-  ctx.fill();
-}
-
-function drawFlake(ctx: CanvasRenderingContext2D, r: number) {
-  ctx.beginPath();
-  for (let i = 0; i < 6; i++) {
-    const a = (i * Math.PI) / 3;
-    ctx.moveTo(0, 0);
-    ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
-  }
-  ctx.stroke();
-}
-
 /**
  * Full-screen destination-themed cinematic morph overlay when Admin switches active
  * campaign theme live (zero page reload for connected shoppers!).
@@ -326,16 +279,26 @@ export function CampaignTransitionOverlay() {
     }
   }, [transition]);
 
-  // 60fps Destination-Themed Particle & Fireworks Swirl Canvas
+  // 60/144fps GPU-Sprite-Blitted Destination-Themed Particle & Fireworks Canvas (ZERO shadowBlur!)
   useEffect(() => {
     if (!transition) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const ctx = canvas.getContext("2d");
+    const ctx = canvas.getContext("2d", { alpha: true }) || canvas.getContext("2d");
     if (!ctx) return;
 
+    const atlas = new SpriteAtlasCache();
+    const getMorphSprite = (shape: MorphParticle["shape"], color: string) => {
+      if (shape === "petal") return atlas.getOrCreate(`p:${color}`, () => createPetalSprite(color));
+      if (shape === "flake") return atlas.getOrCreate(`f:${color}`, () => createSnowflakeSprite(color, true));
+      if (shape === "star") return atlas.getOrCreate(`s:${color}`, () => createStarSprite(color));
+      if (shape === "heart") return atlas.getOrCreate(`h:${color}`, () => createHeartSprite(color));
+      if (shape === "leaf") return atlas.getOrCreate(`l:${color}`, () => createMapleLeafSprite(color));
+      return atlas.getOrCreate(`o:${color}`, () => createGlowOrbSprite(color, 20, true));
+    };
+
     const style = TRANSITION_STYLES[transition.toTheme];
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
     const w = window.innerWidth;
     const h = window.innerHeight;
     canvas.width = Math.floor(w * dpr);
@@ -499,19 +462,23 @@ export function CampaignTransitionOverlay() {
     }
 
     let rafId = 0;
-    const render = () => {
+    let lastTs = performance.now();
+    const render = (now: number) => {
+      const dt = Math.min(Math.max((now - lastTs) / 16.6667, 0.25), 2.5);
+      lastTs = now;
       ctx.clearRect(0, 0, w, h);
       for (let i = particles.length - 1; i >= 0; i--) {
         const p = particles[i];
-        p.x += p.vx;
-        p.y += p.vy;
-        p.rot += p.spin;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.rot += p.spin * dt;
 
         if (p.maxLife !== undefined && p.life !== undefined) {
-          p.life += 1;
-          p.vy += 0.045;
-          p.vx *= 0.98;
-          p.vy *= 0.98;
+          p.life += dt;
+          p.vy += 0.045 * dt;
+          const drag = Math.pow(0.98, dt);
+          p.vx *= drag;
+          p.vy *= drag;
           p.alpha = Math.max(0, 1 - p.life / p.maxLife);
           if (p.life >= p.maxLife) {
             particles.splice(i, 1);
@@ -524,37 +491,21 @@ export function CampaignTransitionOverlay() {
           if (p.y < -30) p.y = h + 24;
         }
 
-        ctx.save();
-        ctx.translate(p.x, p.y);
-        ctx.rotate(p.rot);
+        const sp = getMorphSprite(p.shape, p.color);
+        const drawSize = p.shape === "spark" ? p.size * 5.2 : p.size * 2.8;
+        const half = drawSize * 0.5;
         ctx.globalAlpha = p.alpha;
-        ctx.fillStyle = p.color;
-        ctx.strokeStyle = p.color;
-
-        if (p.shape === "petal") {
-          drawPetal(ctx, p.size);
-        } else if (p.shape === "flake") {
-          ctx.lineWidth = 1.4;
-          ctx.shadowColor = "rgba(255,255,255,0.65)";
-          ctx.shadowBlur = 5;
-          drawFlake(ctx, p.size);
-        } else if (p.shape === "star") {
-          ctx.shadowColor = "rgba(255,224,102,0.65)";
-          ctx.shadowBlur = 8;
-          drawStar(ctx, p.size);
-        } else if (p.shape === "heart") {
-          drawHeart(ctx, p.size);
-        } else if (p.shape === "leaf") {
-          drawLeaf(ctx, p.size);
+        if (p.shape === "spark") {
+          ctx.drawImage(sp.canvas, p.x - half, p.y - half, drawSize, drawSize);
         } else {
-          ctx.shadowColor = p.color;
-          ctx.shadowBlur = 9;
-          ctx.beginPath();
-          ctx.arc(0, 0, p.size, 0, Math.PI * 2);
-          ctx.fill();
+          const cos = Math.cos(p.rot);
+          const sin = Math.sin(p.rot);
+          ctx.setTransform(dpr * cos, dpr * sin, -dpr * sin, dpr * cos, dpr * p.x, dpr * p.y);
+          ctx.drawImage(sp.canvas, -half, -half, drawSize, drawSize);
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         }
-        ctx.restore();
       }
+      ctx.globalAlpha = 1;
       rafId = window.requestAnimationFrame(render);
     };
     rafId = window.requestAnimationFrame(render);
@@ -562,6 +513,7 @@ export function CampaignTransitionOverlay() {
     return () => {
       window.cancelAnimationFrame(rafId);
       fwTimers.forEach((t) => window.clearTimeout(t));
+      atlas.clear();
     };
   }, [transition?.id, transition?.toTheme]);
 

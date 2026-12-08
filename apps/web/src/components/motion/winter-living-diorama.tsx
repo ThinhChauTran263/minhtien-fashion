@@ -35,25 +35,44 @@ export function WinterLivingDiorama({ theme }: { theme: CampaignThemeKey }) {
       return;
     }
 
-    const startTime = performance.now();
+    let visibleElapsed = 0;
+    let lastTs = performance.now();
     let rafId = 0;
     let lastEmit = 0;
 
     const tick = (now: number) => {
-      const elapsed = now - startTime;
-      const next = clamp01(0.06 + (elapsed / ACCUMULATION_DURATION_MS) * 0.94);
-      // Throttle React state updates to ~15fps while SVG/CSS transitions interpolate seamlessly at 60fps
-      if (now - lastEmit > 66 || next >= 1) {
+      if (document.hidden) {
+        rafId = 0;
+        return;
+      }
+      visibleElapsed += Math.min(now - lastTs, 150);
+      lastTs = now;
+      const next = clamp01(0.06 + (visibleElapsed / ACCUMULATION_DURATION_MS) * 0.94);
+      // Throttle React state updates to ~12fps while SVG interpolates cleanly
+      if (now - lastEmit > 82 || next >= 1) {
         lastEmit = now;
         setProgress(next);
       }
       if (next < 1) {
         rafId = window.requestAnimationFrame(tick);
+      } else {
+        rafId = 0;
       }
     };
 
+    const onVisibility = () => {
+      if (!document.hidden && !rafId && visibleElapsed < ACCUMULATION_DURATION_MS) {
+        lastTs = performance.now();
+        rafId = window.requestAnimationFrame(tick);
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+
     rafId = window.requestAnimationFrame(tick);
-    return () => window.cancelAnimationFrame(rafId);
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
   }, [theme]);
 
   // Progressive snow accumulation stages
@@ -100,11 +119,12 @@ export function WinterLivingDiorama({ theme }: { theme: CampaignThemeKey }) {
         aria-hidden="true"
         data-testid="winter-living-diorama"
         data-snow-progress={progress.toFixed(2)}
+        style={{ contain: "layout style paint" }}
         className="pointer-events-none fixed bottom-0 right-[240px] z-[42] hidden select-none lg:block xl:right-[285px]"
       >
         <svg
           viewBox="0 0 248 136"
-          className="h-[116px] w-[212px] drop-shadow-[0_6px_18px_rgba(6,14,26,0.45)] xl:h-[126px] xl:w-[232px]"
+          className="h-[116px] w-[212px] xl:h-[126px] xl:w-[232px]"
         >
           <defs>
             {/* Wood & Roof Gradients */}

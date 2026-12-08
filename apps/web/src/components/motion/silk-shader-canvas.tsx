@@ -218,11 +218,15 @@ export function SilkShaderCanvas({ className, intensity = 1 }: SilkShaderCanvasP
 
     let width = 1;
     let height = 1;
+    let cachedRect = container.getBoundingClientRect();
+    let rectDirty = false;
     const resize = () => {
-      const rect = container.getBoundingClientRect();
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      width = Math.max(1, Math.floor(rect.width * dpr));
-      height = Math.max(1, Math.floor(rect.height * dpr));
+      cachedRect = container.getBoundingClientRect();
+      rectDirty = false;
+      // Soft satin folds are low-frequency gradients: 0.85x scale upscales smoothly via GPU bilinear filter (~5x less fragment shader cost!)
+      const dpr = Math.min(window.devicePixelRatio || 1, 0.85);
+      width = Math.max(1, Math.floor(cachedRect.width * dpr));
+      height = Math.max(1, Math.floor(cachedRect.height * dpr));
       if (canvas.width !== width || canvas.height !== height) {
         canvas.width = width;
         canvas.height = height;
@@ -231,18 +235,27 @@ export function SilkShaderCanvas({ className, intensity = 1 }: SilkShaderCanvasP
     };
     resize();
 
+    const markRectDirty = () => {
+      rectDirty = true;
+    };
+    window.addEventListener("scroll", markRectDirty, { passive: true });
+
     const resizeObserver = new ResizeObserver(resize);
     resizeObserver.observe(container);
 
     const targetPointer = { x: 0.5, y: 0.5 };
     const currentPointer = { x: 0.5, y: 0.5 };
+    let isInView = true;
 
     const handlePointerMove = (e: PointerEvent) => {
-      if (e.pointerType === "touch") return;
-      const rect = container.getBoundingClientRect();
-      if (rect.width <= 0 || rect.height <= 0) return;
-      targetPointer.x = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
-      targetPointer.y = Math.min(1, Math.max(0, 1 - (e.clientY - rect.top) / rect.height));
+      if (e.pointerType === "touch" || !isInView) return;
+      if (rectDirty) {
+        cachedRect = container.getBoundingClientRect();
+        rectDirty = false;
+      }
+      if (cachedRect.width <= 0 || cachedRect.height <= 0) return;
+      targetPointer.x = Math.min(1, Math.max(0, (e.clientX - cachedRect.left) / cachedRect.width));
+      targetPointer.y = Math.min(1, Math.max(0, 1 - (e.clientY - cachedRect.top) / cachedRect.height));
     };
 
     const canTrackPointer = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
@@ -250,10 +263,10 @@ export function SilkShaderCanvas({ className, intensity = 1 }: SilkShaderCanvasP
       window.addEventListener("pointermove", handlePointerMove, { passive: true });
     }
 
-    let isInView = true;
     let isTabVisible = !document.hidden;
     let rafId = 0;
     let startTime = performance.now();
+    let lastFrameTs = startTime;
     let elapsedOffset = 0;
 
     const renderFrame = (now: number) => {
@@ -262,8 +275,11 @@ export function SilkShaderCanvas({ className, intensity = 1 }: SilkShaderCanvasP
         return;
       }
 
-      currentPointer.x += (targetPointer.x - currentPointer.x) * 0.05;
-      currentPointer.y += (targetPointer.y - currentPointer.y) * 0.05;
+      const dt = Math.min(Math.max((now - lastFrameTs) / 16.6667, 0.25), 2.5);
+      lastFrameTs = now;
+      const lerpFactor = 1 - Math.pow(0.95, dt);
+      currentPointer.x += (targetPointer.x - currentPointer.x) * lerpFactor;
+      currentPointer.y += (targetPointer.y - currentPointer.y) * lerpFactor;
 
       const t = (now - startTime + elapsedOffset) * 0.001;
       gl.useProgram(program);
@@ -281,6 +297,7 @@ export function SilkShaderCanvas({ className, intensity = 1 }: SilkShaderCanvasP
     const startLoop = () => {
       if (!rafId && isInView && isTabVisible && !motionQuery.matches) {
         startTime = performance.now();
+        lastFrameTs = startTime;
         rafId = requestAnimationFrame(renderFrame);
       }
     };
@@ -334,6 +351,7 @@ export function SilkShaderCanvas({ className, intensity = 1 }: SilkShaderCanvasP
       stopLoop();
       resizeObserver.disconnect();
       intersectionObserver.disconnect();
+      window.removeEventListener("scroll", markRectDirty);
       document.removeEventListener("visibilitychange", onVisibilityChange);
       motionQuery.removeEventListener("change", onMotionChange);
       if (canTrackPointer) {

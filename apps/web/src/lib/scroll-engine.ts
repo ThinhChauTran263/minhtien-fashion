@@ -38,11 +38,34 @@ export function startScroll(): () => void {
 
   let rafId = 0;
   const loop = (time: number) => {
+    if (document.hidden) {
+      rafId = 0;
+      return;
+    }
     lenisInstance?.raf(time);
     subscribers.forEach((fn) => fn(time));
     rafId = requestAnimationFrame(loop);
   };
-  rafId = requestAnimationFrame(loop);
+
+  const startLoop = () => {
+    if (!rafId && !document.hidden) {
+      rafId = requestAnimationFrame(loop);
+    }
+  };
+
+  const onVisibility = () => {
+    if (document.hidden) {
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    } else {
+      startLoop();
+    }
+  };
+  document.addEventListener("visibilitychange", onVisibility);
+
+  startLoop();
 
   const onMotionChange = () => {
     if (reducedQuery.matches) {
@@ -55,7 +78,9 @@ export function startScroll(): () => void {
   reducedQuery.addEventListener("change", onMotionChange);
 
   const stop = () => {
-    cancelAnimationFrame(rafId);
+    if (rafId) cancelAnimationFrame(rafId);
+    rafId = 0;
+    document.removeEventListener("visibilitychange", onVisibility);
     reducedQuery.removeEventListener("change", onMotionChange);
     lenisInstance?.destroy();
     lenisInstance = null;
@@ -89,13 +114,39 @@ export function drive(
 ): () => void {
   if (!section) return () => {};
   let last = -1;
-  return onFrame(() => {
+  let hasMeasured = false;
+  let lastScrollY = -1;
+  let lastVh = -1;
+  let dirty = true;
+
+  const ro =
+    typeof ResizeObserver !== "undefined"
+      ? new ResizeObserver(() => {
+          dirty = true;
+        })
+      : null;
+  ro?.observe(section);
+
+  const unsub = onFrame(() => {
+    const sy = window.scrollY;
+    const vhNow = window.innerHeight;
+    // Skip forced getBoundingClientRect() layout reads completely when idle (0ms idle cost at 144Hz!)
+    if (hasMeasured && !dirty && sy === lastScrollY && vhNow === lastVh) return;
+    hasMeasured = true;
+    dirty = false;
+    lastScrollY = sy;
+    lastVh = vhNow;
     const { p, rect, vh } = pinProgress(section);
     if (rect.bottom < 0 || rect.top > vh) return;
     if (last !== -1 && Math.abs(p - last) < 0.00005) return;
     last = p;
     render(p, rect, vh);
   });
+
+  return () => {
+    unsub();
+    ro?.disconnect();
+  };
 }
 
 /**

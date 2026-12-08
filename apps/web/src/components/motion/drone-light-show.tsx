@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { CampaignThemeKey } from "@/components/campaign-provider";
+import { createGlowOrbSprite, SpriteAtlasCache, type SpriteBitmap } from "@/lib/canvas-sprite-atlas";
 
 interface DroneFormationSpec {
   lines: string[];
@@ -58,6 +59,8 @@ interface TargetPoint {
   isAccent: boolean;
 }
 
+const TRAIL_SLOTS = 5;
+
 interface DroneUnit {
   x: number;
   y: number;
@@ -66,9 +69,14 @@ interface DroneUnit {
   tx: number;
   ty: number;
   color: string;
+  sprite: SpriteBitmap;
   size: number;
   phase: number;
-  trail: Array<{ x: number; y: number }>;
+  // Zero-GC fixed ring buffer for motion trails
+  trailX: Float32Array;
+  trailY: Float32Array;
+  trailHead: number;
+  trailLen: number;
 }
 
 /**
@@ -83,7 +91,7 @@ function sampleFormationPoints(
 ): TargetPoint[] {
   const off = document.createElement("canvas");
   off.width = Math.max(320, Math.round(width));
-  off.height = Math.max(120, Math.round(height));
+  off.height = Math.max(100, Math.round(height));
   const octx = off.getContext("2d");
   if (!octx) return [];
 
@@ -111,20 +119,17 @@ function sampleFormationPoints(
   const imgData = octx.getImageData(0, 0, off.width, off.height).data;
   const raw: TargetPoint[] = [];
 
-  // Adaptive sampling stride to produce ~220-320 razor-sharp drone dots
   const step = Math.max(3, Math.round(fontSize / 11));
   for (let y = 2; y < off.height - 2; y += step) {
     for (let x = 2; x < off.width - 2; x += step) {
       const alpha = imgData[(y * off.width + x) * 4 + 3];
       if (alpha > 135) {
-        // Accentuate top diacritics & stroke highlights for luminous contrast
         const isAccent = y < centerY - fontSize * 0.65 || (x + y) % 19 === 0;
         raw.push({ x, y, isAccent });
       }
     }
   }
 
-  // Subsample uniformly if denser than budget
   let points = raw;
   if (raw.length > maxDrones - 24) {
     const budget = maxDrones - 24;
@@ -135,41 +140,39 @@ function sampleFormationPoints(
     }
   }
 
-  // Add signature decorative drone crown / flanking constellation above the lettering
   const cx = off.width / 2;
-  const topY = Math.max(18, centerY - (isSingleLine ? fontSize * 0.92 : fontSize * 1.42));
+  const topY = Math.max(15, centerY - (isSingleLine ? fontSize * 0.92 : fontSize * 1.42));
   if (spec.crown === "star") {
     for (let i = 0; i < 10; i++) {
       const ang = -Math.PI / 2 + (i * Math.PI) / 5;
-      const rad = i % 2 === 0 ? 14 : 6;
+      const rad = i % 2 === 0 ? 13 : 5.5;
       points.push({ x: cx + Math.cos(ang) * rad, y: topY + Math.sin(ang) * rad, isAccent: true });
     }
     points.push({ x: cx, y: topY, isAccent: true });
   } else if (spec.crown === "diamond") {
     const pts = [
-      [0, -13],
-      [9, -6],
-      [15, 0],
-      [9, 6],
-      [0, 13],
-      [-9, 6],
-      [-15, 0],
-      [-9, -6],
-      [-34, 0],
-      [-26, 0],
-      [26, 0],
-      [34, 0],
+      [0, -12],
+      [8, -5.5],
+      [14, 0],
+      [8, 5.5],
+      [0, 12],
+      [-8, 5.5],
+      [-14, 0],
+      [-8, -5.5],
+      [-32, 0],
+      [-24, 0],
+      [24, 0],
+      [32, 0],
     ];
     for (const [dx, dy] of pts) {
       points.push({ x: cx + dx, y: topY + dy, isAccent: true });
     }
   } else if (spec.crown === "blossom") {
-    // 5-petal golden Hoa Mai blossom crest hovering above "CHÚC MỪNG NĂM MỚI"
     points.push({ x: cx, y: topY, isAccent: true });
     for (let p = 0; p < 5; p++) {
       const a = -Math.PI / 2 + (p * Math.PI * 2) / 5;
-      points.push({ x: cx + Math.cos(a) * 11, y: topY + Math.sin(a) * 11, isAccent: false });
-      points.push({ x: cx + Math.cos(a + 0.28) * 8, y: topY + Math.sin(a + 0.28) * 8, isAccent: true });
+      points.push({ x: cx + Math.cos(a) * 10, y: topY + Math.sin(a) * 10, isAccent: false });
+      points.push({ x: cx + Math.cos(a + 0.28) * 7.5, y: topY + Math.sin(a + 0.28) * 7.5, isAccent: true });
     }
   }
 
@@ -177,12 +180,15 @@ function sampleFormationPoints(
 }
 
 /**
- * Synchronized LED Drone Swarm Light Show floating in the upper hero sky for
- * Tết Nguyên Đán (CHÚC MỪNG NĂM MỚI -> HAPPY NEW YEAR -> MINH TIẾN) & April 30th.
- * Automatically fades out cleanly when scrolling below the Hero so shopping remains spotless.
+ * High-Performance Synchronized LED Drone Swarm Light Show.
+ * - Uses pre-baked HiDPI GPU glow-orb sprites (1 drawImage per drone instead of 3 arc() paths).
+ * - Uses fixed Float32Array ring-buffers for flight trails (zero per-frame GC allocation).
+ * - True delta-time physics (identical fluid motion across 60Hz, 120Hz, 144Hz, 240Hz displays).
+ * - Completely pauses rAF when scrolled past Hero or tab is hidden (0% background CPU/GPU).
  */
 export function DroneLightShow({ theme }: { theme: CampaignThemeKey }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const scrolledHiddenRef = useRef(false);
   const [hiddenOnScroll, setHiddenOnScroll] = useState(false);
   const [activeFormationIdx, setActiveFormationIdx] = useState(0);
 
@@ -193,26 +199,20 @@ export function DroneLightShow({ theme }: { theme: CampaignThemeKey }) {
         ? REUNIFICATION_FORMATIONS
         : null;
 
-  // Fade away smoothly when scrolling down past the Hero sky
-  useEffect(() => {
-    const onScroll = () => {
-      setHiddenOnScroll(window.scrollY > 240);
-    };
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
-
   useEffect(() => {
     if (!formations || typeof window === "undefined") return;
     if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
 
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const ctx = canvas.getContext("2d");
+    const ctx = canvas.getContext("2d", { alpha: true }) || canvas.getContext("2d");
     if (!ctx) return;
 
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const atlas = new SpriteAtlasCache();
+    const getDroneSprite = (color: string) =>
+      atlas.getOrCreate(`drone:${color}`, () => createGlowOrbSprite(color, 18, true));
+
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
     let width = Math.min(window.innerWidth - 24, 720);
     let height = window.innerWidth < 640 ? 92 : 112;
 
@@ -230,15 +230,7 @@ export function DroneLightShow({ theme }: { theme: CampaignThemeKey }) {
     const maxDrones = window.innerWidth < 640 ? 200 : 320;
     let sampledSets = formations.map((f) => sampleFormationPoints(f, width, height, maxDrones));
 
-    // Re-sample crisply if viewport resizes
-    const onResize = () => {
-      setupSize();
-      sampledSets = formations.map((f) => sampleFormationPoints(f, width, height, maxDrones));
-      assignFormation(formationIdx, false);
-    };
-    window.addEventListener("resize", onResize);
-
-    // Initialize drone swarm scattered gracefully across upper sky
+    const initialSprite = getDroneSprite(formations[0].primaryColor);
     const drones: DroneUnit[] = Array.from({ length: maxDrones }, (_, i) => ({
       x: width * (0.1 + Math.random() * 0.8),
       y: height * (0.05 + Math.random() * 0.9),
@@ -247,9 +239,13 @@ export function DroneLightShow({ theme }: { theme: CampaignThemeKey }) {
       tx: width / 2,
       ty: height / 2,
       color: formations[0].primaryColor,
+      sprite: initialSprite,
       size: 1.55 + (i % 3) * 0.35,
       phase: Math.random() * Math.PI * 2,
-      trail: [],
+      trailX: new Float32Array(TRAIL_SLOTS),
+      trailY: new Float32Array(TRAIL_SLOTS),
+      trailHead: 0,
+      trailLen: 0,
     }));
 
     let formationIdx = 0;
@@ -260,6 +256,10 @@ export function DroneLightShow({ theme }: { theme: CampaignThemeKey }) {
       if (!pts.length) return;
       setActiveFormationIdx(idx);
 
+      const primarySp = getDroneSprite(spec.primaryColor);
+      const accentSp = getDroneSprite(spec.accentColor);
+      const ambientSp = getDroneSprite("#FFF6D6");
+
       for (let i = 0; i < drones.length; i++) {
         const d = drones[i];
         if (i < pts.length) {
@@ -267,18 +267,18 @@ export function DroneLightShow({ theme }: { theme: CampaignThemeKey }) {
           d.tx = tp.x;
           d.ty = tp.y;
           d.color = tp.isAccent ? spec.accentColor : spec.primaryColor;
+          d.sprite = tp.isAccent ? accentSp : primarySp;
         } else {
-          // Surplus drones form twinkling ambient sky constellation orbiting the text
           const angle = ((i - pts.length) / Math.max(1, drones.length - pts.length)) * Math.PI * 2;
           d.tx = width / 2 + Math.cos(angle) * (width * 0.44);
           d.ty = height / 2 + Math.sin(angle) * (height * 0.38);
           d.color = i % 2 === 0 ? spec.accentColor : "#FFF6D6";
+          d.sprite = i % 2 === 0 ? accentSp : ambientSp;
         }
         if (withSwirlImpulse) {
           const dx = d.x - width / 2;
           const dy = d.y - height / 2;
           const dist = Math.hypot(dx, dy) || 1;
-          // Graceful tangential swarm swirl when changing letters!
           d.vx += (-dy / dist) * 2.4 + (Math.random() - 0.5) * 1.6;
           d.vy += (dx / dist) * 1.4 - 0.8 + (Math.random() - 0.5) * 1.2;
         }
@@ -287,87 +287,134 @@ export function DroneLightShow({ theme }: { theme: CampaignThemeKey }) {
 
     assignFormation(0, false);
 
-    // Cycle every 6.8 seconds: CHÚC MỪNG NĂM MỚI -> HAPPY NEW YEAR -> MINH TIẾN -> repeat
-    const cycleTimer = window.setInterval(() => {
-      formationIdx = (formationIdx + 1) % formations.length;
-      assignFormation(formationIdx, true);
-    }, 6800);
-
     let rafId = 0;
+    let lastTs = performance.now();
     let tick = 0;
 
-    const render = () => {
-      tick += 0.045;
+    const isPaused = () => document.hidden || scrolledHiddenRef.current;
+
+    const render = (now: number) => {
+      if (isPaused()) {
+        rafId = 0;
+        return;
+      }
+
+      const dt = Math.min(Math.max((now - lastTs) / 16.6667, 0.25), 2.2);
+      lastTs = now;
+      tick += 0.045 * dt;
+      const damp = Math.pow(0.82, dt);
+
       ctx.clearRect(0, 0, width, height);
 
+      // Step 1: Update spring physics + draw moving flight trails first (separates stroke pipeline from texture batch!)
+      let hasMovingTrails = false;
+      ctx.lineWidth = 1.1;
       for (let i = 0; i < drones.length; i++) {
         const d = drones[i];
-        // Subtle authentic quadcopter hover drift
         const hoverX = Math.sin(tick * 1.1 + d.phase) * 0.7;
         const hoverY = Math.cos(tick * 1.35 + d.phase * 1.3) * 0.7;
 
-        const ax = (d.tx + hoverX - d.x) * 0.072;
-        const ay = (d.ty + hoverY - d.y) * 0.072;
-        d.vx = (d.vx + ax) * 0.82;
-        d.vy = (d.vy + ay) * 0.82;
-        d.x += d.vx;
-        d.y += d.vy;
+        d.vx = (d.vx + (d.tx + hoverX - d.x) * 0.072 * dt) * damp;
+        d.vy = (d.vy + (d.ty + hoverY - d.y) * 0.072 * dt) * damp;
+        d.x += d.vx * dt;
+        d.y += d.vy * dt;
 
-        const speed = Math.hypot(d.vx, d.vy);
-        if (speed > 0.75) {
-          d.trail.push({ x: d.x, y: d.y });
-          if (d.trail.length > 5) d.trail.shift();
-        } else if (d.trail.length > 0) {
-          d.trail.shift();
+        const speedSq = d.vx * d.vx + d.vy * d.vy;
+        if (speedSq > 0.56) {
+          d.trailHead = (d.trailHead + 1) % TRAIL_SLOTS;
+          d.trailX[d.trailHead] = d.x;
+          d.trailY[d.trailHead] = d.y;
+          if (d.trailLen < TRAIL_SLOTS) d.trailLen++;
+        } else if (d.trailLen > 0) {
+          d.trailLen--;
         }
 
-        // Subtle luminous flight trail while drones fly to new formation
-        if (d.trail.length > 1) {
+        if (d.trailLen > 1) {
+          if (!hasMovingTrails) {
+            ctx.globalAlpha = 0.24;
+            hasMovingTrails = true;
+          }
           ctx.beginPath();
-          ctx.moveTo(d.trail[0].x, d.trail[0].y);
-          for (let j = 1; j < d.trail.length; j++) {
-            ctx.lineTo(d.trail[j].x, d.trail[j].y);
+          const startIdx = (d.trailHead - d.trailLen + 1 + TRAIL_SLOTS) % TRAIL_SLOTS;
+          ctx.moveTo(d.trailX[startIdx], d.trailY[startIdx]);
+          for (let j = 1; j < d.trailLen; j++) {
+            const idx = (startIdx + j) % TRAIL_SLOTS;
+            ctx.lineTo(d.trailX[idx], d.trailY[idx]);
           }
           ctx.strokeStyle = d.color;
-          ctx.globalAlpha = 0.24;
-          ctx.lineWidth = 1.1;
           ctx.stroke();
         }
+      }
 
-        // LED twinkle
+      // Step 2: Single uninterrupted GPU texture-blit batch for all 320 glowing LED drones!
+      for (let i = 0; i < drones.length; i++) {
+        const d = drones[i];
         const twinkle = 0.76 + 0.24 * Math.sin(tick * 2.4 + d.phase);
-
-        // Warm outer LED halo
-        ctx.globalAlpha = 0.28 * twinkle;
-        ctx.fillStyle = d.color;
-        ctx.beginPath();
-        ctx.arc(d.x, d.y, d.size * 2.8, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Colored LED body
-        ctx.globalAlpha = 0.92 * twinkle;
-        ctx.fillStyle = d.color;
-        ctx.beginPath();
-        ctx.arc(d.x, d.y, d.size, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Bright white-hot LED core
-        ctx.globalAlpha = 0.95 * twinkle;
-        ctx.fillStyle = "#FFFDF5";
-        ctx.beginPath();
-        ctx.arc(d.x, d.y, Math.max(0.75, d.size * 0.45), 0, Math.PI * 2);
-        ctx.fill();
+        const drawDia = d.size * 5.6;
+        const half = drawDia * 0.5;
+        ctx.globalAlpha = twinkle;
+        ctx.drawImage(d.sprite.canvas, d.x - half, d.y - half, drawDia, drawDia);
       }
       ctx.globalAlpha = 1;
       rafId = window.requestAnimationFrame(render);
     };
 
-    rafId = window.requestAnimationFrame(render);
+    const startLoop = () => {
+      if (!rafId && !isPaused()) {
+        lastTs = performance.now();
+        rafId = window.requestAnimationFrame(render);
+      }
+    };
+
+    const stopLoop = () => {
+      if (rafId) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
+
+    const onScroll = () => {
+      const nextHidden = window.scrollY > 250;
+      if (nextHidden !== scrolledHiddenRef.current) {
+        scrolledHiddenRef.current = nextHidden;
+        setHiddenOnScroll(nextHidden);
+        if (nextHidden) stopLoop();
+        else startLoop();
+      }
+    };
+    onScroll();
+
+    const onVisibility = () => {
+      if (isPaused()) stopLoop();
+      else startLoop();
+    };
+
+    const onResize = () => {
+      setupSize();
+      sampledSets = formations.map((f) => sampleFormationPoints(f, width, height, maxDrones));
+      assignFormation(formationIdx, false);
+    };
+
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onResize);
+    document.addEventListener("visibilitychange", onVisibility);
+
+    // Cycle every 6.8 seconds only when visible at top of Hero!
+    const cycleTimer = window.setInterval(() => {
+      if (isPaused()) return;
+      formationIdx = (formationIdx + 1) % formations.length;
+      assignFormation(formationIdx, true);
+    }, 6800);
+
+    startLoop();
 
     return () => {
-      window.cancelAnimationFrame(rafId);
+      stopLoop();
       window.clearInterval(cycleTimer);
+      window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onResize);
+      document.removeEventListener("visibilitychange", onVisibility);
+      atlas.clear();
     };
   }, [theme]);
 
@@ -381,11 +428,11 @@ export function DroneLightShow({ theme }: { theme: CampaignThemeKey }) {
       data-drone-theme={theme}
       data-drone-formation={activeText}
       aria-hidden="true"
+      style={{ contain: "layout style paint" }}
       className={`pointer-events-none fixed inset-x-0 top-[64px] z-[42] flex justify-center px-3 transition-opacity duration-500 sm:top-[68px] md:top-[72px] ${
         hiddenOnScroll ? "opacity-0" : "opacity-100"
       }`}
     >
-      {/* Subtle dark-night radial halo behind drones so luminous LED letters pop crisply */}
       <div
         className="relative flex items-center justify-center rounded-full px-4 py-1"
         style={{

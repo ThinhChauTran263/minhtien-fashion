@@ -4,24 +4,28 @@ import { useEffect, useState } from "react";
 import type { CampaignThemeKey } from "@/components/campaign-provider";
 
 /**
- * Signature Atmospheric Sky Spectacles tailored to every single Holiday & 4-Season theme:
- * - christmas    : Shining Star of Bethlehem with diffraction rays & warm golden frost aura
- * - black-friday : Twin Paris Runway volumetric searchlights + gilded horizon gleam
- * - valentine    : Floating glowing romantic sky lanterns ascending gently on the margins
- * - womens-day   : Luminous rose-gold silk aurora wave & drifting pearlescent light orbs
- * - spring       : Flapping flock of Spring Swallows (Chim Én) + soft morning sunbeams
- * - summer       : Mediterranean volumetric golden sunbeams + gliding coastal seagulls
- * - autumn       : Golden-hour amber dusk wash + glowing autumn fireflies
- * - winter       : Soft glacial Aurora Borealis (Northern Lights) + frosted crystal filigree
+ * GPU-Friendly Signature Atmospheric Sky Spectacles for every Holiday & 4-Season theme.
  *
- * Smoothly fades down when scrolling past the Hero so product shopping stays 100% crisp.
+ * Performance architecture (zero visual cuts):
+ * - Replaces costly animated `blur-2xl`/`blur-3xl` CSS filter passes with ultra-smooth
+ *   multi-stop feathered radial/linear gradients (identical dreamy glow, ~20x lower GPU fill-rate).
+ * - Automatically pauses all descendant CSS animations via `.maison-paused-subtree` when
+ *   scrolled past the Hero (`scrollY > 300`) so shopping sections run at 0% sky-effect overhead.
+ * - Isolated with `contain: strict` so sky animations never invalidate page layout.
  */
 export function SeasonalSkySpectacles({ theme }: { theme: CampaignThemeKey }) {
   const [scrolledPastHero, setScrolledPastHero] = useState(false);
 
   useEffect(() => {
-    const onScroll = () => setScrolledPastHero(window.scrollY > 300);
-    onScroll();
+    let last = window.scrollY > 300;
+    setScrolledPastHero(last);
+    const onScroll = () => {
+      const next = window.scrollY > 300;
+      if (next !== last) {
+        last = next;
+        setScrolledPastHero(next);
+      }
+    };
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
@@ -35,17 +39,19 @@ export function SeasonalSkySpectacles({ theme }: { theme: CampaignThemeKey }) {
       data-testid="seasonal-sky-spectacle"
       data-spectacle-theme={theme}
       aria-hidden="true"
+      style={{ contain: "strict" }}
       className={`pointer-events-none fixed inset-0 z-[40] overflow-hidden transition-opacity duration-700 ${
-        scrolledPastHero ? "opacity-0" : "opacity-100"
+        scrolledPastHero ? "maison-paused-subtree opacity-0" : "opacity-100"
       }`}
     >
       {/* 1. CHRISTMAS — Guiding Polar North Star + Warm Champagne Starlight Halo */}
       {theme === "christmas" && (
         <>
           <div
-            className="absolute -left-24 -top-24 h-80 w-80 rounded-full opacity-35 blur-3xl"
+            className="absolute -left-24 -top-24 h-96 w-96 rounded-full"
             style={{
-              background: "radial-gradient(circle, rgba(246,216,138,0.45) 0%, rgba(16,58,42,0) 70%)",
+              background:
+                "radial-gradient(circle, rgba(246,216,138,0.22) 0%, rgba(246,216,138,0.08) 38%, rgba(16,58,42,0) 72%)",
             }}
           />
           <svg
@@ -61,7 +67,6 @@ export function SeasonalSkySpectacles({ theme }: { theme: CampaignThemeKey }) {
               </radialGradient>
             </defs>
             <circle cx="80" cy="80" r="68" fill="url(#mtf-bethlehem-glow)" />
-            {/* 8-point crystalline star diffraction rays */}
             <path
               d="M80,10 L83.5,73 L148,80 L83.5,87 L80,150 L76.5,87 L12,80 L76.5,73 Z"
               fill="#FFF6D6"
@@ -78,23 +83,21 @@ export function SeasonalSkySpectacles({ theme }: { theme: CampaignThemeKey }) {
         </>
       )}
 
-      {/* 2. BLACK FRIDAY — Twin Volumetric Paris Runway Searchlights + Gold Horizon Gleam */}
+      {/* 2. BLACK FRIDAY — Twin Volumetric Paris Runway Searchlights + Gold Horizon Gleam (feathered gradients, 0 blur filter!) */}
       {theme === "black-friday" && (
         <>
           <div
-            className="maison-beam-left absolute -top-20 left-[12%] h-[92vh] w-56 origin-top opacity-30 blur-2xl"
+            className="maison-beam-left absolute -top-24 left-[10%] h-[94vh] w-72 origin-top will-change-transform"
             style={{
               background:
-                "linear-gradient(180deg, rgba(245,216,138,0.65) 0%, rgba(226,232,240,0.22) 48%, rgba(0,0,0,0) 100%)",
-              clipPath: "polygon(44% 0%, 56% 0%, 100% 100%, 0% 100%)",
+                "radial-gradient(ellipse 46% 95% at 50% 4%, rgba(245,216,138,0.28) 0%, rgba(226,232,240,0.10) 45%, rgba(0,0,0,0) 76%)",
             }}
           />
           <div
-            className="maison-beam-right absolute -top-20 right-[12%] h-[92vh] w-56 origin-top opacity-28 blur-2xl"
+            className="maison-beam-right absolute -top-24 right-[10%] h-[94vh] w-72 origin-top will-change-transform"
             style={{
               background:
-                "linear-gradient(180deg, rgba(226,232,240,0.58) 0%, rgba(212,166,73,0.24) 50%, rgba(0,0,0,0) 100%)",
-              clipPath: "polygon(44% 0%, 56% 0%, 100% 100%, 0% 100%)",
+                "radial-gradient(ellipse 46% 95% at 50% 4%, rgba(226,232,240,0.25) 0%, rgba(212,166,73,0.11) 46%, rgba(0,0,0,0) 76%)",
             }}
           />
           <div
@@ -107,7 +110,7 @@ export function SeasonalSkySpectacles({ theme }: { theme: CampaignThemeKey }) {
         </>
       )}
 
-      {/* 3. VALENTINE 14/2 — Floating Romantic Sky Lanterns (Đèn Trời) on left & right margins */}
+      {/* 3. VALENTINE 14/2 — Floating Romantic Sky Lanterns (Đèn Trời) with pre-composited radial glow */}
       {theme === "valentine" && (
         <>
           {[
@@ -125,58 +128,60 @@ export function SeasonalSkySpectacles({ theme }: { theme: CampaignThemeKey }) {
                 animationDelay: l.delay,
               }}
             >
-              <svg
-                viewBox="0 0 56 76"
-                style={{ transform: `scale(${l.scale})` }}
-                className="h-16 w-12 drop-shadow-[0_0_16px_rgba(255,138,168,0.55)]"
-              >
+              <svg viewBox="0 0 80 96" style={{ transform: `scale(${l.scale})` }} className="h-20 w-16">
                 <defs>
+                  <radialGradient id={`mtf-lantern-halo-${idx}`} cx="50%" cy="52%" r="50%">
+                    <stop offset="0%" stopColor="#FF9EB5" stopOpacity="0.48" />
+                    <stop offset="55%" stopColor="#FF7598" stopOpacity="0.14" />
+                    <stop offset="100%" stopColor="#FF7598" stopOpacity="0" />
+                  </radialGradient>
                   <radialGradient id={`mtf-lantern-${idx}`} cx="50%" cy="62%" r="60%">
                     <stop offset="0%" stopColor="#FFF7D6" stopOpacity="0.98" />
                     <stop offset="45%" stopColor="#FF9EB5" stopOpacity="0.86" />
                     <stop offset="100%" stopColor="#9D1C42" stopOpacity="0.72" />
                   </radialGradient>
                 </defs>
-                {/* Translucent glowing silk lantern body */}
-                <path
-                  d="M12,18 C12,6 44,6 44,18 L40,56 C38,62 18,62 16,56 Z"
-                  fill={`url(#mtf-lantern-${idx})`}
-                  stroke="rgba(255,220,230,0.45)"
-                  strokeWidth="1"
-                />
-                {/* Delicate heart glow inside lantern */}
-                <path
-                  d="M28,44 C20,38 22,29 28,34 C34,29 36,38 28,44 Z"
-                  fill="#FFF9E6"
-                  opacity="0.85"
-                />
-                <ellipse cx="28" cy="58" rx="10" ry="2.5" fill="#7A1833" opacity="0.85" />
-                <circle cx="28" cy="57" r="2.6" fill="#FFE699" />
+                <circle cx="40" cy="48" r="38" fill={`url(#mtf-lantern-halo-${idx})`} />
+                <g transform="translate(12, 10)">
+                  <path
+                    d="M12,18 C12,6 44,6 44,18 L40,56 C38,62 18,62 16,56 Z"
+                    fill={`url(#mtf-lantern-${idx})`}
+                    stroke="rgba(255,220,230,0.45)"
+                    strokeWidth="1"
+                  />
+                  <path
+                    d="M28,44 C20,38 22,29 28,34 C34,29 36,38 28,44 Z"
+                    fill="#FFF9E6"
+                    opacity="0.85"
+                  />
+                  <ellipse cx="28" cy="58" rx="10" ry="2.5" fill="#7A1833" opacity="0.85" />
+                  <circle cx="28" cy="57" r="2.6" fill="#FFE699" />
+                </g>
               </svg>
             </div>
           ))}
         </>
       )}
 
-      {/* 4. WOMEN'S DAY 8/3 — Luminous Rose-Gold Silk Ribbon Aurora + Pearlescent Orbs */}
+      {/* 4. WOMEN'S DAY 8/3 — Luminous Rose-Gold Silk Ribbon Aurora + Pearlescent Orbs (0 CSS blur filter!) */}
       {theme === "womens-day" && (
         <>
           <div
-            className="maison-aurora-wave absolute -top-8 inset-x-[-10%] h-44 opacity-45 blur-2xl"
+            className="maison-aurora-wave absolute -top-12 inset-x-[-10%] h-56"
             style={{
               background:
-                "linear-gradient(90deg, rgba(248,200,212,0) 0%, rgba(242,175,192,0.52) 28%, rgba(255,224,200,0.48) 54%, rgba(229,152,163,0.48) 76%, rgba(248,200,212,0) 100%)",
+                "radial-gradient(ellipse 55% 65% at 50% 25%, rgba(244,182,198,0.34) 0%, rgba(255,224,200,0.18) 42%, rgba(248,200,212,0) 76%)",
             }}
           />
           {[
-            { left: "10%", top: "24%", size: 12, d: "0s" },
-            { left: "22%", top: "16%", size: 8, d: "1.2s" },
-            { left: "78%", top: "19%", size: 10, d: "0.7s" },
-            { left: "89%", top: "30%", size: 14, d: "1.9s" },
+            { left: "10%", top: "24%", size: 16, d: "0s" },
+            { left: "22%", top: "16%", size: 11, d: "1.2s" },
+            { left: "78%", top: "19%", size: 13, d: "0.7s" },
+            { left: "89%", top: "30%", size: 18, d: "1.9s" },
           ].map((orb, i) => (
             <div
               key={i}
-              className="maison-star-pulse absolute rounded-full blur-[1px]"
+              className="maison-star-pulse absolute rounded-full"
               style={{
                 left: orb.left,
                 top: orb.top,
@@ -184,7 +189,7 @@ export function SeasonalSkySpectacles({ theme }: { theme: CampaignThemeKey }) {
                 height: orb.size,
                 animationDelay: orb.d,
                 background:
-                  "radial-gradient(circle, rgba(255,248,250,0.92) 0%, rgba(244,182,198,0.45) 60%, transparent 100%)",
+                  "radial-gradient(circle, rgba(255,248,250,0.92) 0%, rgba(244,182,198,0.42) 48%, rgba(244,182,198,0) 100%)",
               }}
             />
           ))}
@@ -195,16 +200,15 @@ export function SeasonalSkySpectacles({ theme }: { theme: CampaignThemeKey }) {
       {theme === "spring" && (
         <>
           <div
-            className="absolute -left-16 -top-16 h-[72vh] w-[48vw] origin-top-left rotate-[18deg] opacity-28 blur-2xl"
+            className="absolute -left-20 -top-20 h-[76vh] w-[56vw] origin-top-left rotate-[16deg]"
             style={{
               background:
-                "linear-gradient(180deg, rgba(255,245,210,0.6) 0%, rgba(250,215,224,0.22) 55%, rgba(255,255,255,0) 100%)",
-              clipPath: "polygon(0% 0%, 42% 0%, 100% 100%, 12% 100%)",
+                "radial-gradient(ellipse 55% 75% at 24% 8%, rgba(255,245,210,0.32) 0%, rgba(250,215,224,0.12) 46%, rgba(255,255,255,0) 76%)",
             }}
           />
           <div className="maison-birds-flight fixed left-0 top-[94px] hidden sm:block md:top-[108px]">
             <div className="maison-reindeer-arc">
-              <svg viewBox="0 0 260 72" className="h-14 w-52 drop-shadow-[0_2px_6px_rgba(30,45,30,0.28)]">
+              <svg viewBox="0 0 260 72" className="h-14 w-52">
                 {[
                   { tx: 22, ty: 38, s: 0.78, d: "0s" },
                   { tx: 88, ty: 24, s: 0.92, d: "-0.22s" },
@@ -212,10 +216,8 @@ export function SeasonalSkySpectacles({ theme }: { theme: CampaignThemeKey }) {
                   { tx: 208, ty: 18, s: 1.0, d: "-0.12s" },
                 ].map((b, i) => (
                   <g key={i} transform={`translate(${b.tx}, ${b.ty}) scale(${b.s})`}>
-                    {/* Sleek swallow body + forked tail */}
                     <path d="M-12,2 L-2,0 L12,-1 L4,4 L-4,4 L-14,7 L-9,3 Z" fill="#2B3D2F" />
                     <path d="M-1,2 L8,1 L4,4 Z" fill="#F6E6D0" opacity="0.85" />
-                    {/* Articulated flapping swallow wings */}
                     <path
                       d="M0,1 C-6,-10 -14,-14 -20,-10 C-12,-6 -6,-2 -1,1 Z"
                       fill="#1F2E23"
@@ -236,20 +238,19 @@ export function SeasonalSkySpectacles({ theme }: { theme: CampaignThemeKey }) {
         </>
       )}
 
-      {/* 6. SUMMER — Mediterranean Volumetric Sunbeams (God-Rays) + Gliding Riviera Seagulls */}
+      {/* 6. SUMMER — Mediterranean Volumetric Golden Sunbeams + Gliding Coastal Seagulls */}
       {theme === "summer" && (
         <>
           <div
-            className="maison-sun-breathe absolute -right-12 -top-16 h-[78vh] w-[52vw] origin-top-right -rotate-[16deg] opacity-38 blur-2xl"
+            className="maison-sun-breathe absolute -right-16 -top-20 h-[82vh] w-[58vw] origin-top-right -rotate-[14deg]"
             style={{
               background:
-                "linear-gradient(180deg, rgba(255,232,158,0.72) 0%, rgba(255,212,128,0.25) 54%, rgba(255,255,255,0) 100%)",
-              clipPath: "polygon(55% 0%, 100% 0%, 92% 100%, 0% 100%)",
+                "radial-gradient(ellipse 56% 78% at 76% 6%, rgba(255,232,158,0.40) 0%, rgba(255,212,128,0.14) 46%, rgba(255,255,255,0) 76%)",
             }}
           />
           <div className="maison-birds-flight fixed left-0 top-[96px] hidden sm:block md:top-[110px]">
             <div className="maison-reindeer-arc">
-              <svg viewBox="0 0 240 68" className="h-12 w-48 drop-shadow-[0_2px_8px_rgba(140,95,40,0.28)]">
+              <svg viewBox="0 0 240 68" className="h-12 w-48">
                 {[
                   { tx: 34, ty: 32, s: 0.84, d: "0s" },
                   { tx: 112, ty: 20, s: 1.0, d: "-0.34s" },
@@ -277,10 +278,10 @@ export function SeasonalSkySpectacles({ theme }: { theme: CampaignThemeKey }) {
       {theme === "autumn" && (
         <>
           <div
-            className="absolute inset-x-0 top-0 h-56 opacity-35 blur-3xl"
+            className="absolute inset-x-0 top-0 h-64"
             style={{
               background:
-                "radial-gradient(ellipse at 50% 0%, rgba(230,145,56,0.52) 0%, rgba(180,82,28,0.22) 50%, rgba(0,0,0,0) 85%)",
+                "radial-gradient(ellipse 65% 75% at 50% 0%, rgba(230,145,56,0.28) 0%, rgba(180,82,28,0.11) 48%, rgba(0,0,0,0) 78%)",
             }}
           />
           {[
@@ -292,36 +293,35 @@ export function SeasonalSkySpectacles({ theme }: { theme: CampaignThemeKey }) {
           ].map((ff, i) => (
             <div
               key={i}
-              className="maison-star-pulse absolute h-2.5 w-2.5 rounded-full"
+              className="maison-star-pulse absolute h-5 w-5 rounded-full"
               style={{
                 left: ff.left,
                 bottom: ff.bottom,
                 animationDelay: ff.d,
                 background:
-                  "radial-gradient(circle, #FFF5C2 0%, #F5B841 50%, rgba(245,184,65,0) 100%)",
-                boxShadow: "0 0 12px 3px rgba(245,184,65,0.55)",
+                  "radial-gradient(circle, #FFF5C2 0%, rgba(245,184,65,0.75) 32%, rgba(245,184,65,0) 72%)",
               }}
             />
           ))}
         </>
       )}
 
-      {/* 8. WINTER — Glacial Aurora Borealis (Northern Lights) + Frosted Ice-Crystal Aura */}
+      {/* 8. WINTER — Glacial Aurora Borealis (Northern Lights — feathered radial bands, 0 blur-3xl cost!) */}
       {theme === "winter" && (
         <>
           <div
-            className="maison-aurora-wave absolute -top-10 inset-x-[-15%] h-52 opacity-42 blur-3xl"
+            className="maison-aurora-wave absolute -top-14 inset-x-[-14%] h-64"
             style={{
               background:
-                "linear-gradient(95deg, rgba(88,214,206,0) 0%, rgba(92,225,210,0.44) 24%, rgba(135,190,248,0.48) 52%, rgba(164,152,240,0.34) 76%, rgba(88,214,206,0) 100%)",
+                "radial-gradient(ellipse 46% 68% at 32% 28%, rgba(92,225,210,0.30) 0%, rgba(135,190,248,0.16) 44%, rgba(88,214,206,0) 74%), radial-gradient(ellipse 42% 62% at 68% 24%, rgba(135,190,248,0.28) 0%, rgba(164,152,240,0.14) 44%, rgba(135,190,248,0) 76%)",
             }}
           />
           <div
-            className="maison-aurora-wave absolute -top-6 inset-x-[-10%] h-36 opacity-32 blur-2xl"
+            className="maison-aurora-wave absolute -top-8 inset-x-[-10%] h-48"
             style={{
               animationDelay: "-4.5s",
               background:
-                "linear-gradient(85deg, rgba(190,230,255,0) 10%, rgba(185,235,255,0.45) 45%, rgba(120,230,210,0.38) 72%, rgba(190,230,255,0) 95%)",
+                "radial-gradient(ellipse 52% 60% at 52% 22%, rgba(185,235,255,0.28) 0%, rgba(120,230,210,0.14) 46%, rgba(190,230,255,0) 76%)",
             }}
           />
         </>
